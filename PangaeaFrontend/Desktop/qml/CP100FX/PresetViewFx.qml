@@ -238,6 +238,7 @@ ColumnLayout
 
                         MouseArea{
                             anchors.fill: parent
+                            focusPolicy: Qt.StrongFocus
 
                             onClicked: {
                                 if(_modulesListView.moduleTypeSelected !== moduleInstance.moduleType)
