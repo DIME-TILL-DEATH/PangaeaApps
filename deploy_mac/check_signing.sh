@@ -1,7 +1,7 @@
 #!/bin/bash
 # Verify the main app and its separately launched IrConverter nested app.
 set -u
-APP="${1:-}"; MODE="${2:-}"; HELPER="$APP/Contents/MacOS/IrConverter.app"
+APP="${1:-}"; MODE="${2:-}"; HELPER="$APP/Contents/Helpers/IrConverter.app"
 if [ ! -d "$APP" ] || [ ! -d "$HELPER" ] || { [ "$MODE" != appstore ] && [ "$MODE" != standalone ]; }; then
     echo "usage: $0 <Pangaea-desktop.app> <appstore|standalone>" >&2; exit 2
 fi

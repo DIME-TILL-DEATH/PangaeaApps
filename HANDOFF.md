@@ -2,7 +2,7 @@
 
 > Owner platform and engineering constraints are recorded in `AGENTS.md` and `docs/`. This file describes the current work status and next action.
 
-**Updated:** 2026-12-15  
+**Updated:** 2026-12-16  
 **Integration branch:** `dev`  
 **Active topic branch:** `feature/macos-clean-build`  
 **Base:** `dev` at `2b21fe54291f521f8a1ca00d49de5f0f5977f983`
@@ -18,7 +18,8 @@
 - The Mock worker thread must exist only while a Mock device is connected and must remain independent of the backend command-processing loop.
 - macOS release signing/notarization and desktop packaging are configured to follow the current EgoApp process; see [macOS build and release](docs/macOS_BUILD.md).
 - macOS Task 1 source preparation is in progress on `feature/macos-clean-build`. The Release pipeline configures Qt deployment, universal/minimum-OS checks across the outer app and nested IrConverter app, App Store signing/package creation, and Developer ID + Hardened Runtime Standalone signing/package creation. Manual notarization/stapling instructions have been ported from EgoApp.
-- No macOS configure/build, runtime launch, signing, notarization, stapling, package installation, or Gatekeeper validation has yet been performed. No platform is complete.
+- Owner-reported macOS validation: Debug build succeeded. Release passed universal-architecture and macOS 11 compatibility checks, then failed at App Store signing because the nested IrConverter bundle was placed under `Contents/MacOS`. The source correction relocates it to `Contents/Helpers`, updates Launch Services invocation, and signs the helper before the outer app. This correction still needs a fresh Release build. The log also contains unresolved Qt Mimer SQL plugin dependency messages; ODBC/PostgreSQL plugins are skipped in App Store mode.
+- No successful Release package, runtime verification, notarization, stapling, package installation, or Gatekeeper validation is established. No platform is complete.
 
 ## Current priority: Task 1 — clean-checkout builds on all five platforms
 
@@ -54,4 +55,4 @@ Unresolved owner decisions and investigations remain tracked in [OPEN_QUESTIONS.
 
 ## Validation status
 
-Source preparation and documentation are in progress on `feature/macos-clean-build`. The macOS Release workflow has been configured from the current EgoApp pattern. No CMake configure/build, script execution on macOS, application launch, code signing, notarization, stapling, package installation, or runtime validation has been performed; those checks are intentionally deferred until the preparation work is complete.
+Source preparation and documentation are in progress on `feature/macos-clean-build`. The macOS Debug build has been reported successful. The first Release attempt reached signing but failed on the nested helper bundle layout. A source correction is now committed for the next Release attempt; signing/package validation, application launch, notarization, stapling, and installation remain outstanding.
