@@ -4,8 +4,8 @@
 
 **Updated:** 2026-12-16  
 **Integration branch:** `dev`  
-**Active topic branch:** `feature/macos-clean-build`  
-**Base:** `dev` at `2b21fe54291f521f8a1ca00d49de5f0f5977f983`
+**Active topic branch:** `fix/qt67-qml-compatibility`  
+**Base:** `dev` at `dd9d102c34970861835ece65abbe705a7f78a9d4`
 
 ## Current status
 
@@ -21,6 +21,12 @@
 - macOS Task 1 acceptance is complete on the designated Apple Silicon Mac. The Release pipeline includes Qt deployment, universal/minimum-OS checks, App Store signing/package, and Developer ID + Hardened Runtime Standalone signing/package. IrConverter follows EgoApp’s WavConverter pattern as a plain executable in `Contents/MacOS`, sharing the main app’s Qt deployment. The Standalone notarization/stapling procedure is documented in [the guide](deploy_mac/Standalone/manual_notarization.md).
 - Owner-reported macOS validation (2026-12-16): Debug build and launch, Release build, universal architecture and macOS 11 checks, both signed package types, signing verification, notarization (`Accepted`), stapling, package/Gatekeeper checks, installation, runtime verification, and final icon presence all passed. See [macOS build and release](docs/macOS_BUILD.md).
 - Remaining Task 1 platforms: Windows, Linux, Android, and iOS. macOS must be revalidated from a clean checkout of integrated `dev` after this branch is squash-merged.
+
+## Current priority: Qt 6.7.3 desktop QML compatibility
+
+A CP100FX Mock-device startup failure was traced to `MouseArea.focusPolicy` being used in `ModulesFX/BaseModule.qml` while that file imported `QtQuick 2.15`. `Item.focusPolicy` was introduced in Qt 6.7, but the versioned QtQuick 2.15 import does not expose it. The import is now versionless and the focus policy is retained. Related MouseArea focus-policy uses were reviewed; QtQuick Controls `Dial` and ComboBox focus-policy uses are separate valid cases. See [Qt/QML compatibility](docs/QML_QT_COMPATIBILITY.md).
+
+A source-level search was also made for selected Qt APIs introduced after 6.7; no hits were found for `delegateModelAccess`, `safeAreaMargins`, `popupType`, `mutabilityGroup`, `font.variableAxes`, `Accessible.announce`, `accessibleIdentifier`, or `focusReason`. This is a targeted static check, not a complete qmllint or runtime validation. Build with Qt 6.7.3, run qmllint, and retest CP100FX Mock before merging.
 
 ## Current priority: Task 1 — clean-checkout builds on all five platforms
 
