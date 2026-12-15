@@ -15,7 +15,7 @@ import QtQuick.Controls
 
 A versioned compatibility import such as `import QtQuick 2.15` limits the visible API to that import version. It can therefore hide Qt 6 properties even when the linked Qt runtime is newer.
 
-### CP100FX startup failure
+### CP100FX Mock startup failure — resolved
 
 The reported failure chain was:
 
@@ -30,6 +30,10 @@ Other source occurrences were classified during the audit:
 - `MouseArea.focusPolicy` in `PresetViewFx.qml`, `MButton.qml`, `EqPoint.qml`, and `ParameterDial.qml` use versionless QtQuick imports.
 - `Dial.focusPolicy` in `ParameterDial.qml` is a Qt Quick Controls property.
 - `MComboHorizontal.qml` exposes the ComboBox focus policy through an alias; `FileBrowserWindow.qml` uses that alias.
+
+**Owner runtime validation (2026-12-16):** the owner reports that all tested device interfaces and modules now work successfully: CP100FX, CP100FX-S, CP16 Legacy, CP16 Modern, and LA3. The original `MouseArea.focusPolicy` diagnostic and its cascading `PresetViewFx` / `RF` / `BaseModule` type-unavailable errors no longer appear in the supplied runtime log. This confirms the reported functional issue is resolved in the tested environment.
+
+The supplied log still contains separate warnings/errors (including `ParameterDial.qml` reporting `ReferenceError: module is not defined`, recursive Qt Quick Layouts rearrange warnings, CP16 Legacy pen-width warnings, CP16 Modern font fallback warnings, and macOS text-services messages). These are not part of this compatibility fix and are deferred to a separate cleanup task after the currently agreed tasks are completed. Do not treat the `ParameterDial` runtime error as resolved by this change.
 
 ## Static compatibility review
 
@@ -48,15 +52,6 @@ The existing `pragma ComponentBehavior: Bound` use is compatible with Qt 6.7 (in
 
 This is a targeted source search, not proof that every QML property and method has been validated against the Qt 6.7.3 type metadata. Static searches can miss dynamically constructed property names, inherited-type mismatches, and runtime-only loading paths.
 
-## Required validation
+## Remaining validation
 
-On the designated Qt 6.7.3 macOS environment:
-
-1. Run `qmllint` against the complete Desktop QML source set using the actual project import paths and generated QML modules.
-2. Build the Debug desktop application.
-3. Launch a CP100FX Mock device and verify that the complete control layout loads, including RF and the other dynamically selected FX modules.
-4. Exercise module selection, enable/disable, focus/navigation, and parameter controls.
-5. Capture and resolve any remaining QML warnings, especially `Type ... unavailable` messages; treat them as potentially cascading until the first underlying diagnostic is identified.
-6. Repeat the check from a clean checkout of the integrated `dev` after merge.
-
-No Qt build, qmllint run, or runtime verification has been performed by the coding agent for this change. Record the owner's actual Qt 6.7.3 validation result in `HANDOFF.md` after it is completed.
+The owner has completed runtime functional checks for the five device families listed above on the designated Qt 6.7.3 environment. The coding agent did not run a Qt build or `qmllint`. After squash merge, repeat the relevant runtime check from a clean checkout of integrated `dev`; run `qmllint` against the complete Desktop QML source set using the actual project import paths and generated QML modules when the local environment is available.

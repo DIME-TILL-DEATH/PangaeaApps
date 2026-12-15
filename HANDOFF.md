@@ -20,13 +20,17 @@
 - Desktop application version: `1.1.2612` (mobile version unchanged). The Qt 6.7.3 `.icns` workaround from EgoApp explicitly copies `pangaea.icns` into `Contents/Resources` for Debug and Release; the owner confirms the icon is present in the final package.
 - macOS Task 1 acceptance is complete on the designated Apple Silicon Mac. The Release pipeline includes Qt deployment, universal/minimum-OS checks, App Store signing/package, and Developer ID + Hardened Runtime Standalone signing/package. IrConverter follows EgoApp’s WavConverter pattern as a plain executable in `Contents/MacOS`, sharing the main app’s Qt deployment. The Standalone notarization/stapling procedure is documented in [the guide](deploy_mac/Standalone/manual_notarization.md).
 - Owner-reported macOS validation (2026-12-16): Debug build and launch, Release build, universal architecture and macOS 11 checks, both signed package types, signing verification, notarization (`Accepted`), stapling, package/Gatekeeper checks, installation, runtime verification, and final icon presence all passed. See [macOS build and release](docs/macOS_BUILD.md).
+- Qt 6.7.3 CP100FX Mock startup compatibility fix is functionally validated by the owner: CP100FX, CP100FX-S, CP16 Legacy, CP16 Modern, and LA3 interfaces/modules work. The original `MouseArea.focusPolicy` error and cascading type-load failures are absent from the supplied log. See [Qt/QML compatibility](docs/QML_QT_COMPATIBILITY.md).
+- Separate residual runtime log issues are explicitly deferred until the currently agreed tasks are completed: `ParameterDial.qml` reports `ReferenceError: module is not defined`; Qt Quick Layouts reports recursive rearrangement; CP16 Legacy reports out-of-range pen width; CP16 Modern reports missing-font/fallback messages; macOS text-services messages also remain. These are not included in the Qt 6.7.3 import fix and require separate investigation.
 - Remaining Task 1 platforms: Windows, Linux, Android, and iOS. macOS must be revalidated from a clean checkout of integrated `dev` after this branch is squash-merged.
 
-## Current priority: Qt 6.7.3 desktop QML compatibility
+## Completed: Qt 6.7.3 desktop QML compatibility
 
-A CP100FX Mock-device startup failure was traced to `MouseArea.focusPolicy` being used in `ModulesFX/BaseModule.qml` while that file imported `QtQuick 2.15`. `Item.focusPolicy` was introduced in Qt 6.7, but the versioned QtQuick 2.15 import does not expose it. The import is now versionless and the focus policy is retained. Related MouseArea focus-policy uses were reviewed; QtQuick Controls `Dial` and ComboBox focus-policy uses are separate valid cases. See [Qt/QML compatibility](docs/QML_QT_COMPATIBILITY.md).
+A CP100FX Mock-device startup failure was traced to `MouseArea.focusPolicy` being used in `ModulesFX/BaseModule.qml` while that file imported `QtQuick 2.15`. `Item.focusPolicy` was introduced in Qt 6.7, but the versioned QtQuick 2.15 import does not expose it. The import is now versionless and the focus policy is retained. Related MouseArea focus-policy uses were reviewed; Qt Quick Controls `Dial` and ComboBox focus-policy uses are separate valid cases.
 
-A source-level search was also made for selected Qt APIs introduced after 6.7; no hits were found for `delegateModelAccess`, `safeAreaMargins`, `popupType`, `mutabilityGroup`, `font.variableAxes`, `Accessible.announce`, `accessibleIdentifier`, or `focusReason`. This is a targeted static check, not a complete qmllint or runtime validation. Build with Qt 6.7.3, run qmllint, and retest CP100FX Mock before merging.
+A source-level search was also made for selected Qt APIs introduced after 6.7; no hits were found for `delegateModelAccess`, `safeAreaMargins`, `popupType`, `mutabilityGroup`, `font.variableAxes`, `Accessible.announce`, `accessibleIdentifier`, or `focusReason`. This is a targeted static check, not a complete qmllint or type-metadata validation.
+
+Owner runtime verification confirms the original CP100FX Mock failure is resolved and all five tested device families listed above work. The change is ready for squash merge into `dev`. The coding agent did not run a Qt build or `qmllint`; repeat runtime verification from a clean checkout of integrated `dev` after merge.
 
 ## Current priority: Task 1 — clean-checkout builds on all five platforms
 
@@ -59,7 +63,3 @@ Debug means compile, launch, and verify that the application is usable for debug
 3. Review whether the unused `Connections thread` should be removed or assigned a justified responsibility.
 
 Unresolved owner decisions and investigations remain tracked in [OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md).
-
-## Validation status
-
-The owner confirms complete macOS Debug/Release and distribution acceptance on the designated Mac, including notarization, stapling, package/Gatekeeper checks, installation, runtime verification, and icon presence. The feature branch is ready for squash merge into `dev`; repeat macOS validation from a clean checkout of integrated `dev` after merge. Windows, Linux, Android, and iOS clean-checkout acceptance remain outstanding.
