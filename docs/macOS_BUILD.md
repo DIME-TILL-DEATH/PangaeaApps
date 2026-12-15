@@ -1,5 +1,7 @@
 # PangaeaApps macOS build and release
 
+The current desktop application version is **1.1.2612** (build number `2612`). This is independent of the mobile version.
+
 macOS builds use an Apple Silicon Mac, Qt 6.7.3, Xcode Command Line Tools, and macOS 11.0 as the deployment target. Release packaging creates both the App Store package and the Developer ID Standalone package. Standalone notarization/stapling is manual; see [manual_notarization.md](../deploy_mac/Standalone/manual_notarization.md).
 
 ## Prerequisites
@@ -10,6 +12,8 @@ macOS builds use an Apple Silicon Mac, Qt 6.7.3, Xcode Command Line Tools, and m
 - For Release: `macdeployqt`, `lipo`, `codesign`, `ditto`, `productbuild`, `pkgbuild`, `pkgutil`, and AMT signing identities in the local Keychain. CMake resolves the required Apple deployment/signing tools at configure time.
 
 The root CMake configuration sets `CMAKE_OSX_ARCHITECTURES=arm64;x86_64` and `CMAKE_OSX_DEPLOYMENT_TARGET=11.0` before compiler detection and pins Qt 6.7.3. IrConverter follows EgoApp’s WavConverter model: it is a plain executable at `Contents/MacOS/IrConverter`, not a nested `.app`. `macdeployqt` deploys the outer app and the helper executable together so they share Qt frameworks and plugins. The frontend launches the executable directly.
+
+The app icon is `PangaeaFrontend/Desktop/icons/pangaea.icns`, and `Info.plist` refers to it as `pangaea.icns`. Qt 6.7.3 may fail to place this file in the generated bundle from `MACOSX_PACKAGE_LOCATION` alone. CMake therefore explicitly creates `Contents/Resources` and copies `pangaea.icns` into it in a target `POST_BUILD` step for both Debug and Release. This is a configured workaround matching EgoApp; verify the resulting bundle on the designated Mac with `test -f Pangaea-desktop.app/Contents/Resources/pangaea.icns` (adjust the app path to the selected build directory).
 
 ## Clean Debug build
 
