@@ -9,7 +9,7 @@ macOS builds use an Apple Silicon Mac, Qt 6.7.3, Xcode Command Line Tools, and m
 - Xcode Command Line Tools.
 - For Release: `macdeployqt`, `lipo`, `codesign`, `ditto`, `productbuild`, `pkgbuild`, `pkgutil`, and AMT signing identities in the local Keychain. CMake resolves the required Apple deployment/signing tools at configure time.
 
-The root CMake configuration sets `CMAKE_OSX_ARCHITECTURES=arm64;x86_64` and `CMAKE_OSX_DEPLOYMENT_TARGET=11.0` before compiler detection and pins Qt 6.7.3. The converter helper is bundled as `Contents/Helpers/IrConverter.app`; the frontend launches it through Launch Services. Both app bundles declare macOS 11.0 as their minimum.
+The root CMake configuration sets `CMAKE_OSX_ARCHITECTURES=arm64;x86_64` and `CMAKE_OSX_DEPLOYMENT_TARGET=11.0` before compiler detection and pins Qt 6.7.3. IrConverter follows EgoApp’s WavConverter model: it is a plain executable at `Contents/MacOS/IrConverter`, not a nested `.app`. `macdeployqt` deploys the outer app and the helper executable together so they share Qt frameworks and plugins. The frontend launches the executable directly.
 
 ## Clean Debug build
 
@@ -38,9 +38,10 @@ cmake --build build-macos-release --parallel
 
 The Release build:
 
-1. Deploys Qt dependencies for Pangaea and IrConverter using `macdeployqt`.
-2. Assembles the outer Pangaea app with the nested IrConverter app under `Contents/Helpers`, then signs the helper before signing the outer app.
-3. Checks every Mach-O file in the complete bundle for both `arm64` and `x86_64`.
+1. Copies the plain IrConverter executable into `Contents/MacOS`.
+2. Runs `macdeployqt` once for Pangaea, passing IrConverter through `-executable` and both QML import roots. Qt frameworks and plugins are shared in the outer bundle, matching EgoApp’s WavConverter deployment.
+3. Signs the helper executable with its own bundle identifier and App Store child-process entitlements, then signs the outer app; Standalone uses Developer ID and Hardened Runtime for both executables.
+4. Checks every Mach-O file in the complete bundle for both `arm64` and `x86_64`.
 4. Checks nested app metadata and Mach-O load commands for macOS 11.0 compatibility.
 5. Creates the App Store bundle, signs it with Apple Distribution, and creates the signed installer using 3rd Party Mac Developer Installer.
 6. Signs the Standalone bundle with Developer ID Application, Hardened Runtime, and secure timestamps; creates the installer signed with Developer ID Installer.
@@ -55,6 +56,6 @@ The four identity names and Team ID are configurable CMake cache values. Private
 
 ## Validation status
 
-Owner-reported evidence (2026-12-16): the Debug build completed successfully. The Release build completed universal-architecture and macOS 11 compatibility checks, then failed during App Store signing because the nested helper app was located under `Contents/MacOS` and `codesign` reported an ambiguous bundle format. The source now places the helper under `Contents/Helpers` and signs it before the outer app; this correction still requires a fresh Release build and signing verification on the designated Mac.
+Owner-reported evidence (2026-12-16): the Debug build completed successfully. The Release build completed universal-architecture and macOS 11 compatibility checks, then failed during App Store signing because the nested helper app was located under `Contents/MacOS` and `codesign` reported an ambiguous bundle format. The subsequent attempt failed while signing a nested `IrConverter.app`, whose Qt framework layout was still ambiguous. Source inspection of EgoApp confirmed that WavConverter is a plain executable, not a nested app. The implementation now follows that model: helper executable in `Contents/MacOS`, shared Qt deployment through `macdeployqt -executable`, and separate executable signing. This correction still requires a fresh Release build and signing verification on the designated Mac.
 
 The Release log also reported unresolved Qt Mimer SQL plugin dependencies and App Store-incompatible ODBC/PostgreSQL plugins. Those messages did not stop the reported build before the signing failure, but the deployed SQL plugin set still needs inspection. No successful Release package, installation, notarization, stapling, or Gatekeeper assessment is claimed.

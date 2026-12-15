@@ -30,13 +30,13 @@ qt6_add_resources(RCC_FILES
     "qml.qrc"
 )
 
-qt_add_executable(${PROJECT_NAME} WIN32 MACOSX_BUNDLE
-    core.cpp core.h
-    main.cpp
-
-    ${RCC_FILES}
-    ${PLATFORM_SPECIFIC_SOURCES}
-)
+if(APPLE)
+    # Match EgoApp's WavConverter: a plain executable sharing the main app's Qt deployment.
+    qt_add_executable(${PROJECT_NAME} core.cpp core.h main.cpp ${RCC_FILES})
+else()
+    qt_add_executable(${PROJECT_NAME} WIN32 MACOSX_BUNDLE
+        core.cpp core.h main.cpp ${RCC_FILES} ${PLATFORM_SPECIFIC_SOURCES})
+endif()
 
 target_include_directories(${PROJECT_NAME} PUBLIC
     ../WavConverterLib/
@@ -73,21 +73,8 @@ endif()
 if(APPLE)
     set_target_properties(${PROJECT_NAME} PROPERTIES
         OUTPUT_NAME "IrConverter"
-        MACOSX_BUNDLE_GUI_IDENTIFIER "com.amtelectronics.irconverter"
-        MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/MacOS/Info.plist"
-        MACOSX_BUNDLE TRUE
+        MACOSX_BUNDLE FALSE
     )
-
-    if(PANGAEA_ENABLE_RELEASE_PACKAGING AND CMAKE_BUILD_TYPE STREQUAL "Release")
-        add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
-            COMMAND "${MACDEPLOYQT_EXECUTABLE}" "$<TARGET_BUNDLE_DIR:${PROJECT_NAME}>"
-                "-qmldir=${PROJECT_SOURCE_DIR}/"
-                "-libpath=${CMAKE_BINARY_DIR}/WavConverterLib/"
-                "-appstore-compliant"
-            VERBATIM
-            COMMENT "Deploying Qt dependencies for the IrConverter application"
-        )
-    endif()
 endif()
 
 if(LINUX)

@@ -28,7 +28,7 @@ PangaeaApps is a Qt 6 / C++17 / QML application suite for macOS, Windows, Linux,
 
 - The root test integration was disabled in the inspected baseline even though backend Qt Test sources exist. Treat cross-platform backend test enablement as a required refactoring task, not as an already satisfied property.
 - CMake platform conditionals describe configured build paths, not proof of successful builds or runtime support.
-- The macOS packaging pipeline is configured to follow EgoApp: Qt 6.7.3, macOS 11 minimum, universal arm64/x86_64 bundle validation, App Store signing/package, Developer ID + Hardened Runtime Standalone signing/package, and a separate manual notarization/stapling guide. Actual Mac build and release validation remain outstanding.
+- The macOS packaging pipeline follows EgoApp: IrConverter is a plain executable in `Contents/MacOS`, deployed together with the main app by `macdeployqt -executable` so Qt frameworks/plugins are shared. Release includes universal arm64/x86_64 validation, App Store signing/package, Developer ID + Hardened Runtime Standalone signing/package, and a separate manual notarization/stapling guide. Actual Mac build and release validation remain outstanding.
 - Android/iOS store release flows currently include manual final steps. Do not assume those steps are automated or that CMake alone can perform store submission.
 
 ## Source layout

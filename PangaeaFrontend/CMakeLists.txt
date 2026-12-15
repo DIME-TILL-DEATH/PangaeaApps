@@ -271,18 +271,20 @@ else()
             set(STANDALONE_UNSIGNED_PKG "${STANDALONE_ROOT}/Pangaea-desktop-unsigned.pkg")
             set(STANDALONE_PKG "${STANDALONE_ROOT}/Pangaea-desktop.pkg")
 
+            set(BUNDLED_CONVERTER "${RELEASE_APP_PATH}/Contents/MacOS/IrConverter")
             add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
                 COMMAND "${CMAKE_COMMAND}" -E copy_directory "${PROJECT_SOURCE_DIR}/docs"
                     "${RELEASE_APP_PATH}/Contents/Resources/docs"
+                COMMAND "${CMAKE_COMMAND}" -E copy "$<TARGET_FILE:irconverter>" "${BUNDLED_CONVERTER}"
                 COMMAND "${MACDEPLOYQT_EXECUTABLE}" "${RELEASE_APP_PATH}"
                     "-qmldir=${PROJECT_SOURCE_DIR}/Desktop/qml"
-                    "-libpath=${CMAKE_BINARY_DIR}/WavConverterLib/" "-appstore-compliant"
-                COMMAND "${CMAKE_COMMAND}" -E copy_directory
-                    "$<TARGET_BUNDLE_DIR:irconverter>"
-                    "${RELEASE_APP_PATH}/Contents/Helpers/IrConverter.app"
+                    "-qmldir=${PROJECT_SOURCE_DIR}/../WavConverterShell"
+                    "-executable=${BUNDLED_CONVERTER}"
+                    "-libpath=${CMAKE_BINARY_DIR}/WavConverterLib/"
+                    "-appstore-compliant"
                 COMMAND "${CMAKE_COMMAND}" -E rm -rf "${MAC_STAGING}"
                 COMMAND "${CMAKE_COMMAND}" -E make_directory "${MAS_DIR}" "${STANDALONE_ROOT}/Payload"
-                VERBATIM COMMENT "Assembling the complete Pangaea macOS application bundle"
+                VERBATIM COMMENT "Deploying shared Qt dependencies and assembling Pangaea with the IrConverter executable"
             )
             add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
                 COMMAND bash "${MAC_DEPLOY_DIR}/verify_universal_macos.sh" "${RELEASE_APP_PATH}" "${LIPO_EXECUTABLE}"
@@ -296,7 +298,10 @@ else()
                 COMMAND "${CMAKE_COMMAND}" -E make_directory "${MAS_DIR}"
                 COMMAND ditto "${RELEASE_APP_PATH}" "${MAS_APP}"
                 COMMAND codesign --force --deep --sign "${PANGAEA_APPSTORE_APPLICATION_IDENTITY}"
-                    --entitlements "${MAC_DEPLOY_DIR}/entitlements.xml" "${MAS_APP}/Contents/Helpers/IrConverter.app"
+                    --entitlements "${MAC_DEPLOY_DIR}/entitlements.xml" "${MAS_APP}"
+                COMMAND codesign --force --sign "${PANGAEA_APPSTORE_APPLICATION_IDENTITY}"
+                    --identifier "com.amtelectronics.irconverter"
+                    --entitlements "${MAC_DEPLOY_DIR}/entitlements_converter.xml" "${MAS_APP}/Contents/MacOS/IrConverter"
                 COMMAND codesign --force --deep --sign "${PANGAEA_APPSTORE_APPLICATION_IDENTITY}"
                     --entitlements "${MAC_DEPLOY_DIR}/entitlements.xml" "${MAS_APP}"
                 COMMAND codesign --verify --deep --strict --verbose=2 "${MAS_APP}"
@@ -315,7 +320,10 @@ else()
                 COMMAND "${CMAKE_COMMAND}" -E make_directory "${STANDALONE_ROOT}/Payload"
                 COMMAND ditto "${RELEASE_APP_PATH}" "${STANDALONE_APP}"
                 COMMAND codesign --force --deep --sign "${PANGAEA_DEVELOPER_ID_APPLICATION_IDENTITY}"
-                    --options runtime --timestamp "${STANDALONE_APP}/Contents/Helpers/IrConverter.app"
+                    --options runtime --timestamp "${STANDALONE_APP}"
+                COMMAND codesign --force --sign "${PANGAEA_DEVELOPER_ID_APPLICATION_IDENTITY}"
+                    --identifier "com.amtelectronics.irconverter"
+                    --options runtime --timestamp "${STANDALONE_APP}/Contents/MacOS/IrConverter"
                 COMMAND codesign --force --deep --sign "${PANGAEA_DEVELOPER_ID_APPLICATION_IDENTITY}"
                     --options runtime --timestamp "${STANDALONE_APP}"
                 COMMAND codesign --verify --deep --strict --verbose=2 "${STANDALONE_APP}"

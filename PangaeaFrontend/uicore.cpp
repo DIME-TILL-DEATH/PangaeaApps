@@ -401,10 +401,11 @@ void UiCore::runIrConvertor()
 #endif
 
 #ifdef Q_OS_MACOS
-    const QString converterBundle = QDir(QCoreApplication::applicationDirPath())
-        .absoluteFilePath("../Helpers/IrConverter.app");
+    const QString converterExecutable = QDir(QCoreApplication::applicationDirPath())
+        .filePath("IrConverter");
     qInfo() << "Run converter"
-            << QProcess::startDetached("/usr/bin/open", {converterBundle});
+            << QProcess::startDetached(converterExecutable, {},
+                                       QCoreApplication::applicationDirPath());
 #endif
 
 #ifdef Q_OS_LINUX
