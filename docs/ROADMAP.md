@@ -4,7 +4,8 @@ This roadmap tracks agreed implementation work. Completion requires recorded evi
 
 ## Task 1 — Reproducible clean-checkout builds on all target platforms
 
-**Status:** Planned  
+**Status:** In progress — Windows, Linux, Android, and iOS; macOS acceptance complete on the feature branch  
+
 **Integration target:** `dev`  
 **Release source:** `main`  
 **Scope:** macOS, Windows, Linux, Android, and iOS
@@ -30,14 +31,17 @@ Task-wide completion requires all five platform sub-tasks to pass both configura
 **Build host:** Mac with Apple Silicon  
 **Qt:** 6.7.3, retaining the project's macOS compatibility requirement (minimum macOS 11).
 
-- [ ] Clean-checkout Debug build.
-- [ ] Launch and verify the Debug application on macOS; confirm debugging is usable.
-- [ ] Clean-checkout Release build.
-- [ ] Produce a universal application: the main executable, all project-owned dynamic libraries, and all third-party dynamic libraries bundled with the application must contain both `arm64` and `x86_64` architectures.
-- [ ] Add a Release validation step that enumerates every Mach-O file inside the final application bundle and verifies both required architectures. Checking only the main executable is explicitly insufficient.
-- [ ] Reproduce the current EgoApp release process one-for-one: Developer ID signing, Hardened Runtime, notarization, stapling, and the same installer/package types. Use the same Apple Developer Team ID and Mac environment as EgoApp.
-- [ ] Verify signatures, notarization/stapling results, package contents, and the final distributable artifacts.
-- [ ] Document prerequisites and repeatable commands without committing credentials or secrets.
+- [x] Clean-checkout Debug build.
+- [x] Launch and verify the Debug application on macOS; confirm debugging is usable.
+- [x] Clean-checkout Release build.
+- [x] Produce a universal application: the main executable, all project-owned dynamic libraries, and all third-party dynamic libraries bundled with the application must contain both `arm64` and `x86_64` architectures.
+- [x] Add a Release validation step that enumerates every Mach-O file inside the final application bundle and verifies both required architectures. Checking only the main executable is explicitly insufficient.
+- [x] Configure the EgoApp-equivalent Release pipeline: App Store signing and installer package, Developer ID signing with Hardened Runtime and installer package, plus a manual notarization/stapling procedure. Use the same Apple Developer Team ID and Mac environment as EgoApp.
+- [x] On the designated Mac, execute notarization and stapling and verify Apple's Accepted result and the stapled ticket.
+- [x] Verify signatures, notarization/stapling results, package contents, and the final distributable artifacts.
+- [x] Document prerequisites and repeatable commands without committing credentials or secrets.
+
+**macOS completion record (2026-12-16):** The owner confirms all macOS acceptance items above passed on the designated Apple Silicon Mac, including Debug/Release, universal architecture and minimum-OS validation, both signed package types, Standalone notarization (`Accepted`), stapling, package/Gatekeeper checks, installation, and runtime verification. The desktop version is `1.1.2612`; the Qt 6.7.3 icon staging workaround is included. The branch is ready for squash merge into `dev`. Per the common workflow, repeat the macOS validation from a clean checkout of the updated integrated `dev` branch after merge before treating Task 1 as integrated across platforms.
 
 ### 1.2 Windows
 

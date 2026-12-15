@@ -1,6 +1,40 @@
 cmake_minimum_required (VERSION 3.21.1)
 
-project(PangaeaApp)
+# These settings must be established before the first project() call. The root
+# project enables C++, so setting them in PangaeaFrontend is too late for the
+# compiler/toolchain initialization and can produce host-only binaries.
+if(CMAKE_HOST_APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS")
+    set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum macOS version to target")
+    set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "Universal macOS architectures" FORCE)
+
+    if(NOT CMAKE_OSX_DEPLOYMENT_TARGET VERSION_EQUAL "11.0")
+        message(FATAL_ERROR
+            "PangaeaApps requires macOS 11.0 as its deployment target; "
+            "got '${CMAKE_OSX_DEPLOYMENT_TARGET}'. Remove the build directory "
+            "or correct the toolchain/cache setting and configure again.")
+    endif()
+endif()
+
+project(PangaeaApp LANGUAGES CXX)
+
+if(APPLE AND NOT IOS)
+    option(PANGAEA_ENABLE_RELEASE_PACKAGING "Deploy, sign, and package macOS Release builds" ON)
+    set(PANGAEA_APPLE_TEAM_ID "4PGXCAZDT5" CACHE STRING "Apple Developer Team ID")
+    set(PANGAEA_APPSTORE_APPLICATION_IDENTITY "Apple Distribution: AMT corporation S.R.L. (4PGXCAZDT5)" CACHE STRING "Mac App Store application identity")
+    set(PANGAEA_APPSTORE_INSTALLER_IDENTITY "3rd Party Mac Developer Installer: AMT corporation S.R.L. (4PGXCAZDT5)" CACHE STRING "Mac App Store installer identity")
+    set(PANGAEA_DEVELOPER_ID_APPLICATION_IDENTITY "Developer ID Application: AMT corporation S.R.L. (4PGXCAZDT5)" CACHE STRING "Standalone application identity")
+    set(PANGAEA_DEVELOPER_ID_INSTALLER_IDENTITY "Developer ID Installer: AMT corporation S.R.L. (4PGXCAZDT5)" CACHE STRING "Standalone installer identity")
+    find_package(Qt6 6.7.3 EXACT REQUIRED COMPONENTS Core)
+    if(PANGAEA_ENABLE_RELEASE_PACKAGING AND CMAKE_BUILD_TYPE STREQUAL "Release")
+        find_program(MACDEPLOYQT_EXECUTABLE NAMES macdeployqt HINTS "${Qt6_DIR}/../../../bin" REQUIRED)
+        find_program(LIPO_EXECUTABLE NAMES lipo REQUIRED)
+        find_program(CODESIGN_EXECUTABLE NAMES codesign REQUIRED)
+        find_program(PRODUCTBUILD_EXECUTABLE NAMES productbuild REQUIRED)
+        find_program(PKGBUILD_EXECUTABLE NAMES pkgbuild REQUIRED)
+        find_program(PKGUTIL_EXECUTABLE NAMES pkgutil REQUIRED)
+        find_program(DITTO_EXECUTABLE NAMES ditto REQUIRED)
+    endif()
+endif()
 
 add_subdirectory (WavConverterLib)
 if(NOT ANDROID AND NOT IOS)

@@ -27,8 +27,8 @@ PangaeaApps is a Qt 6 / C++17 / QML application suite for macOS, Windows, Linux,
 ## Important implementation baseline
 
 - The root test integration was disabled in the inspected baseline even though backend Qt Test sources exist. Treat cross-platform backend test enablement as a required refactoring task, not as an already satisfied property.
-- CMake platform conditionals describe configured build paths, not proof of successful builds or runtime support.
-- The macOS packaging/notarization pipeline is intended to match EgoApp. The first release-pipeline refactoring milestone is to port/adapt that process; inspect EgoApp's current implementation rather than guessing its steps.
+- CMake platform conditionals describe configured build paths, not proof of a tested runtime or shippable package.
+- The macOS release pipeline follows EgoApp: IrConverter is a plain executable in `Contents/MacOS`, deployed together with the main app by `macdeployqt -executable` so Qt frameworks/plugins are shared. Release includes universal arm64/x86_64 validation, App Store and Developer ID + Hardened Runtime Standalone packages, and manual Standalone notarization/stapling. The owner confirms the complete macOS Debug/Release, signing, packaging, notarization, installation, Gatekeeper, and runtime acceptance flow is complete on the designated Mac. The Qt 6.7.3 icon workaround explicitly stages `pangaea.icns` in `Contents/Resources`. See [macOS build and release](macOS_BUILD.md) and [the Standalone notarization procedure](../deploy_mac/Standalone/manual_notarization.md).
 - Android/iOS store release flows currently include manual final steps. Do not assume those steps are automated or that CMake alone can perform store submission.
 
 ## Source layout

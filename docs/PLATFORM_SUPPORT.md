@@ -26,7 +26,7 @@ The desktop platforms are macOS, Windows, and Linux. Android and iOS are additio
 
 | Platform | Configuration found in source | Additional notes / not established |
 |---|---|---|
-| macOS | Deployment target 11.0; universal `arm64;x86_64`; desktop QML entry point; Release packaging commands | Owner confirms macOS 11 is required and Qt 6.7.3 is preferred. Actual notarization/signing validation is not established by source alone. |
+| macOS | Deployment target 11.0; universal `arm64;x86_64`; desktop QML entry point; Release packaging commands | Owner confirms macOS 11 is required and Qt 6.7.3 is preferred. Complete Debug/Release and distribution acceptance is owner-confirmed on the designated Mac. |
 | Windows | `WIN32` desktop configuration; Release staging uses `windeployqt` and Inno Setup | Minimum Windows version and supported architectures still need confirmation. |
 | Linux | `LINUX` desktop configuration; Release staging references `deploy_linux` and cqtdeployer-related assets | Supported distribution/version, architectures, and dependency baseline still need confirmation. |
 | Android | Target SDK 36; minimum SDK 28; Android-specific sources and native libraries | Owner confirms ARM-only target policy. Exact ABI package names and minimum tested Android release are not confirmed here. |
@@ -44,9 +44,13 @@ The desktop platforms are macOS, Windows, and Linux. Android and iOS are additio
 
 ### macOS
 
-The owner expects macOS builds and release packaging to follow the same process as EgoApp. An early refactoring milestone is to inspect EgoApp's current build, signing, notarization, and packaging workflow and port/adapt the applicable process to PangaeaApps. Do not invent command sequences or credentials; verify the current EgoApp implementation and document any intentional differences.
+The macOS release pipeline is configured from the current EgoApp implementation. Release packaging produces an App Store package and a Developer ID Standalone package. The Standalone package is manually notarized and stapled using [manual_notarization.md](../deploy_mac/Standalone/manual_notarization.md); the App Store package follows the existing App Store Connect handoff.
 
-The source currently sets `CMAKE_OSX_DEPLOYMENT_TARGET=11.0` and `CMAKE_OSX_ARCHITECTURES=arm64;x86_64`. Release commands include `macdeployqt`, code signing, and package generation for App Store and Standalone paths. These commands do not establish that certificates, entitlements, notarization, or produced packages are currently valid.
+The root CMake configuration establishes `CMAKE_OSX_DEPLOYMENT_TARGET=11.0` and `CMAKE_OSX_ARCHITECTURES=arm64;x86_64` before the first `project()` call and pins Qt 6.7.3 for the complete macOS build. IrConverter follows EgoApp’s WavConverter model: it is a plain executable at `Contents/MacOS/IrConverter`, launched directly by the frontend. `macdeployqt` deploys the main app and helper executable together, sharing the outer app’s Qt frameworks and plugins. The helper executable receives its own App Store child-process entitlements or Developer ID Hardened Runtime signature. Release validation scans every Mach-O file in the assembled outer bundle, including the nested helper, for both architectures and checks Mach-O minimum-OS load commands.
+
+The App Store bundle is signed with Apple Distribution and its installer with 3rd Party Mac Developer Installer. The Standalone bundle is signed with Developer ID Application, Hardened Runtime, and secure timestamps; its installer is signed with Developer ID Installer. The build verifies app and package signatures.
+
+Owner-reported validation (2026-12-16): the complete macOS acceptance flow is confirmed successful on the designated Apple Silicon Mac. This includes Debug build and launch, Release build, universal `arm64;x86_64` and macOS 11 compatibility checks, App Store and Developer ID Standalone package creation, signing verification, Standalone notarization with Apple's `Accepted` result, stapling, package/Gatekeeper checks, installation, and runtime verification. The Qt 6.7.3 icon workaround explicitly copies `pangaea.icns` into `Contents/Resources` in both Debug and Release bundles. The desktop application version is `1.1.2612`; mobile versioning is unchanged.
 
 ### Windows
 
@@ -64,6 +68,10 @@ CMake currently sets target SDK 36 and minimum SDK 28. The owner confirms ARM-on
 
 The application is distributed through the App Store. The current release process includes manual packaging/handoff to Xcode. Investigate which signing/archive/export steps can be automated safely and which require Xcode or App Store Connect interaction. Do not assume the entire store release can be driven by CMake.
 
+### Reproducible macOS configure/build commands
+
+Prerequisites, clean Debug/Release commands, package outputs, signing identities, and manual notarization are documented in [macOS build and release](macOS_BUILD.md). The guide describes the configured workflow; record actual build/runtime/package evidence separately after execution on the designated Mac.
+
 ## Backend test policy
 
 Backend tests are required on all target platforms: macOS, Windows, Linux, Android, and iOS, subject to the practical test execution capabilities of each platform. The test strategy must ensure that desktop changes do not break mobile and mobile changes do not break desktop.
@@ -72,6 +80,4 @@ The inspected baseline contains backend Qt Test sources, but root integration wa
 
 ## Validation status
 
-No platform build, test, package, install, notarization, store upload, or runtime validation was performed for this documentation update. Add evidence only when reproducible and tied to a specific OS/Qt/toolchain configuration.
-
-See [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md) for remaining policy and implementation details.
+macOS Debug/Release and full distribution validation are owner-confirmed complete on the designated Mac. The remaining platform build acceptance work is Windows, Linux, Android, and iOS. See [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md) for remaining policy and implementation details.

@@ -2,8 +2,10 @@
 
 > Owner platform and engineering constraints are recorded in `AGENTS.md` and `docs/`. This file describes the current work status and next action.
 
-**Updated:** 2026-12-15  
-**Branch:** `dev` (integration); `main` is the default release branch
+**Updated:** 2026-12-16  
+**Integration branch:** `dev`  
+**Active topic branch:** `feature/macos-clean-build`  
+**Base:** `dev` at `2b21fe54291f521f8a1ca00d49de5f0f5977f983`
 
 ## Current status
 
@@ -14,8 +16,11 @@
 - Backend regression testing is required across all target platforms. The inspected baseline still has root backend-test integration commented out.
 - The `Connections thread` exists but is currently unused.
 - The Mock worker thread must exist only while a Mock device is connected and must remain independent of the backend command-processing loop.
-- macOS release signing/notarization and desktop packaging are to follow the current EgoApp process as detailed in [ROADMAP.md](docs/ROADMAP.md).
-- No platform in the new five-platform clean-checkout build task has yet been validated. No build, runtime, signing, notarization, or package verification is claimed by this handoff.
+- macOS release signing/notarization and desktop packaging are configured to follow the current EgoApp process; see [macOS build and release](docs/macOS_BUILD.md).
+- Desktop application version: `1.1.2612` (mobile version unchanged). The Qt 6.7.3 `.icns` workaround from EgoApp explicitly copies `pangaea.icns` into `Contents/Resources` for Debug and Release; the owner confirms the icon is present in the final package.
+- macOS Task 1 acceptance is complete on the designated Apple Silicon Mac. The Release pipeline includes Qt deployment, universal/minimum-OS checks, App Store signing/package, and Developer ID + Hardened Runtime Standalone signing/package. IrConverter follows EgoApp’s WavConverter pattern as a plain executable in `Contents/MacOS`, sharing the main app’s Qt deployment. The Standalone notarization/stapling procedure is documented in [the guide](deploy_mac/Standalone/manual_notarization.md).
+- Owner-reported macOS validation (2026-12-16): Debug build and launch, Release build, universal architecture and macOS 11 checks, both signed package types, signing verification, notarization (`Accepted`), stapling, package/Gatekeeper checks, installation, runtime verification, and final icon presence all passed. See [macOS build and release](docs/macOS_BUILD.md).
+- Remaining Task 1 platforms: Windows, Linux, Android, and iOS. macOS must be revalidated from a clean checkout of integrated `dev` after this branch is squash-merged.
 
 ## Current priority: Task 1 — clean-checkout builds on all five platforms
 
@@ -44,11 +49,11 @@ Debug means compile, launch, and verify that the application is usable for debug
 ## Other known refactoring work
 
 1. Inspect and improve the Mock worker connect/disconnect/shutdown lifecycle while preserving independent execution.
-2. Restore backend test integration and establish a practical cross-platform test matrix.
+2. Restore backend test integration and establish a practical cross-platform backend test matrix.
 3. Review whether the unused `Connections thread` should be removed or assigned a justified responsibility.
 
 Unresolved owner decisions and investigations remain tracked in [OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md).
 
 ## Validation status
 
-The roadmap and handoff were updated from owner-confirmed requirements. No source code was changed. No builds, automated tests, package generation, signing, notarization, installation, runtime validation, or store upload were performed as part of this documentation change.
+The owner confirms complete macOS Debug/Release and distribution acceptance on the designated Mac, including notarization, stapling, package/Gatekeeper checks, installation, runtime verification, and icon presence. The feature branch is ready for squash merge into `dev`; repeat macOS validation from a clean checkout of integrated `dev` after merge. Windows, Linux, Android, and iOS clean-checkout acceptance remain outstanding.

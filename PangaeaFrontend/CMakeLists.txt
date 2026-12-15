@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.21.1)
 
 set(MY_PRODUCT_NUMBER 1)
 set(MY_PRODUCT_VERSION 1)
-set(MY_BUILD_NUMBER 2609)
+set(MY_BUILD_NUMBER 2612)
 
 set(MOBILE_VERSION_MAJOR 1)
 set(MOBILE_VERSION_MINOR 2)
@@ -77,8 +77,6 @@ elseif(APPLE) # MacOS
     project(pangaea-desktop VERSION ${MY_PRODUCT_NUMBER}.${MY_PRODUCT_VERSION}.${MY_BUILD_NUMBER} LANGUAGES CXX)
 
     set(QML_START_PAGE "Desktop/qml/Main.qml")
-    set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum macOS version to target" FORCE)
-    set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "Universal binary" FORCE)
 
     qt6_add_resources(RCC_FILES
         "Desktop/images.qrc"
@@ -221,7 +219,7 @@ else()
     add_subdirectory(Desktop)
 
     if(WIN32)
-        if(${CMAKE_BUILD_TYPE} STREQUAL "Release")
+        if(CMAKE_BUILD_TYPE STREQUAL "Release")
             set(DEPLOY_PATH ${PROJECT_SOURCE_DIR}/../deploy_windows/)
 
             add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
@@ -252,100 +250,129 @@ else()
         set_target_properties(${PROJECT_NAME} PROPERTIES
             MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/Desktop/MacOS/Info.plist"
             MACOSX_BUNDLE_ICON_FILE pangaea.icns
+            MACOSX_BUNDLE_GUI_IDENTIFIER "com.amtelectronics.pangaea-desktop"
             MACOSX_BUNDLE_BUNDLE_VERSION "${MY_PRODUCT_NUMBER}.${MY_PRODUCT_VERSION}.${MY_BUILD_NUMBER}"
-            MACOSX_BUNDLE_SHORT_VERSION_STRING ${MY_PRODUCT_VERSION}.${MY_BUILD_NUMBER}
-            XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "com.amtelectronics.pangaea"
+            MACOSX_BUNDLE_SHORT_VERSION_STRING "${MY_PRODUCT_NUMBER}.${MY_PRODUCT_VERSION}"
             MACOSX_BUNDLE TRUE
         )
 
-        if(${CMAKE_BUILD_TYPE} STREQUAL "Release")
-            set(RELEASE_APP_PATH ${CMAKE_BINARY_DIR}/PangaeaFrontend/pangaea-desktop.app)
+        # Qt 6.7.3 may omit the ICNS file from the generated app bundle even
+        # when MACOSX_PACKAGE_LOCATION is set. Keep the source in target_sources
+        # for dependency tracking, and stage the icon explicitly for every
+        # macOS configuration (Debug and Release).
+        set(PANGAEA_MACOS_ICON_SOURCE
+            "${CMAKE_CURRENT_SOURCE_DIR}/Desktop/icons/pangaea.icns")
+        if(NOT EXISTS "${PANGAEA_MACOS_ICON_SOURCE}")
+            message(FATAL_ERROR
+                "Missing macOS application icon: ${PANGAEA_MACOS_ICON_SOURCE}")
+        endif()
 
+        add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+            COMMAND "${CMAKE_COMMAND}" -E make_directory
+                "$<TARGET_BUNDLE_DIR:${PROJECT_NAME}>/Contents/Resources"
+            COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+                "${PANGAEA_MACOS_ICON_SOURCE}"
+                "$<TARGET_BUNDLE_DIR:${PROJECT_NAME}>/Contents/Resources/pangaea.icns"
+            COMMENT "Copying Pangaea application icon into the macOS bundle"
+            VERBATIM
+        )
+        if(PANGAEA_ENABLE_RELEASE_PACKAGING AND CMAKE_BUILD_TYPE STREQUAL "Release")
+            if(NOT TARGET irconverter)
+                message(FATAL_ERROR "The macOS Release package requires the IrConverter target.")
+            endif()
+            add_dependencies(${PROJECT_NAME} irconverter)
+            set(MAC_DEPLOY_DIR "${PROJECT_SOURCE_DIR}/../deploy_mac")
+            set(MAC_STAGING "${CMAKE_BINARY_DIR}/mac_staging")
+            set(RELEASE_APP_PATH "$<TARGET_BUNDLE_DIR:${PROJECT_NAME}>")
+            set(MAS_DIR "${MAC_STAGING}/appstore")
+            set(MAS_APP "${MAS_DIR}/Pangaea-desktop.app")
+            set(MAS_PKG "${MAS_DIR}/Pangaea-desktop.pkg")
+            set(STANDALONE_ROOT "${MAC_STAGING}/standalone")
+            set(STANDALONE_APP "${STANDALONE_ROOT}/Payload/Pangaea-desktop.app")
+            set(STANDALONE_UNSIGNED_PKG "${STANDALONE_ROOT}/Pangaea-desktop-unsigned.pkg")
+            set(STANDALONE_PKG "${STANDALONE_ROOT}/Pangaea-desktop.pkg")
+
+            set(BUNDLED_CONVERTER "${RELEASE_APP_PATH}/Contents/MacOS/IrConverter")
             add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
-                    COMMAND ${CMAKE_COMMAND} -E copy_directory
-                    "${PROJECT_SOURCE_DIR}/docs"
-                    "${RELEASE_APP_PATH}/Contents/Resources/docs")
-
-
+                COMMAND "${CMAKE_COMMAND}" -E copy_directory "${PROJECT_SOURCE_DIR}/docs"
+                    "${RELEASE_APP_PATH}/Contents/Resources/docs"
+                # Remove the legacy nested app left by builds made before IrConverter
+                # became a plain executable. copy() alone cannot replace a directory.
+                COMMAND "${CMAKE_COMMAND}" -E rm -rf
+                    "${RELEASE_APP_PATH}/Contents/MacOS/IrConverter.app"
+                COMMAND "${CMAKE_COMMAND}" -E copy "$<TARGET_FILE:irconverter>" "${BUNDLED_CONVERTER}"
+                COMMAND "${MACDEPLOYQT_EXECUTABLE}" "${RELEASE_APP_PATH}"
+                    "-qmldir=${PROJECT_SOURCE_DIR}/Desktop/qml"
+                    "-qmldir=${PROJECT_SOURCE_DIR}/../WavConverterShell"
+                    "-executable=${BUNDLED_CONVERTER}"
+                    "-libpath=${CMAKE_BINARY_DIR}/WavConverterLib/"
+                    "-appstore-compliant"
+                COMMAND "${CMAKE_COMMAND}" -E rm -rf "${MAC_STAGING}"
+                COMMAND "${CMAKE_COMMAND}" -E make_directory "${MAS_DIR}" "${STANDALONE_ROOT}/Payload"
+                VERBATIM COMMENT "Deploying shared Qt dependencies and assembling Pangaea with the IrConverter executable"
+            )
             add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
-                    COMMAND ${MACDEPLOYQT_EXECUTABLE} "${RELEASE_APP_PATH}"
-                                        "-qmldir=${PROJECT_SOURCE_DIR}/Desktop/qml"
-                                        "-libpath=${CMAKE_BINARY_DIR}/../WavConverterLib/"
-                                        "-appstore-compliant")
+                COMMAND bash "${MAC_DEPLOY_DIR}/verify_universal_macos.sh" "${RELEASE_APP_PATH}" "${LIPO_EXECUTABLE}"
+                COMMAND bash "${MAC_DEPLOY_DIR}/verify_min_macos.sh" "${RELEASE_APP_PATH}" "11.0"
+                VERBATIM COMMENT "Checking universal architectures and macOS 11 compatibility"
+            )
 
-            add_custom_command(TARGET ${PROJECT_NAME}  POST_BUILD
-                COMMAND ditto --rsrc #cp "-a"
-                "${CMAKE_BINARY_DIR}/WavConverterShell/irconverter.app"
-                "${RELEASE_APP_PATH}/Contents/MacOS/irconverter.app")
-
-            ################ App store #####################
-            set(DEPLOY_PATH /Applications/)
-            add_custom_command(TARGET ${PROJECT_NAME}  POST_BUILD
-                COMMAND ditto --rsrc #cp "-a"
-                "${RELEASE_APP_PATH}"
-                "${DEPLOY_PATH}/Pangaea-desktop.app")
-
-            set(APPLE_CERTIFICATE_APP_STORE "Apple Distribution: AMT corporation S.R.L. (4PGXCAZDT5)")
+            # Mac App Store: Apple Distribution application + installer signatures.
             add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
-                    COMMAND codesign "-f" "--deep" "-s" "${APPLE_CERTIFICATE_APP_STORE}"
-                    "--entitlements" "${PROJECT_SOURCE_DIR}/../deploy_mac/entitlements.xml"
-                    "${DEPLOY_PATH}/Pangaea-desktop.app"
-                    VERBATIM)
+                COMMAND "${CMAKE_COMMAND}" -E rm -rf "${MAS_DIR}"
+                COMMAND "${CMAKE_COMMAND}" -E make_directory "${MAS_DIR}"
+                COMMAND ditto "${RELEASE_APP_PATH}" "${MAS_APP}"
+                COMMAND codesign --force --deep --sign "${PANGAEA_APPSTORE_APPLICATION_IDENTITY}"
+                    --entitlements "${MAC_DEPLOY_DIR}/entitlements.xml" "${MAS_APP}"
+                COMMAND codesign --force --sign "${PANGAEA_APPSTORE_APPLICATION_IDENTITY}"
+                    --identifier "com.amtelectronics.irconverter"
+                    --entitlements "${MAC_DEPLOY_DIR}/entitlements_converter.xml" "${MAS_APP}/Contents/MacOS/IrConverter"
+                # Re-sign only the outer bundle; --deep here would overwrite IrConverter's
+                # dedicated App Store child-process entitlements.
+                COMMAND codesign --force --sign "${PANGAEA_APPSTORE_APPLICATION_IDENTITY}"
+                    --entitlements "${MAC_DEPLOY_DIR}/entitlements.xml" "${MAS_APP}"
+                COMMAND codesign --verify --deep --strict "${MAS_APP}"
+                COMMAND bash "${MAC_DEPLOY_DIR}/check_signing.sh" "${MAS_APP}" appstore
+                COMMAND productbuild --sign "${PANGAEA_APPSTORE_INSTALLER_IDENTITY}" --component "${MAS_APP}" /Applications "${MAS_PKG}"
+                COMMAND pkgutil --check-signature "${MAS_PKG}"
+                COMMAND bash "${MAC_DEPLOY_DIR}/check_package_signing.sh" "${MAS_PKG}" appstore
+                COMMAND "${CMAKE_COMMAND}" -E make_directory "${MAC_DEPLOY_DIR}/AppStore"
+                COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${MAS_PKG}" "${MAC_DEPLOY_DIR}/AppStore/Pangaea-desktop.pkg"
+                VERBATIM COMMENT "Signing and packaging the Mac App Store distribution"
+            )
 
-            set(APPLE_CERTIFICATE_APP_STORE_PKG "3rd Party Mac Developer Installer: AMT corporation S.R.L. (4PGXCAZDT5)")
+            # Developer ID: Hardened Runtime application + signed installer.
             add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
-                    COMMAND productbuild "--sign"
-                    "${APPLE_CERTIFICATE_APP_STORE_PKG}"
-                    "--component" "${DEPLOY_PATH}/Pangaea-desktop.app"
-                    "${PROJECT_SOURCE_DIR}/../deploy_mac/AppStore/Pangaea-desktop.pkg"
-                    VERBATIM)
-
-            add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
-                    COMMAND rm -r
-                    "${DEPLOY_PATH}/Pangaea-desktop.app")
-
-            ####################### Standalone ########################
-            set(DEPLOY_PATH_STANDALONE ${PROJECT_SOURCE_DIR}/../deploy_mac/Standalone/)
-            add_custom_command(TARGET ${PROJECT_NAME}  POST_BUILD
-                COMMAND ditto #cp "-a"
-                "${RELEASE_APP_PATH}"
-                "${DEPLOY_PATH_STANDALONE}/Payload/Pangaea-desktop.app")
-
-            set(APPLE_CERTIFICATE_STANDALONE "Developer ID Application: AMT corporation S.R.L. (4PGXCAZDT5)")
-            add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
-                    COMMAND codesign "-f" "--deep" "-s" "${APPLE_CERTIFICATE_STANDALONE}"
-                    "--options=runtime"
-                    "--timestamp"
-                    "${DEPLOY_PATH_STANDALONE}/Payload/Pangaea-desktop.app"
-                    VERBATIM)
-
-            add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
-                COMMAND pkgbuild
-                "--identifier" "com.amtelectronics.pangaea-desktop"
-                "--root" "${DEPLOY_PATH_STANDALONE}/Payload/"
-                "--component-plist" "${DEPLOY_PATH_STANDALONE}/pkg.plist"
-                "--install-location" "/Applications"
-                "${DEPLOY_PATH_STANDALONE}/Pangaea-desktop-unsigned.pkg"
-                VERBATIM)
-
-            set(APPLE_CERTIFICATE_STANDALONE_PKG "Developer ID Installer: AMT corporation S.R.L. (4PGXCAZDT5)")
-            add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
-                COMMAND productbuild "--sign"
-                "${APPLE_CERTIFICATE_STANDALONE_PKG}"
-                "--package" "${DEPLOY_PATH_STANDALONE}/Pangaea-desktop-unsigned.pkg"
-                "${DEPLOY_PATH_STANDALONE}/Pangaea-desktop.pkg"
-                VERBATIM)
-
-            add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
-                    COMMAND rm -r
-                    "${DEPLOY_PATH_STANDALONE}/Payload")
-
-
+                COMMAND "${CMAKE_COMMAND}" -E rm -rf "${STANDALONE_ROOT}"
+                COMMAND "${CMAKE_COMMAND}" -E make_directory "${STANDALONE_ROOT}/Payload"
+                COMMAND ditto "${RELEASE_APP_PATH}" "${STANDALONE_APP}"
+                COMMAND codesign --force --deep --sign "${PANGAEA_DEVELOPER_ID_APPLICATION_IDENTITY}"
+                    --options runtime --timestamp "${STANDALONE_APP}"
+                COMMAND codesign --force --sign "${PANGAEA_DEVELOPER_ID_APPLICATION_IDENTITY}"
+                    --identifier "com.amtelectronics.irconverter"
+                    --options runtime --timestamp "${STANDALONE_APP}/Contents/MacOS/IrConverter"
+                # Preserve the helper's separately applied signature and entitlements.
+                COMMAND codesign --force --sign "${PANGAEA_DEVELOPER_ID_APPLICATION_IDENTITY}"
+                    --options runtime --timestamp "${STANDALONE_APP}"
+                COMMAND codesign --verify --deep --strict "${STANDALONE_APP}"
+                COMMAND bash "${MAC_DEPLOY_DIR}/check_signing.sh" "${STANDALONE_APP}" standalone
+                COMMAND pkgbuild --identifier "com.amtelectronics.pangaea-desktop"
+                    --root "${STANDALONE_ROOT}/Payload"
+                    --component-plist "${MAC_DEPLOY_DIR}/Standalone/pkg.plist"
+                    --install-location "/Applications" "${STANDALONE_UNSIGNED_PKG}"
+                COMMAND productbuild --sign "${PANGAEA_DEVELOPER_ID_INSTALLER_IDENTITY}"
+                    --package "${STANDALONE_UNSIGNED_PKG}" "${STANDALONE_PKG}"
+                COMMAND pkgutil --check-signature "${STANDALONE_PKG}"
+                COMMAND bash "${MAC_DEPLOY_DIR}/check_package_signing.sh" "${STANDALONE_PKG}" standalone
+                COMMAND "${CMAKE_COMMAND}" -E make_directory "${MAC_DEPLOY_DIR}/Standalone"
+                COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${STANDALONE_PKG}" "${MAC_DEPLOY_DIR}/Standalone/Pangaea-desktop.pkg"
+                VERBATIM COMMENT "Signing and packaging the Developer ID Standalone distribution"
+            )
         endif()
     endif()
 
     if(LINUX)
-        if(${CMAKE_BUILD_TYPE} STREQUAL "Release")
+        if(CMAKE_BUILD_TYPE STREQUAL "Release")
             set(DEPLOY_PATH ${PROJECT_SOURCE_DIR}/../deploy_linux/)
 
             add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
