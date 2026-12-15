@@ -1,0 +1,109 @@
+# Project roadmap
+
+This roadmap tracks agreed implementation work. Completion requires recorded evidence; a configured build path or a successful build on a feature branch alone is not sufficient.
+
+## Task 1 — Reproducible clean-checkout builds on all target platforms
+
+**Status:** Planned  
+**Integration target:** `dev`  
+**Release source:** `main`  
+**Scope:** macOS, Windows, Linux, Android, and iOS
+
+The goal is to make Debug and Release builds reproducible from a clean checkout on each designated build host, with the Release output signed and packaged as specified below. Each platform is handled in its own short-lived working branch created from `dev`. Once its acceptance criteria pass, merge that platform branch into `dev`, then repeat the relevant clean-checkout build and validation from the integrated `dev` branch. The task is not complete until the integrated `dev` branch builds successfully on all five platforms.
+
+### Common workflow and acceptance criteria
+
+For each platform:
+
+1. Create a dedicated working branch from the current `dev` (use the repository's agreed branch prefixes; do not create `dev/*` branches).
+2. Start from a clean checkout and document the exact checkout, configure, build, run, signing, and packaging commands.
+3. Record the build host/OS, Qt version, compiler, SDK, relevant tool versions, build configuration, and required environment settings. Never put signing keys, passwords, provisioning secrets, or tokens in the repository.
+4. **Debug:** compile successfully, launch the application on the target environment/device, and verify that it is usable for debugging. Debug does not need to be signed or packaged as a distribution installer.
+5. **Release:** compile successfully, complete the platform-specific signing requirements, generate the agreed distribution package/archive, and verify the resulting artifact.
+6. Record logs or other suitable evidence and update the platform documentation and handoff.
+7. Merge the successful platform branch into `dev`; from a fresh checkout of the updated `dev`, repeat the platform's Debug and Release validation. Resolve any integration-only issues before considering that platform complete.
+
+Task-wide completion requires all five platform sub-tasks to pass both configurations, all agreed Release artifacts to be produced and verified, and the integrated `dev` branch to pass the same checks. This task does not include CI implementation, automated store submission, or publishing a release to either app store.
+
+### 1.1 macOS
+
+**Build host:** Mac with Apple Silicon  
+**Qt:** 6.7.3, retaining the project's macOS compatibility requirement (minimum macOS 11).
+
+- [ ] Clean-checkout Debug build.
+- [ ] Launch and verify the Debug application on macOS; confirm debugging is usable.
+- [ ] Clean-checkout Release build.
+- [ ] Produce a universal application: the main executable, all project-owned dynamic libraries, and all third-party dynamic libraries bundled with the application must contain both `arm64` and `x86_64` architectures.
+- [ ] Add a Release validation step that enumerates every Mach-O file inside the final application bundle and verifies both required architectures. Checking only the main executable is explicitly insufficient.
+- [ ] Reproduce the current EgoApp release process one-for-one: Developer ID signing, Hardened Runtime, notarization, stapling, and the same installer/package types. Use the same Apple Developer Team ID and Mac environment as EgoApp.
+- [ ] Verify signatures, notarization/stapling results, package contents, and the final distributable artifacts.
+- [ ] Document prerequisites and repeatable commands without committing credentials or secrets.
+
+### 1.2 Windows
+
+**Build host:** Dedicated PC running Windows 10 version 1809  
+**Qt:** 6.12.1
+
+- [ ] Clean-checkout Debug build.
+- [ ] Launch and verify the Debug application on Windows; confirm debugging is usable.
+- [ ] Clean-checkout Release build and deployment of required dependencies.
+- [ ] Reproduce the EgoApp Windows packaging flow, including Inno Setup, and generate the same installer type(s).
+- [ ] No code-signing or installer-signing step is required.
+- [ ] Verify installer contents and perform an installation/launch check.
+- [ ] Document prerequisites and repeatable commands.
+
+### 1.3 Linux
+
+**Build host:** Dedicated PC running Ubuntu 24.04  
+**Qt:** 6.12.1
+
+- [ ] Clean-checkout Debug build.
+- [ ] Launch and verify the Debug application on Ubuntu; confirm debugging is usable.
+- [ ] Clean-checkout Release build and deployment/preparation of required dependencies.
+- [ ] Reproduce the EgoApp Linux packaging and dependency-preparation flow, including all package/distribution formats currently produced by EgoApp.
+- [ ] No cryptographic signing step is required.
+- [ ] Verify package contents and perform an installation/launch check.
+- [ ] Document prerequisites and repeatable commands.
+
+### 1.4 Android
+
+**Build host:** Ubuntu 24.04 Linux PC  
+**Qt:** 6.12.1
+
+- [ ] Clean-checkout Debug build.
+- [ ] Install/launch and verify the Debug application on a supported ARM Android device; confirm debugging is usable.
+- [ ] Clean-checkout Release build for both `armeabi-v7a` and `arm64-v8a`.
+- [ ] Produce one Android App Bundle (AAB) containing both ABIs, subject to the supported Qt/Android Gradle configuration.
+- [ ] Sign the Release AAB using the locally configured release/upload signing credentials.
+- [ ] Verify the AAB's signature and that both ABI variants are present.
+- [ ] Separate per-ABI APKs are not required.
+- [ ] The agreed endpoint is a verified signed AAB ready for the existing manual Google Play release process; store upload/publication automation is out of scope.
+- [ ] Document prerequisites and repeatable commands without committing credentials or secrets.
+
+### 1.5 iOS
+
+**Build host:** The same Apple Silicon Mac used for macOS builds, with Xcode  
+**Qt:** 6.12.1
+
+- [ ] Clean-checkout Debug build.
+- [ ] Install/launch and verify the Debug application on a supported iOS device or the agreed Xcode run destination; confirm debugging is usable.
+- [ ] Clean-checkout Release build.
+- [ ] Sign using the locally available Apple certificates and provisioning profiles.
+- [ ] Produce a signed Xcode Archive.
+- [ ] Export the signed distribution package in the form used by the current App Store Connect handoff (normally an IPA), and verify the export.
+- [ ] Add a Markdown instruction file describing the manual upload of the archive/exported package to App Store Connect. Do not include credentials or provisioning secrets.
+- [ ] The agreed endpoint is the verified archive/export plus upload instructions; store upload/publication automation is out of scope.
+
+### Completion record
+
+For each platform, record in the relevant documentation:
+
+- branch and integrated `dev` commit tested;
+- clean-checkout procedure;
+- build host, OS, Qt, compiler, SDK, and packaging/signing tool versions;
+- exact Debug and Release commands;
+- Debug launch/runtime check and Release artifact checks;
+- artifact names and locations (without committing generated binaries unless separately agreed);
+- known limitations and any manual steps.
+
+Do not mark a platform complete based only on a successful compile. Do not claim a package is signed, notarized, installable, or distributable until that property has been checked on the produced artifact.

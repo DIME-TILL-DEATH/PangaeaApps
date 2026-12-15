@@ -10,6 +10,7 @@ Keep each topic in one primary document. Link to it rather than duplicating deta
 | [ARCHITECTURE.md](ARCHITECTURE.md) | High-level source layout, startup, and execution boundaries |
 | [PLATFORM_SUPPORT.md](PLATFORM_SUPPORT.md) | Source-observed platform settings and unresolved support policy |
 | [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md) | Decisions requiring developer confirmation |
+| [ROADMAP.md](ROADMAP.md) | Agreed implementation tasks, platform breakdown, and acceptance criteria |
 
 ## Ownership rule
 
@@ -18,4 +19,5 @@ Keep each topic in one primary document. Link to it rather than duplicating deta
 - Architecture claims belong in `ARCHITECTURE.md`.
 - Platform support claims belong in `PLATFORM_SUPPORT.md`.
 - Unconfirmed facts and owner decisions belong in `OPEN_QUESTIONS.md`.
+- Agreed future work and its completion criteria belong in `ROADMAP.md`.
 - Completed implementation history belongs in Git commits and pull requests, not in active architecture notes.

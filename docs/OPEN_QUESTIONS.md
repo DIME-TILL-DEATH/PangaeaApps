@@ -4,14 +4,13 @@ This list tracks only decisions or implementation details that remain unresolved
 
 | ID | Topic | Remaining clarification / investigation | Documentation to update |
 |---|---|---|---|
-| Q-01 | Windows baseline | What is the minimum supported Windows version and architecture policy? | `README.md`, `docs/PLATFORM_SUPPORT.md`, `AGENTS.md` |
-| Q-02 | Linux baseline | Which Linux distributions/versions and architectures are officially supported? What is the dependency baseline? | `README.md`, `docs/PLATFORM_SUPPORT.md`, `AGENTS.md` |
-| Q-03 | iOS baseline | What minimum iOS version and device range should be supported? | `docs/PLATFORM_SUPPORT.md` |
+| Q-01 | Windows support baseline | Windows 10 version 1809 is the agreed build host for the clean-checkout build task. Confirm the minimum Windows version and architecture officially supported for end users; do not infer this from the build host. | `README.md`, `docs/PLATFORM_SUPPORT.md`, `AGENTS.md` |
+| Q-02 | Linux support baseline | Ubuntu 24.04 is the agreed build host for the clean-checkout build task. Confirm supported end-user distributions/versions, architectures, and dependency baseline; do not infer these from the build host. | `README.md`, `docs/PLATFORM_SUPPORT.md`, `AGENTS.md` |
+| Q-03 | iOS support baseline | Confirm the minimum supported iOS version and device range. The build host is the Apple Silicon Mac with Xcode; this does not establish the deployment target. | `docs/PLATFORM_SUPPORT.md` |
 | Q-04 | Connections thread disposition | The owner confirms the thread is currently unused. Should it be removed during refactoring, or is there a planned future responsibility that justifies retaining it? | `docs/ARCHITECTURE.md`, `AGENTS.md` |
 | Q-05 | Mock worker failure semantics | What should the application do if the mock worker fails to start or exits unexpectedly? Disconnect only, retry, or surface an explicit error? | `docs/ARCHITECTURE.md`, `AGENTS.md` |
-| Q-06 | Backend test matrix | Which concrete test subsets can run on Android and iOS, and what CI runners/device or simulator environments are available? The requirement is cross-platform backend coverage; execution details need design. | `AGENTS.md`, `docs/PLATFORM_SUPPORT.md`, root `CMakeLists.txt`, CI configuration |
-| Q-07 | Store/release automation | Which Android signing/package steps and iOS archive/export/Xcode handoff steps should be automated? Which steps intentionally remain manual? | `docs/PLATFORM_SUPPORT.md`, `HANDOFF.md` |
-| Q-08 | macOS release pipeline | Which current EgoApp scripts/configuration are the authoritative template, and which PangaeaApps-specific differences are required? Inspect EgoApp before implementation. | `docs/PLATFORM_SUPPORT.md`, `HANDOFF.md` |
+| Q-06 | Backend test matrix | Which concrete test subsets can run on Android and iOS, and what device or simulator environments are available? The requirement is cross-platform backend coverage; execution details need design. CI implementation remains out of scope until separately agreed. | `AGENTS.md`, `docs/PLATFORM_SUPPORT.md`, root `CMakeLists.txt` |
+| Q-07 | Store submission automation | The current build task ends with a signed Android AAB and, for iOS, a signed Xcode Archive/export plus upload instructions. Automated upload/publication is explicitly out of scope. Any future request to automate store submission should define credentials, approval gates, and exact desired steps. | `docs/PLATFORM_SUPPORT.md`, `HANDOFF.md` |
 | Q-09 | Firmware revisions | Which firmware tags/branches and hardware revisions should be treated as release-validation baselines for each device family? Legacy firmware can be supplied by the owner when needed. | `AGENTS.md`, `docs/AI_CONTEXT.md` |
 
 ## Confirmed firmware source repositories
@@ -22,6 +21,13 @@ This list tracks only decisions or implementation details that remain unresolved
 - [Ultima U2](https://github.com/DIME-TILL-DEATH/ultima_u2_src)
 
 Firmware for legacy devices is not publicly available. Ask the owner to provide it if a refactoring task requires inspection or behavior verification.
+
+## Closed questions
+
+- **Q-08 — macOS release pipeline:** confirmed to follow the current EgoApp process one-for-one, including Developer ID, Hardened Runtime, notarization, stapling, the same package types, the same Team ID, and the same Mac environment. Inspect EgoApp's current implementation before porting it.
+- **Desktop packaging/signing:** Windows uses the EgoApp Inno Setup flow and does not require signatures; Linux follows EgoApp's dependency/package flow and does not require signatures.
+- **Android release artifact:** one signed AAB containing `armeabi-v7a` and `arm64-v8a`; separate ABI APKs are not required.
+- **iOS release handoff:** signed Xcode Archive/export plus a Markdown guide for manual App Store Connect upload; automated upload is not part of the current task.
 
 ## Editing checklist
 
