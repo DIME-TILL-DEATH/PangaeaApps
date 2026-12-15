@@ -275,6 +275,10 @@ else()
             add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
                 COMMAND "${CMAKE_COMMAND}" -E copy_directory "${PROJECT_SOURCE_DIR}/docs"
                     "${RELEASE_APP_PATH}/Contents/Resources/docs"
+                # Remove the legacy nested app left by builds made before IrConverter
+                # became a plain executable. copy() alone cannot replace a directory.
+                COMMAND "${CMAKE_COMMAND}" -E rm -rf
+                    "${RELEASE_APP_PATH}/Contents/MacOS/IrConverter.app"
                 COMMAND "${CMAKE_COMMAND}" -E copy "$<TARGET_FILE:irconverter>" "${BUNDLED_CONVERTER}"
                 COMMAND "${MACDEPLOYQT_EXECUTABLE}" "${RELEASE_APP_PATH}"
                     "-qmldir=${PROJECT_SOURCE_DIR}/Desktop/qml"
