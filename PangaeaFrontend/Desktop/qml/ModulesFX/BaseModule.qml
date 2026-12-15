@@ -1,4 +1,4 @@
-import QtQuick 2.15
+import QtQuick
 import QtQuick.Layouts 1.11
 
 import Elements 1.0
@@ -107,6 +107,7 @@ Rectangle {
             MouseArea{
                 anchors.fill: parent
                 z: 5
+                focusPolicy: Qt.StrongFocus
 
                 onClicked: {
                     module.moduleEnabled = !module.moduleEnabled
