@@ -306,9 +306,11 @@ else()
                 COMMAND codesign --force --sign "${PANGAEA_APPSTORE_APPLICATION_IDENTITY}"
                     --identifier "com.amtelectronics.irconverter"
                     --entitlements "${MAC_DEPLOY_DIR}/entitlements_converter.xml" "${MAS_APP}/Contents/MacOS/IrConverter"
-                COMMAND codesign --force --deep --sign "${PANGAEA_APPSTORE_APPLICATION_IDENTITY}"
+                # Re-sign only the outer bundle; --deep here would overwrite IrConverter's
+                # dedicated App Store child-process entitlements.
+                COMMAND codesign --force --sign "${PANGAEA_APPSTORE_APPLICATION_IDENTITY}"
                     --entitlements "${MAC_DEPLOY_DIR}/entitlements.xml" "${MAS_APP}"
-                COMMAND codesign --verify --deep --strict --verbose=2 "${MAS_APP}"
+                COMMAND codesign --verify --deep --strict "${MAS_APP}"
                 COMMAND bash "${MAC_DEPLOY_DIR}/check_signing.sh" "${MAS_APP}" appstore
                 COMMAND productbuild --sign "${PANGAEA_APPSTORE_INSTALLER_IDENTITY}" --component "${MAS_APP}" /Applications "${MAS_PKG}"
                 COMMAND pkgutil --check-signature "${MAS_PKG}"
@@ -328,9 +330,10 @@ else()
                 COMMAND codesign --force --sign "${PANGAEA_DEVELOPER_ID_APPLICATION_IDENTITY}"
                     --identifier "com.amtelectronics.irconverter"
                     --options runtime --timestamp "${STANDALONE_APP}/Contents/MacOS/IrConverter"
-                COMMAND codesign --force --deep --sign "${PANGAEA_DEVELOPER_ID_APPLICATION_IDENTITY}"
+                # Preserve the helper's separately applied signature and entitlements.
+                COMMAND codesign --force --sign "${PANGAEA_DEVELOPER_ID_APPLICATION_IDENTITY}"
                     --options runtime --timestamp "${STANDALONE_APP}"
-                COMMAND codesign --verify --deep --strict --verbose=2 "${STANDALONE_APP}"
+                COMMAND codesign --verify --deep --strict "${STANDALONE_APP}"
                 COMMAND bash "${MAC_DEPLOY_DIR}/check_signing.sh" "${STANDALONE_APP}" standalone
                 COMMAND pkgbuild --identifier "com.amtelectronics.pangaea-desktop"
                     --root "${STANDALONE_ROOT}/Payload"
