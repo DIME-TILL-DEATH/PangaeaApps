@@ -13,6 +13,10 @@ fail=0
 ents() { codesign -d --entitlements :- "$1" 2>/dev/null; }
 bad() { echo "FAIL: $*" >&2; fail=1; }
 if [ "$MODE" = appstore ]; then
+    for f in "$MAIN" "$HELPER"; do
+        details=$(codesign -dv --verbose=4 "$f" 2>&1)
+        echo "$details" | grep -q 'Authority=Apple Distribution:' || bad "Apple Distribution identity missing: $f"
+    done
     ents "$MAIN" | grep -q 'com.apple.security.app-sandbox' || bad "main executable is not sandboxed"
     ents "$MAIN" | grep -q 'com.apple.security.inherit' && bad "main executable must not inherit the App Sandbox"
     ents "$HELPER" | grep -q 'com.apple.security.app-sandbox' || bad "IrConverter lacks App Sandbox entitlement"
@@ -20,7 +24,11 @@ if [ "$MODE" = appstore ]; then
     n=$(ents "$HELPER" | grep -c '<key>')
     [ "$n" -eq 2 ] || bad "IrConverter has $n entitlements, expected exactly 2"
 else
-    for f in "$MAIN" "$HELPER"; do codesign -dv "$f" 2>&1 | grep -q 'flags=.*runtime' || bad "Hardened Runtime missing: $f"; done
+    for f in "$MAIN" "$HELPER"; do
+        details=$(codesign -dv --verbose=4 "$f" 2>&1)
+        echo "$details" | grep -q 'Authority=Developer ID Application:' || bad "Developer ID Application identity missing: $f"
+        echo "$details" | grep -q 'flags=.*runtime' || bad "Hardened Runtime missing: $f"
+    done
 fi
 if [ "$fail" -ne 0 ]; then echo "check_signing ($MODE): FAILED" >&2; exit 1; fi
 echo "check_signing ($MODE): OK"

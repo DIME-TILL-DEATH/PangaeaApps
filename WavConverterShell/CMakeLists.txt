@@ -17,6 +17,11 @@ if(WIN32)
     )
 elseif(APPLE)
     project(irconverter VERSION 1.0.0 LANGUAGES CXX)
+
+    set(PLATFORM_SPECIFIC_SOURCES
+       "${PROJECT_SOURCE_DIR}/icons/spirit.icns")
+
+    set_source_files_properties(${PLATFORM_SPECIFIC_SOURCES} PROPERTIES MACOSX_PACKAGE_LOCATION "Resources")
 elseif(LINUX)
     project(IrConverter VERSION 1.0.0 LANGUAGES CXX)
 endif()

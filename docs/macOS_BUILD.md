@@ -42,10 +42,10 @@ The Release build:
 2. Runs `macdeployqt` once for Pangaea, passing IrConverter through `-executable` and both QML import roots. Qt frameworks and plugins are shared in the outer bundle, matching EgoApp’s WavConverter deployment.
 3. Signs the helper executable with its own bundle identifier and App Store child-process entitlements, then signs the outer app; Standalone uses Developer ID and Hardened Runtime for both executables.
 4. Checks every Mach-O file in the complete bundle for both `arm64` and `x86_64`.
-5. Checks the main app metadata and Mach-O load commands for macOS 11.0 compatibility.
-6. Creates the App Store bundle, signs the main app and helper executable with Apple Distribution, and creates the signed installer using 3rd Party Mac Developer Installer.
-7. Signs the Standalone main app and helper executable with Developer ID Application, Hardened Runtime, and secure timestamps; creates the installer signed with Developer ID Installer.
-8. Verifies the app and helper signatures, App Sandbox/Hardened Runtime properties, and exact installer signing identities.
+4. Checks nested app metadata and Mach-O load commands for macOS 11.0 compatibility.
+5. Creates the App Store bundle, signs it with Apple Distribution, and creates the signed installer using 3rd Party Mac Developer Installer.
+6. Signs the Standalone bundle with Developer ID Application, Hardened Runtime, and secure timestamps; creates the installer signed with Developer ID Installer.
+7. Verifies both app signatures, App Sandbox/Hardened Runtime properties, and exact installer signing identities.
 
 Artifacts:
 
