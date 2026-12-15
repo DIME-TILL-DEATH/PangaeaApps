@@ -21,7 +21,9 @@ if [ "$MODE" = appstore ]; then
     ents "$MAIN" | grep -q 'com.apple.security.inherit' && bad "main executable must not inherit the App Sandbox"
     ents "$HELPER" | grep -q 'com.apple.security.app-sandbox' || bad "IrConverter lacks App Sandbox entitlement"
     ents "$HELPER" | grep -q 'com.apple.security.inherit' || bad "IrConverter lacks App Sandbox inheritance"
-    n=$(ents "$HELPER" | grep -c '<key>')
+    # grep -c counts matching lines, not matching tags. codesign may emit
+    # multiple plist key tags on one line, so count each occurrence instead.
+    n=$(ents "$HELPER" | grep -o '<key>' | wc -l | tr -d '[:space:]')
     [ "$n" -eq 2 ] || bad "IrConverter has $n entitlements, expected exactly 2"
 else
     for f in "$MAIN" "$HELPER"; do

@@ -17,8 +17,8 @@
 - The `Connections thread` exists but is currently unused.
 - The Mock worker thread must exist only while a Mock device is connected and must remain independent of the backend command-processing loop.
 - macOS release signing/notarization and desktop packaging are configured to follow the current EgoApp process; see [macOS build and release](docs/macOS_BUILD.md).
-- macOS Task 1 source preparation is in progress on `feature/macos-clean-build`. The Release pipeline configures Qt deployment, universal/minimum-OS checks, App Store signing/package creation, and Developer ID + Hardened Runtime Standalone signing/package creation. IrConverter follows EgoApp’s WavConverter pattern as a plain executable in `Contents/MacOS`, sharing the main app’s Qt deployment. Manual notarization/stapling instructions have been ported from EgoApp.
-- Owner-reported macOS validation: Debug build succeeded. Release passed universal-architecture and macOS 11 compatibility checks, then failed at App Store signing because the nested IrConverter bundle was placed under `Contents/MacOS`. The `Contents/Helpers/IrConverter.app` workaround also failed because codesign found an ambiguous Qt framework layout. Source comparison with EgoApp established that WavConverter is a plain executable. The current source now uses that model: `Contents/MacOS/IrConverter`, shared `macdeployqt -executable` deployment, direct process launch, and separate helper signing. This correction still needs a fresh Release build. The log also contains unresolved Qt Mimer SQL plugin dependency messages; ODBC/PostgreSQL plugins are skipped in App Store mode.
+- macOS Task 1 source preparation is in progress on `feature/macos-clean-build`. The Release pipeline configures Qt deployment, universal/minimum-OS checks, App Store signing/package, and Developer ID + Hardened Runtime Standalone signing/package. IrConverter follows EgoApp’s WavConverter pattern as a plain executable in `Contents/MacOS`, sharing the main app’s Qt deployment. Manual notarization/stapling instructions have been ported from EgoApp.
+- Owner-reported macOS validation: Debug build succeeded. Release passed universal-architecture and macOS 11 compatibility checks. After correcting the helper layout and signing order, the latest App Store attempt reached the entitlement-count check but reported one key instead of two. Source inspection found that the verifier used `grep -c`, which counts matching lines rather than individual key tags; the check is being corrected to count each occurrence. The next clean Release build must confirm the actual helper entitlements and complete signing/package validation. Qt Mimer SQL plugin dependency messages also remain unresolved; ODBC/PostgreSQL plugins are skipped in App Store mode.
 - No successful Release package, runtime verification, notarization, stapling, package installation, or Gatekeeper validation is established. No platform is complete.
 
 ## Current priority: Task 1 — clean-checkout builds on all five platforms
@@ -48,11 +48,11 @@ Debug means compile, launch, and verify that the application is usable for debug
 ## Other known refactoring work
 
 1. Inspect and improve the Mock worker connect/disconnect/shutdown lifecycle while preserving independent execution.
-2. Restore backend test integration and establish a practical cross-platform test matrix.
+2. Restore backend test integration and establish a practical cross-platform backend test matrix.
 3. Review whether the unused `Connections thread` should be removed or assigned a justified responsibility.
 
 Unresolved owner decisions and investigations remain tracked in [OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md).
 
 ## Validation status
 
-Source preparation and documentation are in progress on `feature/macos-clean-build`. The macOS Debug build has been reported successful. The first Release attempt reached signing but failed on the nested helper bundle layout. The source has now been realigned with EgoApp’s WavConverter deployment model; signing/package validation, application launch, notarization, stapling, and installation remain outstanding.
+Source preparation and documentation are in progress on `feature/macos-clean-build`. The macOS Debug build has been reported successful. The latest Release attempt reached the App Store entitlement check; its reported count is attributable to a source-level verifier bug and requires confirmation after correction. Signing/package validation, application launch, notarization, stapling, and installation remain outstanding.

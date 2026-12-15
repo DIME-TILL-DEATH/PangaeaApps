@@ -42,10 +42,12 @@ The Release build:
 2. Runs `macdeployqt` once for Pangaea, passing IrConverter through `-executable` and both QML import roots. Qt frameworks and plugins are shared in the outer bundle, matching EgoApp’s WavConverter deployment.
 3. Signs the helper executable with its own bundle identifier and App Store child-process entitlements, then signs the outer app; Standalone uses Developer ID and Hardened Runtime for both executables.
 4. Checks every Mach-O file in the complete bundle for both `arm64` and `x86_64`.
-4. Checks nested app metadata and Mach-O load commands for macOS 11.0 compatibility.
-5. Creates the App Store bundle, signs it with Apple Distribution, and creates the signed installer using 3rd Party Mac Developer Installer.
-6. Signs the Standalone bundle with Developer ID Application, Hardened Runtime, and secure timestamps; creates the installer signed with Developer ID Installer.
-7. Verifies both app signatures, App Sandbox/Hardened Runtime properties, and exact installer signing identities.
+5. Checks Mach-O load commands for macOS 11.0 compatibility.
+6. Creates the App Store bundle, signs it with Apple Distribution, and creates the signed installer using 3rd Party Mac Developer Installer.
+7. Signs the Standalone bundle with Developer ID Application, Hardened Runtime, and secure timestamps; creates the installer signed with Developer ID Installer.
+8. Verifies both app signatures, App Sandbox/Hardened Runtime properties, and exact installer signing identities.
+
+The App Store helper verifier counts individual plist `<key>` tags, not matching lines, because `grep -c` can undercount when multiple tags appear on one line.
 
 Artifacts:
 
@@ -56,6 +58,6 @@ The four identity names and Team ID are configurable CMake cache values. Private
 
 ## Validation status
 
-Owner-reported evidence (2026-12-16): the Debug build completed successfully. The Release build completed universal-architecture and macOS 11 compatibility checks, then failed during App Store signing because the nested helper app was located under `Contents/MacOS` and `codesign` reported an ambiguous bundle format. The subsequent attempt failed while signing a nested `IrConverter.app`, whose Qt framework layout was still ambiguous. Source inspection of EgoApp confirmed that WavConverter is a plain executable, not a nested app. The implementation now follows that model: helper executable in `Contents/MacOS`, shared Qt deployment through `macdeployqt -executable`, and separate executable signing. This correction still requires a fresh Release build and signing verification on the designated Mac.
+Owner-reported evidence (2026-12-16): the Debug build completed successfully. The Release build completed universal-architecture and macOS 11 compatibility checks, then failed during App Store signing because the nested helper app was located under `Contents/MacOS` and `codesign` reported an ambiguous bundle format. The subsequent attempt failed while signing a nested `IrConverter.app`, whose Qt framework layout was still ambiguous. Source inspection of EgoApp confirmed that WavConverter is a plain executable, not a nested app. The implementation now follows that model: helper executable in `Contents/MacOS`, shared Qt deployment through `macdeployqt -executable`, and separate executable signing. A later owner-reported attempt passed the signature replacement steps but the signing check reported one entitlement instead of two. Source inspection identified a verifier counting bug: `grep -c '<key>'` counts lines rather than occurrences. The verifier now counts each key tag; the next Release attempt must confirm the helper really contains both required entitlements and that the full package pipeline completes.
 
 The Release log also reported unresolved Qt Mimer SQL plugin dependencies and App Store-incompatible ODBC/PostgreSQL plugins. Those messages did not stop the reported build before the signing failure, but the deployed SQL plugin set still needs inspection. No successful Release package, installation, notarization, stapling, or Gatekeeper assessment is claimed.
