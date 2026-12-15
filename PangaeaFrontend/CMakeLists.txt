@@ -6,13 +6,13 @@ set(MY_BUILD_NUMBER 2515)
 
 set(MOBILE_VERSION_MAJOR 1)
 set(MOBILE_VERSION_MINOR 2)
-set(MOBILE_VERSION_BUILD 7)
+set(MOBILE_VERSION_BUILD 9)
 
 find_package(Qt6 REQUIRED COMPONENTS Core)
 
 if(ANDROID)
     project(Pangaea-mobile VERSION ${MOBILE_VERSION_MAJOR}.${MOBILE_VERSION_MINOR}.${MOBILE_VERSION_BUILD} LANGUAGES CXX)
-    set(VERSION_CODE 47)
+    set(VERSION_CODE 49)
 
     set(PLATFORM_SPECIFIC_SOURCES
         Mobile/android/src/activityresultmanager.cpp Mobile/android/src/activityresultmanager.h
@@ -146,8 +146,10 @@ target_link_libraries(${PROJECT_NAME} PUBLIC
 )
 
 
+if(QT_VERSION_MINOR VERSION_GREATER 6.5)
 qt_policy(SET QTP0001 OLD)
 qt_policy(SET QTP0002 OLD)
+endif()
 
 set(QT_QML_GENERATE_QMLLS_INI ON)
 set(QT_QML_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/PangaeaFrontend/qml)
