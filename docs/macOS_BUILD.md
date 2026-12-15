@@ -7,7 +7,7 @@ macOS builds use an Apple Silicon Mac, Qt 6.7.3, Xcode Command Line Tools, and m
 - CMake 3.21.1 or newer and Ninja.
 - Qt 6.7.3 macOS kit, including all project-required Qt components.
 - Xcode Command Line Tools.
-- For Release: `macdeployqt`, `lipo`, `codesign`, `productbuild`, `pkgbuild`, `pkgutil`, and AMT signing identities in the local Keychain.
+- For Release: `macdeployqt`, `lipo`, `codesign`, `ditto`, `productbuild`, `pkgbuild`, `pkgutil`, and AMT signing identities in the local Keychain. CMake resolves the required Apple deployment/signing tools at configure time.
 
 The root CMake configuration sets `CMAKE_OSX_ARCHITECTURES=arm64;x86_64` and `CMAKE_OSX_DEPLOYMENT_TARGET=11.0` before compiler detection and pins Qt 6.7.3. The converter helper is bundled as `Contents/MacOS/IrConverter.app`, matching the runtime path in the application. Both app bundles declare macOS 11.0 as their minimum.
 

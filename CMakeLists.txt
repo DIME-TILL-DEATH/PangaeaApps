@@ -3,7 +3,7 @@ cmake_minimum_required (VERSION 3.21.1)
 # These settings must be established before the first project() call. The root
 # project enables C++, so setting them in PangaeaFrontend is too late for the
 # compiler/toolchain initialization and can produce host-only binaries.
-if(CMAKE_HOST_APPLE AND NOT IOS)
+if(CMAKE_HOST_APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS")
     set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum macOS version to target")
     set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "Universal macOS architectures" FORCE)
 
@@ -28,6 +28,11 @@ if(APPLE AND NOT IOS)
     if(PANGAEA_ENABLE_RELEASE_PACKAGING AND CMAKE_BUILD_TYPE STREQUAL "Release")
         find_program(MACDEPLOYQT_EXECUTABLE NAMES macdeployqt HINTS "${Qt6_DIR}/../../../bin" REQUIRED)
         find_program(LIPO_EXECUTABLE NAMES lipo REQUIRED)
+        find_program(CODESIGN_EXECUTABLE NAMES codesign REQUIRED)
+        find_program(PRODUCTBUILD_EXECUTABLE NAMES productbuild REQUIRED)
+        find_program(PKGBUILD_EXECUTABLE NAMES pkgbuild REQUIRED)
+        find_program(PKGUTIL_EXECUTABLE NAMES pkgutil REQUIRED)
+        find_program(DITTO_EXECUTABLE NAMES ditto REQUIRED)
     endif()
 endif()
 
