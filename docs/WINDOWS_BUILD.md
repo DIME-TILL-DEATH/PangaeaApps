@@ -7,12 +7,13 @@ The Windows deployment and installer flow follows the current EgoApp implementat
 ## Prerequisites
 
 - Windows 10 version 1809 (designated build host).
-- Qt 6.12.1 MSVC kit matching the installed Visual Studio toolchain, including the Qt components required by PangaeaApps.
-- Visual Studio C++ workload and Windows SDK compatible with the Qt kit.
-- CMake 3.21.1 or newer.
+- Qt 6.12.1 MSVC kit and a matching MSVC compiler environment, including the Qt components required by PangaeaApps.
+- CMake 3.21.1 or newer and Ninja (or another generator supported by the selected MSVC toolchain).
 - Inno Setup 6, with `ISCC.exe` available on `PATH`.
 - Qt's `windeployqt.exe`, available in the selected Qt kit's `bin` directory.
 - Microsoft Visual C++ x64 Redistributable installer (`vc_redist.x64.exe`).
+
+Use the Qt kit directory and compiler environment actually installed on the build PC; the path above is an example. Run CMake from the matching x64 MSVC developer environment. The build files also support Visual Studio multi-configuration generators; in that case build with `--config Debug` / `--config Release` and omit `CMAKE_BUILD_TYPE`.
 
 The VC++ redistributable is a local build prerequisite, not a required tracked repository binary. It can be copied from the corresponding EgoApp local deployment payload or supplied separately. Place it at `deploy_windows/release/vc_redist.x64.exe`, or pass its absolute path through `PANGAEA_VC_REDIST_PATH` when configuring the Release build. Use the x64 redistributable matching the application architecture.
 
@@ -21,14 +22,15 @@ The VC++ redistributable is a local build prerequisite, not a required tracked r
 From a clean checkout of the working branch:
 
 ```powershell
-cmake -S . -B build-windows-debug -G "Visual Studio 17 2022" -A x64 `
+cmake -S . -B build-windows-debug -G Ninja `
+  -DCMAKE_BUILD_TYPE=Debug `
   -DCMAKE_PREFIX_PATH="C:/Qt/6.12.1/msvc2022_64" `
   -DPANGAEA_ENABLE_WINDOWS_RELEASE_PACKAGING=OFF
 
-cmake --build build-windows-debug --config Debug --parallel
+cmake --build build-windows-debug --parallel
 ```
 
-Launch `build-windows-debug/PangaeaFrontend/Debug/Pangaea-desktop.exe` (adjust only if the selected generator places the executable elsewhere). Verify that the application starts, can connect to the available test/mock interface, and is usable under the debugger. Debug builds do not run deployment or create an installer.
+Launch `build-windows-debug/PangaeaFrontend/Pangaea-desktop.exe` (adjust only if the selected generator places the executable elsewhere). Verify that the application starts, can connect to the available test/mock interface, and is usable under the debugger. Debug builds do not run deployment or create an installer.
 
 ## Clean Release build and installer
 
@@ -41,17 +43,19 @@ Copy-Item "C:/path/to/vc_redist.x64.exe" "deploy_windows/release/vc_redist.x64.e
 Configure and build:
 
 ```powershell
-cmake -S . -B build-windows-release -G "Visual Studio 17 2022" -A x64 `
+cmake -S . -B build-windows-release -G Ninja `
+  -DCMAKE_BUILD_TYPE=Release `
   -DCMAKE_PREFIX_PATH="C:/Qt/6.12.1/msvc2022_64" `
   -DPANGAEA_ENABLE_WINDOWS_RELEASE_PACKAGING=ON
 
-cmake --build build-windows-release --config Release --parallel
+cmake --build build-windows-release --parallel
 ```
 
 Alternatively, provide the redistributable from another location:
 
 ```powershell
-cmake -S . -B build-windows-release -G "Visual Studio 17 2022" -A x64 `
+cmake -S . -B build-windows-release -G Ninja `
+  -DCMAKE_BUILD_TYPE=Release `
   -DCMAKE_PREFIX_PATH="C:/Qt/6.12.1/msvc2022_64" `
   -DPANGAEA_ENABLE_WINDOWS_RELEASE_PACKAGING=ON `
   -DPANGAEA_VC_REDIST_PATH="C:/path/to/vc_redist.x64.exe"
