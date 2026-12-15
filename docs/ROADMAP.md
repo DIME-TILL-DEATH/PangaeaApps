@@ -4,7 +4,8 @@ This roadmap tracks agreed implementation work. Completion requires recorded evi
 
 ## Task 1 — Reproducible clean-checkout builds on all target platforms
 
-**Status:** Planned  
+**Status:** In progress — macOS  
+
 **Integration target:** `dev`  
 **Release source:** `main`  
 **Scope:** macOS, Windows, Linux, Android, and iOS
@@ -34,7 +35,7 @@ Task-wide completion requires all five platform sub-tasks to pass both configura
 - [ ] Launch and verify the Debug application on macOS; confirm debugging is usable.
 - [ ] Clean-checkout Release build.
 - [ ] Produce a universal application: the main executable, all project-owned dynamic libraries, and all third-party dynamic libraries bundled with the application must contain both `arm64` and `x86_64` architectures.
-- [ ] Add a Release validation step that enumerates every Mach-O file inside the final application bundle and verifies both required architectures. Checking only the main executable is explicitly insufficient.
+- [x] Add a Release validation step that enumerates every Mach-O file inside the final application bundle and verifies both required architectures. Checking only the main executable is explicitly insufficient.
 - [ ] Reproduce the current EgoApp release process one-for-one: Developer ID signing, Hardened Runtime, notarization, stapling, and the same installer/package types. Use the same Apple Developer Team ID and Mac environment as EgoApp.
 - [ ] Verify signatures, notarization/stapling results, package contents, and the final distributable artifacts.
 - [ ] Document prerequisites and repeatable commands without committing credentials or secrets.

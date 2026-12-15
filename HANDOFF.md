@@ -3,7 +3,9 @@
 > Owner platform and engineering constraints are recorded in `AGENTS.md` and `docs/`. This file describes the current work status and next action.
 
 **Updated:** 2026-12-15  
-**Branch:** `dev` (integration); `main` is the default release branch
+**Integration branch:** `dev`  
+**Active topic branch:** `feature/macos-clean-build`  
+**Base:** `dev` at `2b21fe54291f521f8a1ca00d49de5f0f5977f983`
 
 ## Current status
 
@@ -15,7 +17,8 @@
 - The `Connections thread` exists but is currently unused.
 - The Mock worker thread must exist only while a Mock device is connected and must remain independent of the backend command-processing loop.
 - macOS release signing/notarization and desktop packaging are to follow the current EgoApp process as detailed in [ROADMAP.md](docs/ROADMAP.md).
-- No platform in the new five-platform clean-checkout build task has yet been validated. No build, runtime, signing, notarization, or package verification is claimed by this handoff.
+- macOS Task 1 work is in progress on `feature/macos-clean-build`. The root CMake configuration now establishes the macOS 11/universal settings before `project()`, enforces Qt 6.7.3, and adds post-deployment checks for all Mach-O architectures and minimum OS load commands.
+- No macOS build, runtime, signing, notarization, stapling, or package verification has yet been performed. No platform is complete.
 
 ## Current priority: Task 1 — clean-checkout builds on all five platforms
 
@@ -51,4 +54,4 @@ Unresolved owner decisions and investigations remain tracked in [OPEN_QUESTIONS.
 
 ## Validation status
 
-The roadmap and handoff were updated from owner-confirmed requirements. No source code was changed. No builds, automated tests, package generation, signing, notarization, installation, runtime validation, or store upload were performed as part of this documentation change.
+Source changes and documentation are in progress on `feature/macos-clean-build`. Validation so far is limited to repository source inspection and comparison with the current EgoApp macOS release implementation. No CMake configure/build, script execution on macOS, application launch, code signing, notarization, stapling, package installation, or runtime validation has been performed.

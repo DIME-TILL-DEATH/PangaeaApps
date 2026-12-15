@@ -10,6 +10,14 @@ set(MOBILE_VERSION_BUILD 15)
 
 find_package(Qt6 REQUIRED COMPONENTS Core)
 
+if(APPLE AND NOT IOS)
+    if(NOT Qt6_VERSION VERSION_EQUAL "6.7.3")
+        message(FATAL_ERROR
+            "macOS builds require Qt 6.7.3 to preserve the macOS 11 deployment target; "
+            "found Qt ${Qt6_VERSION}.")
+    endif()
+endif()
+
 if(ANDROID)
     project(Pangaea-mobile VERSION ${MOBILE_VERSION_MAJOR}.${MOBILE_VERSION_MINOR}.${MOBILE_VERSION_BUILD} LANGUAGES CXX)
     set(VERSION_CODE 58)
@@ -77,8 +85,6 @@ elseif(APPLE) # MacOS
     project(pangaea-desktop VERSION ${MY_PRODUCT_NUMBER}.${MY_PRODUCT_VERSION}.${MY_BUILD_NUMBER} LANGUAGES CXX)
 
     set(QML_START_PAGE "Desktop/qml/Main.qml")
-    set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum macOS version to target" FORCE)
-    set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "Universal binary" FORCE)
 
     qt6_add_resources(RCC_FILES
         "Desktop/images.qrc"
@@ -221,7 +227,7 @@ else()
     add_subdirectory(Desktop)
 
     if(WIN32)
-        if(${CMAKE_BUILD_TYPE} STREQUAL "Release")
+        if(CMAKE_BUILD_TYPE STREQUAL "Release")
             set(DEPLOY_PATH ${PROJECT_SOURCE_DIR}/../deploy_windows/)
 
             add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
@@ -258,7 +264,8 @@ else()
             MACOSX_BUNDLE TRUE
         )
 
-        if(${CMAKE_BUILD_TYPE} STREQUAL "Release")
+        if(CMAKE_BUILD_TYPE STREQUAL "Release")
+            find_program(LIPO_EXECUTABLE NAMES lipo REQUIRED)
             set(RELEASE_APP_PATH ${CMAKE_BINARY_DIR}/PangaeaFrontend/pangaea-desktop.app)
 
             add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
@@ -271,7 +278,18 @@ else()
                     COMMAND ${MACDEPLOYQT_EXECUTABLE} "${RELEASE_APP_PATH}"
                                         "-qmldir=${PROJECT_SOURCE_DIR}/Desktop/qml"
                                         "-libpath=${CMAKE_BINARY_DIR}/../WavConverterLib/"
-                                        "-appstore-compliant")
+                                        "-appstore-compliant"
+                    VERBATIM)
+
+            # Validate the fully deployed bundle, not just the main executable.
+            # This catches Qt plugins, frameworks, helper tools, and bundled
+            # project/third-party libraries that accidentally lost an ABI.
+            add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+                    COMMAND bash "${PROJECT_SOURCE_DIR}/../deploy_mac/verify_universal_macos.sh"
+                                "${RELEASE_APP_PATH}" "${LIPO_EXECUTABLE}"
+                    COMMAND bash "${PROJECT_SOURCE_DIR}/../deploy_mac/verify_min_macos.sh"
+                                "${RELEASE_APP_PATH}" "11.0"
+                    VERBATIM)
 
             add_custom_command(TARGET ${PROJECT_NAME}  POST_BUILD
                 COMMAND ditto --rsrc #cp "-a"
@@ -345,7 +363,7 @@ else()
     endif()
 
     if(LINUX)
-        if(${CMAKE_BUILD_TYPE} STREQUAL "Release")
+        if(CMAKE_BUILD_TYPE STREQUAL "Release")
             set(DEPLOY_PATH ${PROJECT_SOURCE_DIR}/../deploy_linux/)
 
             add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD

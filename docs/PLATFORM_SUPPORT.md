@@ -44,9 +44,9 @@ The desktop platforms are macOS, Windows, and Linux. Android and iOS are additio
 
 ### macOS
 
-The owner expects macOS builds and release packaging to follow the same process as EgoApp. An early refactoring milestone is to inspect EgoApp's current build, signing, notarization, and packaging workflow and port/adapt the applicable process to PangaeaApps. Do not invent command sequences or credentials; verify the current EgoApp implementation and document any intentional differences.
+The owner expects macOS builds and release packaging to follow the same process as EgoApp. The current EgoApp `dev` branch was inspected: its Release path deploys Qt dependencies, verifies minimum macOS load commands, creates App Store and Standalone packages, signs with AMT Developer ID identities, and provides a separate `notarytool`/stapler procedure for the Standalone package. PangaeaApps is being adapted to that flow; the existing CMake packaging commands still need a complete parity review and the manual notarization/stapling guide must be ported. Do not invent credentials or claim notarization until the produced package has been accepted and stapled.
 
-The source currently sets `CMAKE_OSX_DEPLOYMENT_TARGET=11.0` and `CMAKE_OSX_ARCHITECTURES=arm64;x86_64`. Release commands include `macdeployqt`, code signing, and package generation for App Store and Standalone paths. These commands do not establish that certificates, entitlements, notarization, or produced packages are currently valid.
+The root `CMakeLists.txt` now sets `CMAKE_OSX_DEPLOYMENT_TARGET=11.0` and `CMAKE_OSX_ARCHITECTURES=arm64;x86_64` before the first `project()` call, so compiler/toolchain initialization sees the intended deployment target and universal architectures. The macOS frontend rejects Qt versions other than 6.7.3. The Release post-build path runs `macdeployqt`, then checks every Mach-O file in the deployed application bundle for both architectures and verifies Mach-O minimum-OS load commands against macOS 11.0. These safeguards have not yet been executed on the required Apple Silicon Mac.
 
 ### Windows
 
@@ -63,6 +63,32 @@ CMake currently sets target SDK 36 and minimum SDK 28. The owner confirms ARM-on
 ### iOS
 
 The application is distributed through the App Store. The current release process includes manual packaging/handoff to Xcode. Investigate which signing/archive/export steps can be automated safely and which require Xcode or App Store Connect interaction. Do not assume the entire store release can be driven by CMake.
+
+### Reproducible macOS configure/build commands
+
+Use a clean checkout and a single-configuration Ninja generator so `CMAKE_BUILD_TYPE` selects the existing Debug/Release packaging branches. Install Qt 6.7.3 for macOS and the Xcode Command Line Tools first.
+
+```bash
+# Debug
+cmake -S . -B build-macos-debug -G Ninja \
+  -DCMAKE_BUILD_TYPE=Debug \
+  -DCMAKE_PREFIX_PATH="$HOME/Qt/6.7.3/macos"
+cmake --build build-macos-debug --parallel
+
+# Release (also runs the current deploy/sign/package post-build commands)
+cmake -S . -B build-macos-release -G Ninja \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_PREFIX_PATH="$HOME/Qt/6.7.3/macos"
+cmake --build build-macos-release --parallel
+```
+
+Launch the Debug application with:
+
+```bash
+open build-macos-debug/PangaeaFrontend/pangaea-desktop.app
+```
+
+The Release checks include `deploy_mac/verify_universal_macos.sh` (every Mach-O file must contain `arm64` and `x86_64`) and `deploy_mac/verify_min_macos.sh` (nested app metadata and Mach-O minimum-OS load commands must not require a macOS version newer than 11.0). These are documented commands, not validation evidence. Confirm the Qt installation path, configure/build results, runtime behavior, signing identities, package outputs, and notarization on the designated Mac before marking macOS complete.
 
 ## Backend test policy
 
