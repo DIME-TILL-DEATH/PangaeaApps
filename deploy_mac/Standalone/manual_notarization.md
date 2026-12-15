@@ -32,10 +32,10 @@ xcrun notarytool history --keychain-profile "AMT-Notarization"
 ```bash
 printf "App-specific password: "
 read -s NOTARY_PASSWORD
-printf "\\n"
-xcrun notarytool store-credentials "AMT-Notarization" \\
-  --apple-id "APPLE_ID_EMAIL" \\
-  --team-id "4PGXCAZDT5" \\
+printf "\n"
+xcrun notarytool store-credentials "AMT-Notarization" \
+  --apple-id "APPLE_ID_EMAIL" \
+  --team-id "4PGXCAZDT5" \
   --password "$NOTARY_PASSWORD"
 unset NOTARY_PASSWORD
 ```
@@ -48,16 +48,16 @@ unset NOTARY_PASSWORD
 cd deploy_mac/Standalone
 bash ../check_package_signing.sh Pangaea-desktop.pkg standalone
 cp -f Pangaea-desktop.pkg Pangaea-desktop-notarized.pkg
-xcrun notarytool submit Pangaea-desktop-notarized.pkg \\
-  --keychain-profile "AMT-Notarization" \\
+xcrun notarytool submit Pangaea-desktop-notarized.pkg \
+  --keychain-profile "AMT-Notarization" \
   --wait
 ```
 
 Продолжай только при статусе `Accepted`. Сохрани Submission ID из вывода. Если Apple отклонила пакет, получи отчёт:
 
 ```bash
-xcrun notarytool log "SUBMISSION_ID" \\
-  --keychain-profile "AMT-Notarization" \\
+xcrun notarytool log "SUBMISSION_ID" \
+  --keychain-profile "AMT-Notarization" \
   developer_log.json
 ```
 

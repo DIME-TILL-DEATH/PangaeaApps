@@ -16,8 +16,8 @@ The root CMake configuration sets `CMAKE_OSX_ARCHITECTURES=arm64;x86_64` and `CM
 Adjust the Qt path to the local installation:
 
 ```bash
-cmake -S . -B build-macos-debug -G Ninja \\
-  -DCMAKE_BUILD_TYPE=Debug \\
+cmake -S . -B build-macos-debug -G Ninja \
+  -DCMAKE_BUILD_TYPE=Debug \
   -DCMAKE_PREFIX_PATH="$HOME/Qt/6.7.3/macos"
 cmake --build build-macos-debug --parallel
 open build-macos-debug/PangaeaFrontend/pangaea-desktop.app
@@ -30,8 +30,8 @@ Debug builds do not run signing, packaging, or notarization.
 Release packaging is enabled by default. For an unsigned local Release compile only, pass `-DPANGAEA_ENABLE_RELEASE_PACKAGING=OFF`.
 
 ```bash
-cmake -S . -B build-macos-release -G Ninja \\
-  -DCMAKE_BUILD_TYPE=Release \\
+cmake -S . -B build-macos-release -G Ninja \
+  -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_PREFIX_PATH="$HOME/Qt/6.7.3/macos"
 cmake --build build-macos-release --parallel
 ```

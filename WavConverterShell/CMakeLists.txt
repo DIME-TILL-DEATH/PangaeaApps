@@ -16,19 +16,76 @@ if(WIN32)
         resources.rc
     )
 elseif(APPLE)
+    project(irconverter VERSION 1.0.0 LANGUAGES CXX)
+
+    set(PLATFORM_SPECIFIC_SOURCES
+       "${PROJECT_SOURCE_DIR}/icons/spirit.icns")
+
+    set_source_files_properties(${PLATFORM_SPECIFIC_SOURCES} PROPERTIES MACOSX_PACKAGE_LOCATION "Resources")
+elseif(LINUX)
+    project(IrConverter VERSION 1.0.0 LANGUAGES CXX)
+endif()
+
+qt6_add_resources(RCC_FILES
+    "qml.qrc"
+)
+
+qt_add_executable(${PROJECT_NAME} WIN32 MACOSX_BUNDLE
+    core.cpp core.h
+    main.cpp
+
+    ${RCC_FILES}
+    ${PLATFORM_SPECIFIC_SOURCES}
+)
+
+target_include_directories(${PROJECT_NAME} PUBLIC
+    ../WavConverterLib/
+)
+
+find_package(Qt6 REQUIRED COMPONENTS Qml Quick QuickControls2 Concurrent)
+target_link_libraries(${PROJECT_NAME} PUBLIC
+    Qt6::Core
+    Qt6::Gui
+    Qt6::Quick
+    Qt6::QuickControls2
+    Qt6::Qml
+
+    converter-lib
+)
+
+if(WIN32)
+    set_target_properties(${PROJECT_NAME} PROPERTIES
+        WIN32_EXECUTABLE TRUE
+    )
+
+    if(${CMAKE_BUILD_TYPE} STREQUAL "Release")
+        add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E copy
+                "${CMAKE_BINARY_DIR}/WavConverterShell/IrConverter.exe"
+                "${PROJECT_SOURCE_DIR}/../deploy_windows/release/IrConverter.exe")
+
+        add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+                COMMAND ${WINDEPLOYQT_EXECUTABLE} "${PROJECT_SOURCE_DIR}/../deploy_windows/release/IrConverter.exe"
+                                    --qmldir "${PROJECT_SOURCE_DIR}/")
+        endif()
+endif()
+
+if(APPLE)
     set_target_properties(${PROJECT_NAME} PROPERTIES
         OUTPUT_NAME "IrConverter"
         MACOSX_BUNDLE_GUI_IDENTIFIER "com.amtelectronics.irconverter"
         MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/MacOS/Info.plist"
         MACOSX_BUNDLE TRUE
     )
+
     if(PANGAEA_ENABLE_RELEASE_PACKAGING AND CMAKE_BUILD_TYPE STREQUAL "Release")
         add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
             COMMAND "${MACDEPLOYQT_EXECUTABLE}" "$<TARGET_BUNDLE_DIR:${PROJECT_NAME}>"
                 "-qmldir=${PROJECT_SOURCE_DIR}/"
                 "-libpath=${CMAKE_BINARY_DIR}/WavConverterLib/"
                 "-appstore-compliant"
-            VERBATIM COMMENT "Deploying Qt dependencies for the IrConverter application"
+            VERBATIM
+            COMMENT "Deploying Qt dependencies for the IrConverter application"
         )
     endif()
 endif()
