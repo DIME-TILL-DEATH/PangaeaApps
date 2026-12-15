@@ -37,6 +37,7 @@ Launch `build-windows-debug/PangaeaFrontend/Pangaea-desktop.exe` (adjust only if
 Make sure the VC++ redistributable is available before configuring. For example:
 
 ```powershell
+New-Item -ItemType Directory -Force "deploy_windows/release" | Out-Null
 Copy-Item "C:/path/to/vc_redist.x64.exe" "deploy_windows/release/vc_redist.x64.exe"
 ```
 
