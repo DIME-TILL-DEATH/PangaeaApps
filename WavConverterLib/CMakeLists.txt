@@ -59,10 +59,13 @@ if(WIN32)
         ${CMAKE_CURRENT_SOURCE_DIR}/../sox_lib/lib.msvc2019/libgsm.lib
     )
 
-    add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy
-            "${CMAKE_BINARY_DIR}/WavConverterLib/WavConverterLib.dll"
-            "${PROJECT_SOURCE_DIR}/../deploy_windows/release/WavConverterLib.dll")
+    if(PANGAEA_ENABLE_WINDOWS_RELEASE_PACKAGING)
+        set(_PANGAEA_WINDOWS_DEPLOY_PATH "${PROJECT_SOURCE_DIR}/../deploy_windows/release")
+        set_target_properties(converter-lib PROPERTIES
+            RUNTIME_OUTPUT_DIRECTORY_RELEASE "${_PANGAEA_WINDOWS_DEPLOY_PATH}"
+            ARCHIVE_OUTPUT_DIRECTORY_RELEASE "${CMAKE_BINARY_DIR}/WavConverterLib/Release"
+        )
+    endif()
 endif()
 
 

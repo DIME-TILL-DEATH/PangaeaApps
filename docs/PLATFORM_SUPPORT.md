@@ -7,7 +7,7 @@ This page separates owner-confirmed product targets and policy from source-obser
 | Platform | Product target | Confirmed policy |
 |---|---|---|
 | macOS | Yes | macOS 11 is currently required. Prefer Qt 6.7.3 compatibility where this can be achieved with small, localized code differences. |
-| Windows | Yes | Same desktop product target scope as EgoApp. Minimum Windows version and exact release toolchain remain to be confirmed. |
+| Windows | Yes | Dedicated clean-build host: Windows 10 version 1809 with Qt 6.12.1. This does not establish the minimum supported end-user Windows version. |
 | Linux | Yes | Same desktop product target scope as EgoApp. Supported distribution/version and exact release toolchain remain to be confirmed. |
 | Android | Yes | Store distribution through Google Play. ARM ABIs only; x86 devices are out of scope. Qt version may be raised periodically to satisfy store requirements. |
 | iOS | Yes | Store distribution through the App Store. Qt version may be raised periodically to satisfy store requirements. |
@@ -27,7 +27,7 @@ The desktop platforms are macOS, Windows, and Linux. Android and iOS are additio
 | Platform | Configuration found in source | Additional notes / not established |
 |---|---|---|
 | macOS | Deployment target 11.0; universal `arm64;x86_64`; desktop QML entry point; Release packaging commands | Owner confirms macOS 11 is required and Qt 6.7.3 is preferred. Complete Debug/Release and distribution acceptance is owner-confirmed on the designated Mac. |
-| Windows | `WIN32` desktop configuration; Release staging uses `windeployqt` and Inno Setup | Minimum Windows version and supported architectures still need confirmation. |
+| Windows | `WIN32` desktop configuration; Release staging uses `windeployqt` and Inno Setup; x64 installer configuration is being aligned with EgoApp | Windows 10 version 1809 is the agreed build host, not yet the declared minimum end-user OS. Windows Release packaging requires a local x64 VC++ Redistributable and Inno Setup. |
 | Linux | `LINUX` desktop configuration; Release staging references `deploy_linux` and cqtdeployer-related assets | Supported distribution/version, architectures, and dependency baseline still need confirmation. |
 | Android | Target SDK 36; minimum SDK 28; Android-specific sources and native libraries | Owner confirms ARM-only target policy. Exact ABI package names and minimum tested Android release are not confirmed here. |
 | iOS | iOS-specific sources, Info.plist and bundle configuration; USB interface source excluded | Minimum iOS version and device baseline remain to be confirmed. |
@@ -54,7 +54,11 @@ Owner-reported validation (2026-12-16): the complete macOS acceptance flow is co
 
 ### Windows
 
-The frontend Release path copies the executable and documentation into `deploy_windows/release`, runs `windeployqt`, and invokes Inno Setup (`ISCC.exe`). Minimum Windows version, architecture policy, and current packaging validation remain open.
+The Windows clean-build target is a dedicated PC running Windows 10 version 1809 with Qt 6.12.1. The current installer target is x64; this build-host requirement does not by itself define the minimum supported end-user Windows version.
+
+The Release flow follows the current EgoApp implementation: stage the Pangaea and IrConverter executables plus the converter DLL in `deploy_windows/release`, run `windeployqt` for both executables, include application documentation, and compile the Inno Setup script. The installer checks the installed Microsoft Visual C++ runtime and installs the bundled x64 redistributable only when the required runtime is absent. Windows signing is not required.
+
+See [Windows build and release](WINDOWS_BUILD.md) for prerequisites, clean-checkout commands, redistributable placement, and validation steps. Build and installer validation remains pending on the designated Windows PC.
 
 ### Linux
 

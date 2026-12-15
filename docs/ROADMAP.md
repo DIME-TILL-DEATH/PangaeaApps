@@ -46,7 +46,8 @@ Task-wide completion requires all five platform sub-tasks to pass both configura
 ### 1.2 Windows
 
 **Build host:** Dedicated PC running Windows 10 version 1809  
-**Qt:** 6.12.1
+**Qt:** 6.12.1  
+**Release architecture:** x64; local Microsoft Visual C++ x64 Redistributable supplied from EgoApp or by the owner.
 
 - [ ] Clean-checkout Debug build.
 - [ ] Launch and verify the Debug application on Windows; confirm debugging is usable.
