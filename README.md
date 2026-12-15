@@ -2,7 +2,7 @@
 
 PangaeaApps is a Qt/C++ and QML application suite for AMT Pangaea device families. The repository contains the desktop and mobile frontends, the device/backend layer, and the WAV/IR converter components.
 
-The product targets macOS, Windows, Linux, Android, and iOS. Android and iOS are distributed through their respective stores. This repository is entering an active refactoring cycle; the documentation records confirmed constraints and current source structure, not a promise that the current architecture is permanent.
+The product targets macOS, Windows, Linux, Android, and iOS. The current desktop application version is **1.1.2612**; mobile versioning is independent. Android and iOS are distributed through their respective stores. This repository is entering an active refactoring cycle; the documentation records confirmed constraints and current source structure, not a promise that the current architecture is permanent.
 
 ## Project structure
 

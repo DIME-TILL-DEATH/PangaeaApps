@@ -26,7 +26,7 @@ The desktop platforms are macOS, Windows, and Linux. Android and iOS are additio
 
 | Platform | Configuration found in source | Additional notes / not established |
 |---|---|---|
-| macOS | Deployment target 11.0; universal `arm64;x86_64`; desktop QML entry point; Release packaging commands | Owner confirms macOS 11 is required and Qt 6.7.3 is preferred. Release package creation is owner-reported; notarization and runtime validation remain outstanding. |
+| macOS | Deployment target 11.0; universal `arm64;x86_64`; desktop QML entry point; Release packaging commands | Owner confirms macOS 11 is required and Qt 6.7.3 is preferred. Complete Debug/Release and distribution acceptance is owner-confirmed on the designated Mac. |
 | Windows | `WIN32` desktop configuration; Release staging uses `windeployqt` and Inno Setup | Minimum Windows version and supported architectures still need confirmation. |
 | Linux | `LINUX` desktop configuration; Release staging references `deploy_linux` and cqtdeployer-related assets | Supported distribution/version, architectures, and dependency baseline still need confirmation. |
 | Android | Target SDK 36; minimum SDK 28; Android-specific sources and native libraries | Owner confirms ARM-only target policy. Exact ABI package names and minimum tested Android release are not confirmed here. |
@@ -50,7 +50,7 @@ The root CMake configuration establishes `CMAKE_OSX_DEPLOYMENT_TARGET=11.0` and 
 
 The App Store bundle is signed with Apple Distribution and its installer with 3rd Party Mac Developer Installer. The Standalone bundle is signed with Developer ID Application, Hardened Runtime, and secure timestamps; its installer is signed with Developer ID Installer. The build verifies app and package signatures.
 
-Owner-reported validation (2026-12-16): Debug completed successfully. Release completed the configured packaging pipeline, passed universal-architecture and macOS 11 compatibility checks, and produced the signed App Store and Developer ID Standalone packages. Manual Standalone notarization/stapling, package installation, Gatekeeper assessment, and runtime validation remain outstanding. The Release log also reported Qt SQL plugin dependency messages and App Store-incompatible ODBC/PostgreSQL plugins; their impact on required application functionality remains under investigation.
+Owner-reported validation (2026-12-16): the complete macOS acceptance flow is confirmed successful on the designated Apple Silicon Mac. This includes Debug build and launch, Release build, universal `arm64;x86_64` and macOS 11 compatibility checks, App Store and Developer ID Standalone package creation, signing verification, Standalone notarization with Apple's `Accepted` result, stapling, package/Gatekeeper checks, installation, and runtime verification. The Qt 6.7.3 icon workaround explicitly copies `pangaea.icns` into `Contents/Resources` in both Debug and Release bundles. The desktop application version is `1.1.2612`; mobile versioning is unchanged.
 
 ### Windows
 
@@ -80,4 +80,4 @@ The inspected baseline contains backend Qt Test sources, but root integration wa
 
 ## Validation status
 
-Owner-reported macOS Debug and Release package-build evidence is recorded above. This does not establish Standalone notarization/stapling, installation, Gatekeeper assessment, runtime verification, or validation of the other four target platforms. See [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md) for remaining policy and implementation details.
+macOS Debug/Release and full distribution validation are owner-confirmed complete on the designated Mac. The remaining platform build acceptance work is Windows, Linux, Android, and iOS. See [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md) for remaining policy and implementation details.
