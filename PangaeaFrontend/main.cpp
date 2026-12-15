@@ -2,6 +2,7 @@
 #include <QQmlApplicationEngine>
 #include <QtQml>
 
+#include <qicon.h>
 #include <signal.h>
 
 #include <QDir>
@@ -15,7 +16,7 @@
 #include "threadcontroller.h"
 #include "logger.h"
 
-#include "interfacecore.h"
+#include "interfacemanager.h"
 
 #include "uicore.h"
 #include "uisettings.h"
@@ -65,10 +66,10 @@ int main(int argc, char *argv[])
     app.setOrganizationDomain("amtelectronics.com");
     app.setApplicationName("pangaea mobile");
 
-// #ifdef Q_OS_LINUX
-//     QApplication::setWindowIcon(QIcon(":/Images/AMT.svg"));
-//     app.setApplicationVersion(VERSION_STRING);
-// #endif
+#if defined(Q_OS_LINUX) & !defined(Q_OS_ANDROID)
+    QGuiApplication::setWindowIcon(QIcon("qrc:/Images/AMT.svg"));
+    app.setApplicationVersion(VERSION_STRING);
+#endif
 
     Logger log;
     log.setAsMessageHandlerForApp();
@@ -78,12 +79,11 @@ int main(int argc, char *argv[])
 
     Core* core = new Core;
     NetCore* netCore = new NetCore;
-    InterfaceCore* interfaceManager = new InterfaceCore;
+    InterfaceManager* interfaceManager = new InterfaceManager;
 
     ThreadController threadController(QThread::currentThread());
     core->moveToThread(threadController.backendThread());
     netCore->moveToThread(threadController.backendThread());
-
     QObject::connect(threadController.backendThread(), &QThread::finished, core, &QObject::deleteLater);
     QObject::connect(threadController.backendThread(), &QThread::finished, netCore, &QObject::deleteLater);
 
@@ -97,13 +97,8 @@ int main(int argc, char *argv[])
     QQmlApplicationEngine engine;
 
     engine.addImportPath("qml/");
-
     engine.addImportPath(":/firmwares");
     engine.addImportPath(":/translations");
-    // const QUrl url(QStringLiteral("qrc:/qml/main.qml"));
-#ifdef Q_OS_MACOS
-    QQuickStyle::setStyle("Basic");
-#endif
 
     qmlRegisterSingletonInstance("CppObjects", 1, 0, "UiCore", &uiCore);
     qmlRegisterSingletonInstance("CppObjects", 1, 0, "UiSettings", &uiSettings);
@@ -123,38 +118,41 @@ int main(int argc, char *argv[])
     QObject::connect(core, &Core::sgSetProgress, &uiCore, &UiCore::sgSetProgress, Qt::QueuedConnection);
 
     QObject::connect(core, &Core::sgRequestNewestFirmware, netCore, &NetCore::requestNewestFirmware);
+    QObject::connect(netCore, &NetCore::sgNewAppVersionAvaliable, &uiCore, &UiCore::sgNewAppVersionAvaliable);
     QObject::connect(netCore, &NetCore::sgNewFirmwareAvaliable, &uiCore, &UiCore::slProposeNetFirmwareUpdate, Qt::QueuedConnection);
     QObject::connect(&uiCore, &UiCore::sgDoOnlineFirmwareUpdate, netCore, &NetCore::requestFirmwareFile);
+    QObject::connect(&uiCore, &UiCore::sgCheckAppUpdates, netCore, &NetCore::requestAppUpdates);
     QObject::connect(netCore, &NetCore::sgDownloadProgress, &uiCore, &UiCore::sgDownloadProgress, Qt::QueuedConnection);
 
-    Core::connect(interfaceManager, &InterfaceCore::sgNewData, core, &Core::parseInputData, Qt::QueuedConnection);
-    Core::connect(interfaceManager, &InterfaceCore::sgInterfaceConnected, core, &Core::slInterfaceConnected, Qt::QueuedConnection);
+    Core::connect(interfaceManager, &InterfaceManager::sgNewData, core, &Core::parseInputData, Qt::QueuedConnection);
+    Core::connect(interfaceManager, &InterfaceManager::sgInterfaceConnected, core, &Core::slInterfaceConnected, Qt::QueuedConnection);
 
     // disconnect
     QObject::connect(&uiCore, &UiCore::sgDisconnectFromDevice, core, &Core::disconnectFromDevice, Qt::QueuedConnection);
-    Core::connect(core, &Core::sgReadyToDisconnect, interfaceManager, &InterfaceCore::disconnectFromDevice, Qt::QueuedConnection);
+    Core::connect(core, &Core::sgReadyToDisconnect, interfaceManager, &InterfaceManager::disconnectFromDevice, Qt::QueuedConnection);
 
-    QObject::connect(interfaceManager, &InterfaceCore::sgErrorDisconnect, &uiCore, &UiCore::disconnectFromDevice);
+    QObject::connect(interfaceManager, &InterfaceManager::sgErrorDisconnect, &uiCore, &UiCore::disconnectFromDevice);
     Core::connect(core, &Core::sgExchangeError, &uiInterfaceManager, &UiInterfaceManager::sgExchangeError, Qt::QueuedConnection);
 
-    Core::connect(core, &Core::sgWriteToInterface, interfaceManager, &InterfaceCore::writeToDevice, Qt::QueuedConnection);
+    Core::connect(core, &Core::sgWriteToInterface, interfaceManager, &InterfaceManager::writeToDevice, Qt::QueuedConnection);
 
-    UiInterfaceManager::connect(&uiInterfaceManager, &UiInterfaceManager::startScanning, interfaceManager, &InterfaceCore::startScanning);
-    UiInterfaceManager::connect(&uiInterfaceManager, &UiInterfaceManager::connectToDevice, interfaceManager, &InterfaceCore::connectToDevice);
-    UiInterfaceManager::connect(&uiInterfaceManager, &UiInterfaceManager::sgRssiMeasuring, interfaceManager, &InterfaceCore::rssiMeasuring);
+    UiInterfaceManager::connect(&uiInterfaceManager, &UiInterfaceManager::startScanning, interfaceManager, &InterfaceManager::startScanning);
+    UiInterfaceManager::connect(&uiInterfaceManager, &UiInterfaceManager::sgConnectToDevice, interfaceManager, &InterfaceManager::connectToDevice);
+    UiInterfaceManager::connect(&uiInterfaceManager, &UiInterfaceManager::sgRssiMeasuring, interfaceManager, &InterfaceManager::rssiMeasuring);
+    UiInterfaceManager::connect(&uiInterfaceManager, &UiInterfaceManager::logDataChanged, interfaceManager, &InterfaceManager::setLogEnadled);
 
-    QObject::connect(&uiCore, &UiCore::sgModuleNameChanged, interfaceManager, &InterfaceCore::setModuleName);
-    QObject::connect(interfaceManager, &InterfaceCore::sgModuleNameUpdated, &uiCore, &UiCore::setModuleName);
+    QObject::connect(&uiCore, &UiCore::sgModuleNameChanged, interfaceManager, &InterfaceManager::setModuleName);
+    QObject::connect(interfaceManager, &InterfaceManager::sgModuleNameUpdated, &uiCore, &UiCore::setModuleName);
 
     // TODO InterfaceCore теперь в UI thread. Нужен ли отдельный объект?
-    QObject::connect(interfaceManager, &InterfaceCore::sgDeviceListUpdated, &uiInterfaceManager, &UiInterfaceManager::updateDevicesList);
-    QObject::connect(interfaceManager, &InterfaceCore::sgConnectionStarted, &uiInterfaceManager, &UiInterfaceManager::sgConnectionStarted);
-    QObject::connect(interfaceManager, &InterfaceCore::sgInterfaceConnected, &uiInterfaceManager, &UiInterfaceManager::sgInterfaceConnected);
-    QObject::connect(interfaceManager, &InterfaceCore::sgInterfaceError, &uiInterfaceManager, &UiInterfaceManager::sgInterfaceError);
-    QObject::connect(interfaceManager, &InterfaceCore::sgInterfaceUnavaliable, &uiInterfaceManager, &UiInterfaceManager::slInterfaceUnavaliable);
-    QObject::connect(interfaceManager, &InterfaceCore::sgDeviceUnavaliable, &uiInterfaceManager, &UiInterfaceManager::sgDeviceUnavaliable);
-    QObject::connect(interfaceManager, &InterfaceCore::sgInterfaceDisconnected, &uiInterfaceManager, &UiInterfaceManager::sgInterfaceDisconnected);
-    QObject::connect(interfaceManager, &InterfaceCore::sgRssiReaded, &uiInterfaceManager, &UiInterfaceManager::setRssi);
+    QObject::connect(interfaceManager, &InterfaceManager::sgDeviceListUpdated, &uiInterfaceManager, &UiInterfaceManager::updateDevicesList);
+    QObject::connect(interfaceManager, &InterfaceManager::sgConnectionStarted, &uiInterfaceManager, &UiInterfaceManager::sgConnectionStarted);
+    QObject::connect(interfaceManager, &InterfaceManager::sgInterfaceConnected, &uiInterfaceManager, &UiInterfaceManager::slInterfaceConnected);
+    QObject::connect(interfaceManager, &InterfaceManager::sgInterfaceError, &uiInterfaceManager, &UiInterfaceManager::sgInterfaceError);
+    QObject::connect(interfaceManager, &InterfaceManager::sgInterfaceUnavaliable, &uiInterfaceManager, &UiInterfaceManager::slInterfaceUnavaliable);
+    QObject::connect(interfaceManager, &InterfaceManager::sgDeviceUnavaliable, &uiInterfaceManager, &UiInterfaceManager::sgDeviceUnavaliable);
+    QObject::connect(interfaceManager, &InterfaceManager::sgInterfaceDisconnected, &uiInterfaceManager, &UiInterfaceManager::sgInterfaceDisconnected);
+    QObject::connect(interfaceManager, &InterfaceManager::sgRssiReaded, &uiInterfaceManager, &UiInterfaceManager::setRssi);
     //----------------------------------------------------------------
 
     QObject::connect(
@@ -164,16 +162,20 @@ int main(int argc, char *argv[])
         []() { QCoreApplication::exit(-1); },
         Qt::QueuedConnection);
 
-#ifdef Q_OS_ANDROID
-    engine.loadFromModule("Pages", "Main"); // Баг или вроде него. Не видит новых модулей. Только созданные ранее
+#ifdef Q_OS_IOS
+    engine.addImportPath(":/");
+    engine.loadFromModule("Pages", "Main");
+#elif defined(Q_OS_ANDROID)
+    engine.loadFromModule("Pages", "Main");
 #else
-    engine.loadFromModule("PangaeaFrontend", "Main");
+    engine.addImportPath(":/");
+    engine.loadFromModule("Layouts", "Main");
 #endif
 
+#ifdef Q_OS_ANDROID
     //-----------------------------------------------------------------------
     // keep screen always on
     // also WAKE_LOCK permision in manifest
-#ifdef Q_OS_ANDROID
         qt5RunOnAndroidMainThread([]
         {
             QJniObject activity = QNativeInterface::QAndroidApplication::context();

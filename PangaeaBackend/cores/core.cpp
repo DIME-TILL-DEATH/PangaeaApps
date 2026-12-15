@@ -1,5 +1,4 @@
 #include <QThread>
-#include <QSerialPortInfo>
 #include <QDir>
 #include <QStandardPaths>
 
@@ -12,6 +11,7 @@
 #include "cplegacy.h"
 #include "cpmodern.h"
 #include "lapreamp.h"
+#include "cp100fx.h"
 
 Core::Core(QObject *parent) : QObject(parent)
 {
@@ -21,8 +21,6 @@ Core::Core(QObject *parent) : QObject(parent)
 
 void Core::disconnectFromDevice()
 {
-    qDebug() << Q_FUNC_INFO << "disconnected";
-
     timeoutTimer->stop();
 
     commandsPending.clear();
@@ -58,10 +56,11 @@ void Core::parseInputData(QByteArray ba)
 
     updateProgressBar();
 
-    QList<QByteArray> recievedAnswer;
+    // QList<QByteArray> recievedAnswer;
     if(currentDevice)
     {
-        recievedAnswer = currentDevice->parseAnswers(ba);
+        // recievedAnswer = currentDevice->parseAnswers(ba);
+        emit sgReadFromInterface(ba);
     }
 
     QList<QByteArray> parseResult;
@@ -79,6 +78,7 @@ void Core::parseInputData(QByteArray ba)
         {
         case DeviceType::MODERN_CP: currentDevice = new CPModern(this); break;
         case DeviceType::LA3: currentDevice = new LAPreamp(this); break;
+        case DeviceType::CP100FX: currentDevice = new Cp100fx(this); break;
         default: currentDevice = new CPLegacy(this);
         }
 
@@ -87,33 +87,37 @@ void Core::parseInputData(QByteArray ba)
         timeoutTimer->setInterval(10000);
 
         if(commandsSended.size()>0) commandsSended.removeFirst();
+        processCommands();
     }
+}
 
+void Core::slCommandsRecieved(QList<QByteArray> recievedAnswer)
+{
     foreach(QByteArray answer, recievedAnswer)
     {
         for(int i=0; i < commandsSended.size(); i++)
         {
             if(commandsSended.at(i).indexOf(answer) == 0)
             {
-                // qDebug() << "Answer recieved for command: " << commandsSended.at(i) << " commands waiting answer: " << commandsSended.count();
                 commandsSended.remove(i);
             }
         }
     }
-
     processCommands();
 }
 
 void Core::slDeviceInstanciated()
 {
-
     currentDevice->moveToThread(QGuiApplication::instance()->thread());
 
     connect(currentDevice, &AbstractDevice::sgWriteToInterface, this, &Core::sgWriteToInterface, Qt::QueuedConnection);
+    connect(currentDevice, &AbstractDevice::sgCommandsRecieved, this, &Core::slCommandsRecieved, Qt::QueuedConnection);
+    connect(this, &Core::sgReadFromInterface, currentDevice, &AbstractDevice::parseAnswers, Qt::QueuedConnection);
     connect(currentDevice, &AbstractDevice::sgPushCommandToQueue, this, &Core::pushCommandToQueue, Qt::QueuedConnection);
     connect(currentDevice, &AbstractDevice::sgSendWithoutConfirmation, this, &Core::sendWithoutConfirmation, Qt::QueuedConnection);
     connect(currentDevice, &AbstractDevice::sgProcessCommands, this, &Core::processCommands, Qt::QueuedConnection);
     connect(currentDevice, &AbstractDevice::sgDisconnect, this, &Core::disconnectFromDevice, Qt::QueuedConnection);
+    connect(currentDevice, &AbstractDevice::sgRequestNewestFirmware, this, &Core::sgRequestNewestFirmware, Qt::QueuedConnection);
 
     if(m_currentConnectionType == DeviceConnectionType::Offline)
     {
@@ -134,11 +138,11 @@ void Core::pushCommandToQueue(QByteArray command, bool finalize)
     calculateSendVolume();
 }
 
-void Core::sendWithoutConfirmation(QByteArray data, qint64 dataSizeToSend, qint64 dataSizeToRecieve)
+void Core::sendWithoutConfirmation(QByteArray data, qint32 dataSizeToSend, qint32 dataSizeToRecieve)
 {
     if(dataSizeToSend > -1) symbolsToSend = dataSizeToSend;
 
-    if(dataSizeToRecieve != -1) symbolsToRecieve = dataSizeToRecieve;
+    if(dataSizeToRecieve > -1) symbolsToRecieve = dataSizeToRecieve;
 
     commandsSended.clear();
     commandsPending.append(data);
@@ -172,7 +176,6 @@ void Core::processCommands()
         // case DeviceDescription::DeviceConnectionType::USBManual:
         case DeviceConnectionType::USB:
         {
-            // возможно для CP16 нужен больше sleep time
             chunckSize=512;
             sleepTime=50;
             break;
@@ -187,7 +190,7 @@ void Core::processCommands()
         default:
         {
             chunckSize=512;
-            sleepTime=100;
+            sleepTime=50;
         }
         }
 

@@ -1,15 +1,16 @@
+import QtQml
 import QtQuick 2.15
 import QtQuick.Controls 2.15
-import QtQuick.Layouts 1.15
+
 import QtQuick.Window 2.15
+import QtQuick.Dialogs
 
 import StyleSettings 1.0
 
-import CustomOverlays 1.0
-import ControlGroups 1.0
-import Modules 1.0
+
 import Elements 1.0
 
+import PangaeaBackend
 import CppObjects
 
 Item{
@@ -96,7 +97,13 @@ Item{
                 text: qsTr("UPLOAD IR")
 
                 onClicked: {
-                    UiCore.uploadIr("", dstIrPath);
+                    if(Qt.platform.os === "android")
+                    {
+                        UiCore.uploadIr("", dstIrPath);
+
+                    }
+                    else
+                        _iosFileDialog.open();
                 }
 
             }
@@ -273,6 +280,16 @@ Item{
                 topInset: 0
                 bottomInset: 0
             }
+        }
+    }
+
+    FileDialog{
+        id: _iosFileDialog
+
+        onAccepted:
+        {            
+            UiCore.uploadIr(_iosFileDialog.currentFile, _root.dstIrPath);
+
         }
     }
 }

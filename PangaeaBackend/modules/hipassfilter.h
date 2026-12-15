@@ -17,12 +17,11 @@ class HiPassFilter : public AbstractModule
 
     Q_PROPERTY(ControlValue* hpf READ hpf NOTIFY dataChanged FINAL)
 public:
-    HiPassFilter(AbstractDevice *owner);
+    HiPassFilter(AbstractDevice *owner, preset_data_cplegacy_t* presetData);
 
     ControlValue* hpf() {return m_hpf;};
 
-    void setValues(bool enabled, quint8 value);
-    void setValues(const eq_t& eq);
+    void setValues(const preset_data_cplegacy_t& presetData) override;
 
 private:
     ControlValue* m_hpf;

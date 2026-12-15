@@ -7,7 +7,5 @@ Text
 {
    font.bold: true
    font.family: "Arial Black"
-
-   //renderType: Text.NativeRendering
-   color: Style.backgroundColor
+   color: Style.currentTheme.textMain
 }

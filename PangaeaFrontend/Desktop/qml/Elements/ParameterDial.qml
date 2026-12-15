@@ -12,11 +12,13 @@ Item{
     width:  parent.width
     height: parent.height/1000*165
 
+    enabled: module.moduleEnabled
 
     required property ControlValue controlValue
-    opacity: module.moduleEnabled ? 1:0.5
+    opacity: _root.enabled ? 1:0.5
 
     property alias step: control.stepSize
+    property alias font: _txtParamName.font
 
     property int floatDigits: 0
 
@@ -39,11 +41,13 @@ Item{
             height: parent.height * 0.7
             width: height
 
+            focusPolicy: Qt.StrongFocus
+
             anchors.horizontalCenter: parent.horizontalCenter
 
-            from: controlValue.minDisplayValue
-            to: controlValue.maxDisplayValue
-            value: controlValue.displayValue
+            from: _root.controlValue.minDisplayValue
+            to: _root.controlValue.maxDisplayValue
+            value: _root.controlValue.displayValue
 
             wheelEnabled: true
 
@@ -51,26 +55,54 @@ Item{
 
             snapMode: Dial.SnapAlways
 
-            MText
-            {
+
+            TextInput{
+                id: _txtInput
+
+                inputMethodHints: Qt.ImhFormattedNumbersOnly
+
                 anchors.centerIn: parent
-                color: Style.mainEnabledColor
+                color: acceptableInput ? Style.currentTheme.textCombo : Style.currentTheme.error
+
+                font.bold: true
+                font.family: "Arial Black"
                 font.pixelSize: parent.width/5
-                text: control.value.toFixed(floatDigits)
+                text: control.value.toFixed(_root.floatDigits)
+
+                validator: DoubleValidator{
+                    bottom: _root.controlValue.minDisplayValue
+                    top: _root.controlValue.maxDisplayValue
+                    decimals: _root.floatDigits
+
+                    locale: "en"
+                }
+
+                onEditingFinished: {
+                    if(parseFloat(text) > _root.controlValue.maxDisplayValue) text = _root.controlValue.maxDisplayValue
+                    if(parseFloat(text) < _root.controlValue.minDisplayValue) text = _root.controlValue.minDisplayValue
+
+                    _root.controlValue.displayValue = text
+
+                    focus = false
+                }
+
+                onFocusChanged: {
+                    if(!focus) editingFinished();
+                }
             }
 
             background: Rectangle {
                 x: control.width / 2 - width / 2
                 y: control.height / 2 - height / 2
 
-                width: Math.min(control.width, control.height)
+                width: control.width
                 height: width
                 radius: width / 2
 
-                color: (module.moduleEnabled) ? "white" : "darkgrey"
+                color: Style.currentTheme.backgroundColor
 
                 border.width: 1
-                border.color: "darkgrey"
+                border.color: Style.currentTheme.textInverted
             }
 
             handle: Rectangle {
@@ -83,7 +115,7 @@ Item{
                 height: width
                 radius: width/2
 
-                color: Style.mainDisabledColor
+                color: Style.currentTheme.textInverted
                 antialiasing: true
                 transform: [
                     Translate {
@@ -98,16 +130,28 @@ Item{
             }
 
             onMoved: {
-                controlValue.displayValue = control.value
+                _root.controlValue.displayValue = control.value
             }
 
             MouseArea {
                 anchors.fill: parent
-                acceptedButtons: Qt.NoButton
+                acceptedButtons: Qt.RightButton//Qt.NoButton
+                focusPolicy: Qt.StrongFocus
 
                 onWheel: wheel => {
-                    var step = (controlValue.maxDisplayValue - controlValue.minDisplayValue)/120/100
-                    controlValue.displayValue = control.value + wheel.angleDelta.y * step;
+                    var step = (_root.controlValue.maxDisplayValue - _root.controlValue.minDisplayValue)/120/100;
+                    // if(control.stepSize === 1) step = (controlValue.maxDisplayValue - controlValue.minDisplayValue)/120/100
+                    // else step = control.stepSize
+                    var finalValue = control.value + wheel.angleDelta.y * step;
+
+                    if(finalValue > _root.controlValue.maxDisplayValue) finalValue = _root.controlValue.maxDisplayValue;
+                    if(finalValue < _root.controlValue.minDisplayValue) finalValue = _root.controlValue.minDisplayValue;
+
+                    _root.controlValue.displayValue = finalValue;
+                }
+
+                onClicked: mouse => {
+                    _txtInput.focus = true;
                 }
             }
         }
@@ -124,9 +168,9 @@ Item{
                 maximumLineCount: 2
                 wrapMode: Text.WordWrap
 
-                color: (module.moduleEnabled) ? "white" : "darkgrey"
-                font.pixelSize: parent.width/8
-                text: _root.name
+                color: _root.enabled ? Style.currentTheme.textEnabled : Style.currentTheme.textDisabled
+                font.pixelSize: Math.min(parent.height*0.9, parent.width/8)
+                text: _root.units !=="" ? _root.name + ", " + _root.units  : _root.name
             }
         }
     }

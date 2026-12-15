@@ -12,6 +12,11 @@ UiInterfaceManager::~UiInterfaceManager()
 {
 }
 
+void UiInterfaceManager::connectToDevice(DeviceDescription device)
+{
+    emit sgConnectToDevice(device);
+}
+
 void UiInterfaceManager::updateDevicesList(DeviceConnectionType connectionType, QList<DeviceDescription> list)
 {
     if(connectionType == DeviceConnectionType::BLE)
@@ -32,6 +37,13 @@ void UiInterfaceManager::slInterfaceUnavaliable(DeviceConnectionType senderType,
     }
 
     emit sgInterfaceUnavaliable(senderType, reason);
+}
+
+void UiInterfaceManager::slInterfaceConnected(DeviceDescription device)
+{
+    m_connectedInterface = device;
+    emit connectedInterfaceChanged();
+    emit sgInterfaceConnected(device);
 }
 
 bool UiInterfaceManager::isBleAvaliable()
@@ -63,4 +75,22 @@ void UiInterfaceManager::setRssi(qint16 newBleRssi)
         return;
     m_bleRssi = newBleRssi;
     emit bleRssiChanged();
+}
+
+DeviceDescription UiInterfaceManager::connectedInterface() const
+{
+    return m_connectedInterface;
+}
+
+bool UiInterfaceManager::logData() const
+{
+    return m_logData;
+}
+
+void UiInterfaceManager::setLogData(bool newLogData)
+{
+    if (m_logData == newLogData)
+        return;
+    m_logData = newLogData;
+    emit logDataChanged(m_logData);
 }

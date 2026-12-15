@@ -212,6 +212,7 @@ ApplicationWindow
     {
         UiCore.setupApplication();
         InterfaceManager.startScanning(DeviceConnectionType.BLE);
+        InterfaceManager.startScanning(DeviceConnectionType.USB)
     }
 
     Connections{
@@ -407,16 +408,15 @@ ApplicationWindow
             console.log("signal device unavaliable");
         }
 
-
-
         function onSgInterfaceError(errorDescription)
         {
             _main.connected = false;
             _main.openConnectPage();
-            _msgBluetoothNotReady.text = qsTr("Device disconnected\n") + errorDescription
+            _msgBluetoothNotReady.text = qsTr("Device disconnected. \n") + errorDescription
             _msgBluetoothNotReady.open();
 
             InterfaceManager.startScanning(DeviceConnectionType.BLE);
+            InterfaceManager.startScanning(DeviceConnectionType.USB);
             mBusy.visible = false;
         }
 
@@ -426,11 +426,23 @@ ApplicationWindow
         }
     }
 
+    // CustomMessageDialog
+    // {
+    //     id: _msgExit
+
+    //     buttons: Dialog.Yes | Dialog.No
+
+    //     text: qsTr("Do you really want to quit?");
+
+    //     headerText: qsTr("Quit?")
+    //     onAccepted: {
+    //         Qt.quit();
+    //     }
+    // }
+
     onClosing: function(close)
     {
         close.accepted = false;
-        // UiCore.sgSw4Enable();
-        // console.log("Close");
-
+        // _msgExit.open();
     }
 }

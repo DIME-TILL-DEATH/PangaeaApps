@@ -1,4 +1,5 @@
-import QtQuick 2.15
+import QtQuick
+import QtQuick.Dialogs
 import QtQuick.Controls.Material
 
 import QtQuick.Layouts 1.3
@@ -54,8 +55,10 @@ Item
             textButton: qsTr("Update Firmware")
             onMbPressed:
             {
-                //fileFirmWare.open();
-                UiCore.pickFirmwareFile();
+                if(Qt.platform.os === "android")
+                    UiCore.pickFirmwareFile();
+                else
+                    _iosFileDialog.open();
             }
         }
 
@@ -113,6 +116,16 @@ Item
             {
                 mesAbout.open();
             }
+        }
+    }
+
+    FileDialog{
+        id: _iosFileDialog
+
+        onAccepted:
+        {
+            UiCore.slFirmwareFilePicked(_iosFileDialog.currentFile, "")
+
         }
     }
 
@@ -214,8 +227,8 @@ Item
 
         onRejected:
         {
-            _main.openConnectPage();
             UiCore.disconnectFromDevice();
+            _main.openConnectPage();
         }
     }
 
@@ -235,8 +248,10 @@ Item
     {
         id: mesAbout
         headerText: qsTr("About...")
-        text: qsTr("AMT Pangaea CP-16/CP-100\nAndroid application\nVersion: ")
-              + Qt.application.version + "\n"
+
+        property string appString: (Qt.platform.os === "android") ? qsTr("AMT Pangaea CP-16/CP-100\nAndroid application\nVersion: ")
+                                                               : qsTr("AMT Pangaea CP-16/CP-100\niOS application\nVersion: ")
+        text: appString + Qt.application.version + "\n"
               + "(c) 2025\nwebsite: https://amtelectronics.com"
 
         closeOnDisconnect: true

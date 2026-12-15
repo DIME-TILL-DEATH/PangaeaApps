@@ -35,7 +35,7 @@ Item
         Item
         {
             width:  parent.width
-            height: parent.height/100*80
+            height: parent.height/100*75
             Tumbler
             {
                 id: tumb
@@ -44,7 +44,7 @@ Item
                 width: parent.width
                 anchors.centerIn: parent.Center
 
-                model: UiCore.currentDevice.maxPresetCount
+                model: UiCore.currentDevice.strPresetNumbers
                 currentIndex: UiCore.currentDevice.preset
 
                 visibleItemCount: 1
@@ -52,8 +52,9 @@ Item
                 {
                     text: modelData
 
-                    color: "Red"
-                    font.pixelSize: parent.height*0.9
+                    color: Style.currentTheme.spin
+                    font.pixelSize: Math.min(main.height*0.8, main.width*0.8)
+
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment:   Text.AlignVCenter
                     font.bold: true
@@ -141,9 +142,13 @@ Item
             MText
             {
                 anchors.fill:  parent
-                color:  Style.mainEnabledColor
+                color:  Style.currentTheme.textCombo
                 horizontalAlignment: Text.AlignHCenter
-                font.pixelSize: parent.height/1.1
+                font.pixelSize: Math.min(parent.height * 0.9, parent.width*0.7)
+
+                width: parent.width
+                elide: Text.ElideMiddle
+
                 text: qsTr("PRESET")
             }
         }

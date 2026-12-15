@@ -3,7 +3,7 @@
 #include <QDebug>
 
 
-ControlValue::ControlValue(AbstractModule *owner, QString commandName,
+ControlValue::ControlValue(AbstractModule *owner, void *valuePtr, QString commandName,
                            QString name, QString units,
                            qint16 minControlValue, qint16 maxControlValue,
                            double minDisplayValue, double maxDisplayValue)
@@ -18,6 +18,8 @@ ControlValue::ControlValue(AbstractModule *owner, QString commandName,
     m_units{units}
 {
     if(owner) connect(this, &ControlValue::userModifiedValue, owner, &AbstractModule::userModifiedModuleParameters);
+
+    value_ptr = valuePtr;
 
     connect(&frameTimer, &QTimer::timeout, this, &ControlValue::sendFrame);
     frameTimer.start(100);
@@ -36,8 +38,6 @@ void ControlValue::setDisplayValue(double newDisplayValue)
     m_displayValue = newDisplayValue;
 
     m_isModified = true;
-    emit isModifiedChanged();
-    emit displayValueChanged();
 
     double k2 = (m_minDisplayValue-m_maxDisplayValue)/(m_minControlValue-m_maxControlValue);
     double k1 = m_minDisplayValue-(m_minControlValue*k2);
@@ -46,16 +46,21 @@ void ControlValue::setDisplayValue(double newDisplayValue)
     QString strValue;
     if(m_maxControlValue>0xFF)
     {
-        quint16 controlValue = (m_displayValue - k1)/k2;
+        quint16 controlValue = static_cast<qint16>((m_displayValue - k1)/k2);
         strValue.setNum(controlValue, 16);
         if(strValue.size() > 4) strValue = strValue.right(4);
         fullCommand = m_commandString + " " + strValue + "\r\n";
+
+        if(value_ptr) *static_cast<quint16*>(value_ptr) = controlValue;
     }
     else
     {
-        quint8 controlValue = (m_displayValue - k1)/k2;
+        quint8 controlValue = static_cast<qint8>((m_displayValue - k1)/k2);
+        
         strValue.setNum(controlValue, 16);
         if(strValue.size() > 2) strValue = strValue.right(2);
+
+        if(value_ptr) *static_cast<quint8*>(value_ptr) = controlValue;
     }
     fullCommand = m_commandString + " " + strValue + "\r\n";
 
@@ -73,6 +78,8 @@ void ControlValue::setDisplayValue(double newDisplayValue)
     }
     // if(m_owner) m_owner->sendDataToDevice(fullCommand.toUtf8());
 
+    emit isModifiedChanged();
+    emit displayValueChanged();
     emit userModifiedValue();
 }
 
@@ -105,7 +112,10 @@ bool ControlValue::enabled() const
 
 void ControlValue::setControlValue(qint32 value)
 {
-    if(value > m_maxControlValue) value = m_maxControlValue;
+    // if(value_ptr) *value_ptr = value;
+
+    if(value > fmax(m_minControlValue, m_maxControlValue)) value = m_maxControlValue;
+    if(value < fmin(m_minControlValue, m_maxControlValue)) value = m_minControlValue;
 
     double k2 = (m_minDisplayValue-m_maxDisplayValue)/(m_minControlValue-m_maxControlValue);
     double k1 = m_minDisplayValue-(m_minControlValue*k2);

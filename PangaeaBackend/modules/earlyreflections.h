@@ -25,13 +25,16 @@ class EarlyReflections : public AbstractModule
     Q_PROPERTY(quint8 processingTimeMono READ processingTimeMono CONSTANT)
     Q_PROPERTY(quint8 processingTimeStereo READ processingTimeStereo CONSTANT)
 public:
-    EarlyReflections(AbstractDevice *owner);
+    EarlyReflections(AbstractDevice *owner, preset_data_cplegacy_t* erData);
+    EarlyReflections(AbstractDevice *owner, preset_data_cpmodern_t* erData);
+    EarlyReflections(AbstractDevice *owner, modules_data_fx_t* erData);
 
     ControlValue *reflectionsVolume() {return m_reflectionsVolume;};
     ControlValue *reflectionsType() {return m_reflectionsType;};
 
-    void setValues(bool enabled, quint8 volume, quint8 type);
-    void setValues(const reverb_data_t& rvData);
+    void setValues(const preset_data_cplegacy_t& erData) override;
+    void setValues(const preset_data_cpmodern_t& erData) override;
+    void setValues(const modules_data_fx_t &erData) override;
 
     quint16 processingTime() const override;
     quint8 processingTimeMono() {return m_processingTimeMono;};

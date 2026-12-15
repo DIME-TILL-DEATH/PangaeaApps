@@ -1,11 +1,14 @@
 import QtQuick 2.15
 import QtQuick.Controls 2.12
 import QtQuick.Layouts 1.15
+import QtQuick.Dialogs
+import QtCore
 
 import StyleSettings 1.0
 
 import Elements 1.0
 import Modules 1.0
+import CustomOverlays
 
 import CppObjects
 import PangaeaBackend
@@ -121,7 +124,20 @@ GridLayout
 
             onMbPressed:
             {
-                UiCore.importPreset("");
+                if(Qt.platform.os === "android")
+                    UiCore.importPreset("");
+                else
+                    _iosFileImportDialog.open();
+            }
+
+            FileDialog{
+                id: _iosFileImportDialog
+
+                onAccepted:
+                {
+                    UiCore.importPreset(_iosFileImportDialog.currentFile, _root.dstIrPath);
+
+                }
             }
         }
 
@@ -135,11 +151,40 @@ GridLayout
             enabled: UiCore.currentDevice.presetManager.currentState !== PresetState.Compare
 
             onMbPressed: {
-                if(_root.presetEdited)
+                if(_root.presetEdited){
                     UiCore.currentDevice.sgDeviceError(DeviceErrorType.PresetNotSaved);
-                else
-                    UiCore.exportPreset("");
+                }
+                else{
+                    if(Qt.platform.os === "android")
+                        UiCore.exportPreset("");
+                    else
+                        _fileNameDialog.open();
+                }
             }
+        }
+    }
+
+    EditTextDialog
+    {
+        id: _fileNameDialog
+
+        contentText: UiCore.moduleName
+
+        width: Screen.width * 0.75
+
+        headerText: qsTr("Export preset")
+        text: qsTr("Enter file name:")
+
+        onAccepted:
+        {
+            var path = StandardPaths.writableLocation(StandardPaths.DocumentsLocation)
+
+            var name = contentText
+            if(name === "") name = "preset"
+
+            var fullPath = path + "/" + name + ".pst"
+
+            UiCore.exportPreset(fullPath);
         }
     }
 

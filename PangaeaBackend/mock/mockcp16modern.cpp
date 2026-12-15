@@ -25,6 +25,7 @@ MockCP16Modern::MockCP16Modern(QMutex *mutex, QByteArray *uartBuffer, QObject *p
     m_parser.addCommandHandler("state", std::bind(&MockCP16Modern::stateCommHandler, this,  _1, _2, _3));
     m_parser.addCommandHandler("pname", std::bind(&MockCP16Modern::pnameCommHandler, this, _1, _2, _3));
     m_parser.addCommandHandler("ir", std::bind(&MockCP16Modern::irCommHandler, this, _1, _2, _3));
+    m_parser.addCommandHandler("lcc", std::bind(&MockCP16Modern::lccCommHandler, this, _1, _2, _3));
 
     m_parser.addCommandHandler("ls", std::bind(&MockCP16Modern::listCommHandler, this, _1, _2, _3));
     m_parser.addCommandHandler("list", std::bind(&MockCP16Modern::listCommHandler, this, _1, _2, _3));
@@ -106,13 +107,13 @@ MockCP16Modern::MockCP16Modern(QMutex *mutex, QByteArray *uartBuffer, QObject *p
 
     //--------------------------------------------------------------
 
-    QFile systemFile(basePath + "/system.pan");
-    system_parameters_t sysParameters;
-    memset(&sysParameters, 0, sizeof(system_parameters_t));
+    QFile systemFile(m_basePath + "/system.pan");
+    system_parameters_cp_t sysParameters;
+    memset(&sysParameters, 0, sizeof(system_parameters_cp_t));
     if(systemFile.open(QIODevice::ReadOnly))
     {
-        QByteArray readedData = systemFile.read(sizeof(system_parameters_t));
-        memcpy(&sysParameters, readedData.data(), sizeof(system_parameters_t));
+        QByteArray readedData = systemFile.read(sizeof(system_parameters_cp_t));
+        memcpy(&sysParameters, readedData.data(), sizeof(system_parameters_cp_t));
         m_outputMode = sysParameters.output_mode;
         systemFile.close();
     }
@@ -201,23 +202,26 @@ void MockCP16Modern::newDataRecieved()
 void MockCP16Modern::initFolders()
 {
 #ifdef Q_OS_ANDROID
-    basePath = QStandardPaths::standardLocations(QStandardPaths::GenericDataLocation).at(0)+"/AMT/pangaea_mobile/";
+    m_basePath = QStandardPaths::standardLocations(QStandardPaths::GenericDataLocation).at(0)+"/AMT/pangaea_mobile/";
 #else
-    basePath = QStandardPaths::standardLocations(QStandardPaths::DocumentsLocation).at(0) + "/AMT/pangaeaCPPA/";
+    m_basePath = QStandardPaths::standardLocations(QStandardPaths::DocumentsLocation).at(0) + "/";
+#ifndef Q_OS_IOS
+    m_basePath += "AMT/pangaeaCPPA/";
 #endif
-    if(!QDir(basePath).exists()) QDir().mkpath(basePath);
+#endif
+    m_basePath += m_mockName;
+    
+    if(!QDir(m_basePath).exists()) QDir().mkpath(m_basePath);
 
-    basePath += m_mockName;
-
-    QDir::setCurrent(basePath);
+    QDir::setCurrent(m_basePath);
     qInfo() << "Current mock directory:" << QDir::current();
 
-    if(!QDir(basePath).exists()) QDir().mkpath(basePath);
+    if(!QDir(m_basePath).exists()) QDir().mkpath(m_basePath);
 
-    QString libPath = basePath + "/ir_library/";
+    QString libPath = m_basePath + "/ir_library/";
     if(!QDir().exists(libPath)) QDir().mkpath(libPath);
 
-    QFile systemFile(basePath + "/system.pan");
+    QFile systemFile(m_basePath + "/system.pan");
     if(!systemFile.exists())
     {
         m_systemParameters.output_mode = 0;
@@ -230,7 +234,7 @@ void MockCP16Modern::initFolders()
         if(systemFile.open(QIODevice::ReadOnly))
         {
             QByteArray baFileData = systemFile.readAll();
-            memcpy(&m_systemParameters, baFileData.data(), sizeof(system_parameters_t));
+            memcpy(&m_systemParameters, baFileData.data(), sizeof(system_parameters_cp_t));
             systemFile.close();
         }
     }
@@ -250,8 +254,8 @@ void MockCP16Modern::initFolders()
             {
                 presetFile.open(QIODevice::WriteOnly);
 
-                preset_data_legacy_t defaultData;
-                memset(&defaultData, 0, sizeof(preset_data_legacy_t));
+                preset_data_cplegacy_t defaultData;
+                memset(&defaultData, 0, sizeof(preset_data_cplegacy_t));
 
                 defaultData.preset_volume = 20;
 
@@ -269,10 +273,10 @@ void MockCP16Modern::initFolders()
                 defaultData.amp_slave = 16;
                 defaultData.preamp_volume = 25;
 
-                char rawData[sizeof(preset_data_legacy_t)];
-                memcpy(rawData, &defaultData, sizeof(preset_data_legacy_t));
+                char rawData[sizeof(preset_data_cplegacy_t)];
+                memcpy(rawData, &defaultData, sizeof(preset_data_cplegacy_t));
 
-                presetFile.write(rawData, sizeof(preset_data_legacy_t));
+                presetFile.write(rawData, sizeof(preset_data_cplegacy_t));
                 presetFile.close();
             }
         }
@@ -281,16 +285,16 @@ void MockCP16Modern::initFolders()
 
 bool MockCP16Modern::saveSysParameters()
 {
-    QFile systemFile(basePath + "/system.pan");
+    QFile systemFile(m_basePath + "/system.pan");
 
     QString ver("2.01.00");
     memcpy(m_systemParameters.firmware_version, ver.data(), ver.size());
 
     if(systemFile.open(QIODevice::WriteOnly))
     {
-        char rawData[sizeof(system_parameters_t)];
-        memcpy(rawData, &m_systemParameters, sizeof(system_parameters_t));
-        systemFile.write(rawData, sizeof(system_parameters_t));
+        char rawData[sizeof(system_parameters_cp_t)];
+        memcpy(rawData, &m_systemParameters, sizeof(system_parameters_cp_t));
+        systemFile.write(rawData, sizeof(system_parameters_cp_t));
 
         systemFile.close();
         return true;
@@ -298,14 +302,14 @@ bool MockCP16Modern::saveSysParameters()
     else return false;
 }
 
-bool MockCP16Modern::loadPresetData(quint8 prBank, quint8 prPreset, save_data_t *presetSavedData)
+bool MockCP16Modern::loadPresetData(quint8 prBank, quint8 prPreset, save_data_cpmodern_t *presetSavedData)
 {
     QString dirPath = "bank_" + QString().setNum(prBank) + "/preset_" + QString().setNum(prPreset);
     QFile presetFile(dirPath + "/preset.pa2");
     if(presetFile.open(QIODevice::ReadOnly))
     {
-        QByteArray readedData = presetFile.read(sizeof(save_data_t));
-        memcpy(presetSavedData, readedData.data(), sizeof(save_data_t));
+        QByteArray readedData = presetFile.read(sizeof(save_data_cpmodern_t));
+        memcpy(presetSavedData, readedData.data(), sizeof(save_data_cpmodern_t));
         presetFile.close();
         return true;
     }
@@ -314,12 +318,12 @@ bool MockCP16Modern::loadPresetData(quint8 prBank, quint8 prPreset, save_data_t 
         QFile presetFile(dirPath + "/preset.pan");
         if(presetFile.open(QIODevice::ReadOnly))
         {
-            preset_data_legacy_t legacydata;
-            QByteArray readedData = presetFile.read(sizeof(preset_data_legacy_t));
-            memcpy(&legacydata, readedData.data(), sizeof(preset_data_legacy_t));
+            preset_data_cplegacy_t legacydata;
+            QByteArray readedData = presetFile.read(sizeof(preset_data_cplegacy_t));
+            memcpy(&legacydata, readedData.data(), sizeof(preset_data_cplegacy_t));
             presetFile.close();
             memset(presetSavedData->name, 0, 64);
-            presetSavedData->parametersData = HardwarePreset::convertLegacyToModern(legacydata);
+            presetSavedData->parametersData = HardwarePresetCPModern::convertLegacyToModern(legacydata);
             return true;
         }
         else
@@ -330,16 +334,16 @@ bool MockCP16Modern::loadPresetData(quint8 prBank, quint8 prPreset, save_data_t 
     }
 }
 
-bool MockCP16Modern::savePresetData(quint8 prBank, quint8 prPreset, const save_data_t* presetSaveData)
+bool MockCP16Modern::savePresetData(quint8 prBank, quint8 prPreset, const save_data_cpmodern_t* presetSaveData)
 {
     QString dirPath = "bank_" + QString().setNum(prBank) + "/preset_" + QString().setNum(prPreset);
     QFile presetFile(dirPath + "/preset.pa2");
     QFile linkFile(dirPath + "/ir.lnk");
     if(presetFile.open(QIODevice::WriteOnly))
     {
-        char rawData[sizeof(save_data_t)];
-        memcpy(rawData, presetSaveData, sizeof(save_data_t));
-        presetFile.write(rawData, sizeof(save_data_t));
+        char rawData[sizeof(save_data_cpmodern_t)];
+        memcpy(rawData, presetSaveData, sizeof(save_data_cpmodern_t));
+        presetFile.write(rawData, sizeof(save_data_cpmodern_t));
         presetFile.close();
 
     }
@@ -533,6 +537,11 @@ void MockCP16Modern::irCommHandler(const QString &command, const QByteArray &arg
     }
 }
 
+void MockCP16Modern::lccCommHandler(const QString &command, const QByteArray &arguments, const QByteArray &data)
+{
+    emit answerReady("lcc\r\n");
+}
+
 void MockCP16Modern::getIrInfo()
 {
     QString irLinkPath;
@@ -567,7 +576,7 @@ void MockCP16Modern::getIrInfo()
 
 void MockCP16Modern::irDownload(const QString& pathToIr)
 {
-    QString filePath = basePath + "/" + pathToIr;
+    QString filePath = m_basePath + "/" + pathToIr;
     qDebug() << " Mock device ir download, path to file:" << filePath;
 
     QByteArray answer("ir download\r" + pathToIr.toUtf8() + "\r");
@@ -712,7 +721,7 @@ void MockCP16Modern::getPresetListCommHandler(const QString &command, const QByt
 
             QString enabled = "00";
             QString presetName;
-            save_data_t presetData;
+            save_data_cpmodern_t presetData;
             if(loadPresetData(b, p, &presetData))
             {
                 enabled.setNum(presetData.parametersData.cab_sim_on);
@@ -731,7 +740,7 @@ void MockCP16Modern::getPresetListCommHandler(const QString &command, const QByt
 
 void MockCP16Modern::savePresetCommHandler(const QString &command, const QByteArray &arguments, const QByteArray &data)
 {
-    save_data_t saveData;
+    save_data_cpmodern_t saveData;
     QByteArray bytesName = currentPresetName.toUtf8();
 
     memcpy(&saveData.name, bytesName.data(), 64);
@@ -820,15 +829,15 @@ void MockCP16Modern::changePreset(quint8 bank, quint8 preset)
         linkedIr.clear();
     }
 
-    save_data_t saveData{0};
+    save_data_cpmodern_t saveData{0};
     loadPresetData(m_bank, m_preset, &saveData);
     currentPresetName = QString(saveData.name);
-    memcpy(&currentPresetData, &saveData.parametersData, sizeof(preset_data_t));
+    memcpy(&currentPresetData, &saveData.parametersData, sizeof(preset_data_cpmodern_t));
 }
 
 void MockCP16Modern::formatMemoryCommHandler(const QString &command, const QByteArray &arguments, const QByteArray &data)
 {
-    QDir homeDir(basePath);
+    QDir homeDir(m_basePath);
     homeDir.removeRecursively();
     initFolders();
 
@@ -973,7 +982,7 @@ void MockCP16Modern::startFwUpdateCommHandler(const QString &command, const QByt
 
     qDebug() << fwPart;
 
-    fwFile.setFileName(basePath + "/firmware.bin");
+    fwFile.setFileName(m_basePath + "/firmware.bin");
     if(fwFile.open(QIODevice::WriteOnly))
     {
         fwFile.write(fwPart);

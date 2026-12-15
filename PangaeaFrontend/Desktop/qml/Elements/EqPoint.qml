@@ -54,6 +54,8 @@ Rectangle{
         anchors.fill: parent
         cursorShape: Qt.SizeAllCursor
 
+        focusPolicy: Qt.StrongFocus
+
         drag.target: root
 
         property real xmin: module.points[0].x;
@@ -74,20 +76,22 @@ Rectangle{
         }
 
         onWheel: function(wheel){
-            var resultQ = module.EqBands[currentBandIndex].Q.displayValue;
+            var resultQ = module.EqBands[selectedBandIndex].Q.displayValue;
 
             if(wheel.angleDelta.y < 0)
             {
                 resultQ *= 0.9;
-                if(resultQ < module.EqBands[currentBandIndex].Q.minDisplayValue) resultQ = module.EqBands[currentBandIndex].Q.minDisplayValue;
+                if(resultQ < module.EqBands[selectedBandIndex].Q.minDisplayValue) resultQ = module.EqBands[selectedBandIndex].Q.minDisplayValue;
             }
 
             if(wheel.angleDelta.y > 0)
             {
                 resultQ *= 1.1;
-                if(resultQ > module.EqBands[currentBandIndex].Q.maxDisplayValue) resultQ = module.EqBands[currentBandIndex].Q.maxDisplayValue;
+                if(resultQ > module.EqBands[selectedBandIndex].Q.maxDisplayValue) resultQ = module.EqBands[selectedBandIndex].Q.maxDisplayValue;
             }
-            module.EqBands[currentBandIndex].Q.displayValue = resultQ;
+
+            if(!(filterType == FilterType.LOW_CUT | filterType == FilterType.HIGH_CUT))
+                module.EqBands[selectedBandIndex].Q.displayValue = resultQ;
         }
     }
 

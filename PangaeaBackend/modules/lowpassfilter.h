@@ -17,12 +17,11 @@ class LowPassFilter : public AbstractModule
 
     Q_PROPERTY(ControlValue* lpf READ lpf NOTIFY dataChanged FINAL)
 public:
-    LowPassFilter(AbstractDevice *owner);
+    LowPassFilter(AbstractDevice *owner, preset_data_cplegacy_t* lpData);
 
     ControlValue* lpf() {return m_lpf;};
 
-    void setValues(bool enabled, quint8 value);
-    void setValues(const eq_t& eq);
+    void setValues(const preset_data_cplegacy_t& lpData) override;
 
 private:
     ControlValue* m_lpf;

@@ -18,11 +18,11 @@ class Presence : public AbstractModule
 
     Q_PROPERTY(ControlValue* presenceVolume READ presenceVolume NOTIFY dataChanged FINAL)
 public:
-    Presence(AbstractDevice *owner);
+    Presence(AbstractDevice *owner, preset_data_cplegacy_t* presetData);
 
     ControlValue* presenceVolume() {return m_presenceVolume;};
 
-    void setValues(bool enabled, quint8 value);
+    void setValues(const preset_data_cplegacy_t& presetData) override;
 
 private:
     ControlValue* m_presenceVolume;

@@ -3,11 +3,14 @@ qt_add_library(qml_elements STATIC)
 qt_add_qml_module(qml_elements
     URI "Elements"
     VERSION 1.0
+    # NO_PLUGIN
     QML_FILES
         BankSpin.qml
         CheckText.qml
         Dial.qml
         ParameterDial.qml
+        ParameterComboBox.qml
+        ParameterSwitch.qml
         EqPoint.qml
         ILDelegate.qml
         ILHighlight.qml
@@ -16,8 +19,16 @@ qt_add_qml_module(qml_elements
         MapDelegate.qml
         MapHeadBank.qml
         MapHeadPreset.qml
+        MImageButton.qml
         Material.qml
+        MBar.qml
         MButton.qml
+        MCheckBox.qml
+        MComboHorizontal.qml
+        MComboVertical.qml
+        MLabel.qml
+        MSwitchHorizontal.qml
+        MSwitchVertical.qml
         MText.qml
         PresetSpin.qml
         SignalBar.qml

@@ -12,7 +12,15 @@
 UiSettings::UiSettings(QObject *parent)
     : QObject{parent}
 {
+#if defined(Q_OS_ANDROID)
+    appSettings = new QSettings(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
+                                    + "/settings.conf", QSettings::NativeFormat);
+#elif defined(Q_OS_IOS)
+    appSettings = new QSettings(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
+                                    + "/settings.plist", QSettings::NativeFormat);
+#else
     appSettings = new QSettings(QSettings::UserScope);
+#endif
 }
 
 void UiSettings::setupApplication()
@@ -116,4 +124,27 @@ int UiSettings::windowHeight()
 QString UiSettings::appLanguageCode()
 {
     return appSettings->value("application_language", "autoselect").toString();
+}
+
+ColorTheme UiSettings::colorTheme() const
+{
+    QVariant currentTheme = appSettings->value("Color_theme", ColorTheme::DarkOrange);
+    return currentTheme.value<ColorTheme>();
+}
+
+void UiSettings::setColorTheme(ColorTheme newColorTheme)
+{
+    saveSetting("Color_theme", newColorTheme);
+
+    emit colorThemeChanged();
+}
+
+bool UiSettings::autoConvertWav() const
+{
+    return appSettings->value("auto_convert_wav", false).toBool();
+}
+
+bool UiSettings::autoTrimWav() const
+{
+    return appSettings->value("auto_trim_wav", false).toBool();
 }

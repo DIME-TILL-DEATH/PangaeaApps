@@ -1,7 +1,7 @@
 #include <QTime>
 
 #include <QDebug>
-
+#include <iostream>
 
 #ifdef Q_OS_ANDROID
 //#include <QtAndroidExtras>
@@ -44,7 +44,10 @@ Logger::Logger(QObject* parent)
 
 #else
 
-    QString folderPath = QStandardPaths::standardLocations(QStandardPaths::DocumentsLocation).at(0) + "/AMT/pangaeaCPPA/";
+    QString folderPath = QStandardPaths::standardLocations(QStandardPaths::DocumentsLocation).at(0) + "/";
+#ifndef Q_OS_IOS
+    folderPath += "AMT/pangaeaCPPA/";
+#endif
 
     if(!QDir(folderPath).exists())
     {
@@ -106,11 +109,13 @@ void Logger::messageOutputHandlerImplementation(QtMsgType type, const QMessageLo
         #ifdef ANDROID
             __android_log_print(ANDROID_LOG_INFO, "pangaea_mobile info", "%s", qPrintable(localMsg.constData()));
         #endif
-            std::cout << localMsg.constData() << std::flush;
+            std::cout << localMsg.constData() << std::endl << std::flush;
 
-            outLog << QTime::currentTime().toString() << " info: "
-                   << localMsg.constData() << "\n("
-                   << file << ":" << context.line << "," << function << ")\n\n";
+            // outLog << QTime::currentTime().toString() << " info: "
+            //        << localMsg.constData() << "\n("
+            //        << file << ":" << context.line << "," << function << ")\n\n";
+            outLog << QTime::currentTime().toString() << ": "
+                   << localMsg.constData() << "\n\n";
             outLog.flush();
             break;
 

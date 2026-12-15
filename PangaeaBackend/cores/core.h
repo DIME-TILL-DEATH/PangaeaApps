@@ -26,6 +26,7 @@ public:
     const QList<QByteArray>& commAwaitsAnswer() {return commandsSended;};
 signals:
     void sgWriteToInterface(QByteArray data, bool logCommand = true);
+    void sgReadFromInterface(QByteArray data);
     void sgExchangeError();
 
     void sgRequestNewestFirmware(Firmware* actualFirmware);
@@ -33,7 +34,7 @@ signals:
     void sgCurrentDeviceChanged(AbstractDevice* device);
 
     void sgSetUIParameter(QString nameParam, qint32 value);
-    void sgSetUIText(QString nameParam, QString value);
+    // void sgSetUIText(QString nameParam, QString value);
 
     void sgSetProgress(float val, QString extText);
 
@@ -47,8 +48,10 @@ public slots:
     void slInterfaceConnected(DeviceDescription interfaceDescription);
 
     void parseInputData(QByteArray data);
+    void slCommandsRecieved(QList<QByteArray> recievedAnswer);
+
     void pushCommandToQueue(QByteArray command, bool finalize = true);
-    void sendWithoutConfirmation(QByteArray data, qint64 dataSizeToSend = -1, qint64 dataSizeTorecieve = -1);
+    void sendWithoutConfirmation(QByteArray data, qint32 dataSizeToSend = -1, qint32 dataSizeTorecieve = -1);
     void processCommands();
 
 private slots:
@@ -65,10 +68,10 @@ private:
     QList<QByteArray> commandsSended;
     quint16 commandCount;
 
-    qint64 symbolsToSend{0};
-    qint64 symbolsSended{0};
-    qint64 symbolsToRecieve{0};
-    qint64 symbolsRecieved{0};
+    qint32 symbolsToSend{0};
+    qint32 symbolsSended{0};
+    qint32 symbolsToRecieve{0};
+    qint32 symbolsRecieved{0};
 
     void calculateSendVolume();
     void updateProgressBar();

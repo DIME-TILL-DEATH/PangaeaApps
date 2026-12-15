@@ -16,6 +16,9 @@ NetCore::NetCore(QObject *parent)
 #ifdef Q_OS_ANDROID
     appSettings = new QSettings(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
                                     + "/settings.conf", QSettings::NativeFormat);
+#elif defined(Q_OS_IOS)
+    appSettings = new QSettings(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
+                           + "/settings.plist", QSettings::NativeFormat);
 #else
     appSettings = new QSettings();
 #endif
@@ -29,6 +32,22 @@ void NetCore::requestAppUpdates()
         m_networkManager->get(jsonDataRequest);
         connect(m_networkManager, &QNetworkAccessManager::finished, this, &NetCore::slOnApplicationVersionReqResult);
     }
+}
+
+void NetCore::slOnApplicationVersionReqResult(QNetworkReply *reply)
+{
+    qInfo() << "Server answer for applications json request recieved";
+    if(!reply->error())
+    {
+        parseApplicationJsonAnswer(reply);
+    }
+    else
+    {
+        QMetaEnum errorString = QMetaEnum::fromType<QNetworkReply::NetworkError>();
+        qInfo() << "Server reply error" << errorString.valueToKey(reply->error());
+    }
+    reply->deleteLater();
+    disconnect(m_networkManager, &QNetworkAccessManager::finished, this, &NetCore::slOnApplicationVersionReqResult);
 }
 
 void NetCore::requestNewestFirmware(Firmware *actualFirmware)
@@ -45,6 +64,9 @@ void NetCore::requestNewestFirmware(Firmware *actualFirmware)
         case DeviceType::LEGACY_CP16PA: m_deviceTypeString = "CP16PA"; break;
         case DeviceType::LEGACY_CP100: m_deviceTypeString = "CP100"; break;
         case DeviceType::LEGACY_CP100PA: m_deviceTypeString = "CP100PA"; break;
+        case DeviceType::MODERN_CP: m_deviceTypeString = "CP16MODERN"; break;
+        case DeviceType::LA3: m_deviceTypeString = "LA3"; break;
+        case DeviceType::CP100FX: m_deviceTypeString = "CP100FX"; break;
         default: qDebug() << __FUNCTION__ << "Unknown device"; break;
     }
 
@@ -61,23 +83,28 @@ void NetCore::requestNewestFirmware(Firmware *actualFirmware)
 
 void NetCore::slOnFirmwareVersionReqResult(QNetworkReply *reply)
 {
-    qDebug() << "Server answer for firmware json request recieved";
+    qInfo() << "Server answer for firmware json request recieved";
     if(!reply->error())
     {
-        parseFirmwareJsonAnswer(reply);
-
-        qDebug() << "actual: " << deviceFirmware->firmwareVersion() << " avaliable: " << newestFirmware->firmwareVersion();
-
-        if(*newestFirmware > *deviceFirmware)
+        if(parseFirmwareJsonAnswer(reply))
         {
-            qDebug() << "New firmware avaliable on server";
-            emit sgNewFirmwareAvaliable(newestFirmware, deviceFirmware);
+            qInfo() << "actual: " << deviceFirmware->firmwareVersion() << " avaliable: " << newestFirmware->firmwareVersion();
+
+            if(*newestFirmware > *deviceFirmware)
+            {
+                qInfo() << "New firmware avaliable on server";
+                emit sgNewFirmwareAvaliable(newestFirmware, deviceFirmware);
+            }
+        }
+        else
+        {
+            qInfo() << "Firmwares for device does not present on the server";
         }
     }
     else
     {
         QMetaEnum errorString = QMetaEnum::fromType<QNetworkReply::NetworkError>();
-        qDebug() << "Server reply error" << errorString.valueToKey(reply->error());
+        qWarning() << "Server reply error" << errorString.valueToKey(reply->error());
     }
     reply->deleteLater();
     disconnect(m_networkManager, &QNetworkAccessManager::finished, this, &NetCore::slOnFirmwareVersionReqResult);
@@ -92,29 +119,13 @@ void NetCore::requestFirmwareFile()
 
 void NetCore::slOnFileReqResult(QNetworkReply *reply)
 {
-    qDebug() << "Server answer for firmware file request recieved";
+    qInfo() << "Server answer for firmware file request recieved";
 
     newestFirmware->setRawData(reply->readAll());
     emit sgFirmwareDownloaded(newestFirmware->rawData());
 
     disconnect(m_networkManager, &QNetworkAccessManager::finished, this, &NetCore::slOnFileReqResult);
     disconnect(reply, &QNetworkReply::downloadProgress, this, &NetCore::sgDownloadProgress);
-}
-
-void NetCore::slOnApplicationVersionReqResult(QNetworkReply *reply)
-{
-    qDebug() << "Server answer for applications json request recieved";
-    if(!reply->error())
-    {
-        parseApplicationJsonAnswer(reply);
-    }
-    else
-    {
-        QMetaEnum errorString = QMetaEnum::fromType<QNetworkReply::NetworkError>();
-        qDebug() << "Server reply error" << errorString.valueToKey(reply->error());
-    }
-    reply->deleteLater();
-    disconnect(m_networkManager, &QNetworkAccessManager::finished, this, &NetCore::slOnApplicationVersionReqResult);
 }
 
 bool NetCore::parseFirmwareJsonAnswer(QNetworkReply* reply)
@@ -161,7 +172,7 @@ bool NetCore::parseApplicationJsonAnswer(QNetworkReply *reply)
     QJsonObject jsonRoot = jsonDocument.object();
 
     QString osName = QSysInfo::productType();
-    qDebug() << "OS name: " << osName;
+    qInfo() << "OS name: " << osName;
 
     if(jsonRoot.contains(osName) && jsonRoot[osName].isObject())
     {
@@ -174,7 +185,7 @@ bool NetCore::parseApplicationJsonAnswer(QNetworkReply *reply)
             QVersionNumber newestVersion = QVersionNumber::fromString(newestApplicationVersionString);
             QVersionNumber currentVersion = QVersionNumber::fromString(QCoreApplication::applicationVersion());
 
-            qDebug() << "App versions, current: " << currentVersion << " newest: " << newestVersion;
+            qInfo() << "App versions, current: " << currentVersion << " newest: " << newestVersion;
 
             if(newestVersion > currentVersion) emit sgNewAppVersionAvaliable(newestApplicationVersionString);
         }

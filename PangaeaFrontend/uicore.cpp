@@ -10,15 +10,21 @@
 
 #include <QSettings>
 
-#include "resampler.h"
+// #include "resampler.h"
+
+#include "irworker.h"
 
 #include "uicore.h"
 
-#ifdef __ANDROID__
+#ifdef Q_OS_ANDROID
 #include <jni.h>
 #include "activityresultmanager.h"
 
 ActivityResultManager activityResultHandler;
+#endif
+
+#ifdef Q_OS_IOS
+#include "Mobile/ios/src/iosutils.hpp"
 #endif
 
 UiCore::UiCore(QObject *parent)
@@ -26,7 +32,7 @@ UiCore::UiCore(QObject *parent)
 {
     m_currentDevice = &dummyDevice;
 
-#ifdef Q_OS_ANDROID
+#if defined(Q_OS_ANDROID)
     appSettings = new QSettings(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
                        + "/settings.conf", QSettings::NativeFormat);
     
@@ -34,11 +40,30 @@ UiCore::UiCore(QObject *parent)
     connect(&activityResultHandler, &ActivityResultManager::sgPresetFilePicked, this, &UiCore::slImportPreset);
     connect(&activityResultHandler, &ActivityResultManager::sgFirmwareFilePicked, this, &UiCore::slFirmwareFilePicked);
     connect(&activityResultHandler, &ActivityResultManager::sgPresetFileCreated, this, &UiCore::slExportPreset);
+#elif defined(Q_OS_IOS)
+    appSettings = new QSettings(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
+                                    + "/settings.plist", QSettings::NativeFormat);
+
+    IosUtils::wakeLockDisable();
 #else
     appSettings = new QSettings(QSettings::UserScope);
 #endif
 
     loadDefaultTranslator();
+}
+
+UiCore::~UiCore()
+{
+#ifdef Q_OS_ANDROID
+    QString outFolder = QStandardPaths::standardLocations(QStandardPaths::GenericDataLocation).at(0) +
+                        "/AMT/pangaea_mobile/convertedIR/";
+#else
+    QString outFolder = QStandardPaths::standardLocations(QStandardPaths::DocumentsLocation).at(0) +
+                        "/AMT/pangaeaCPPA/convertedIR/";
+#endif
+
+    QDir tmpDir(outFolder);
+    tmpDir.removeRecursively();
 }
 
 void UiCore::setupApplication()
@@ -55,6 +80,10 @@ void UiCore::setupApplication()
 
     bool isCheckUpdatesEnabled = appSettings->value("check_updates_enable", false).toBool();
     emit sgSetUIParameter("check_updates_enable", isCheckUpdatesEnabled);
+    if(isCheckUpdatesEnabled)
+    {
+        emit sgCheckAppUpdates();
+    }
 
     bool firstRun = !appSettings->value("first_run", true).toBool();
     emit sgSetUIParameter("first_run", firstRun);
@@ -69,45 +98,71 @@ void UiCore::disconnectFromDevice()
     emit sgDisconnectFromDevice();
 }
 
+
 void UiCore::uploadIr(QString srcFilePath, QString dstFilePath)
 {
     m_dstIrPath = dstFilePath;
 #ifdef Q_OS_ANDROID
     Q_UNUSED(srcFilePath)
     pickFile(ActivityType::PICK_IR, "audio/*");
+    return;
+#elif defined(Q_OS_IOS)
+    IosUtils::copyFileToTmp(srcFilePath, m_pickedIrPath);
 #else
     m_pickedIrPath = srcFilePath;
-    QFileInfo fileInfo(m_pickedIrPath);
-    QString impulseName = fileInfo.fileName();
-    m_currentDevice->startIrUpload(m_pickedIrPath, m_dstIrPath);
 #endif
+    QFileInfo fileInfo(m_pickedIrPath);
+    QString fileName = fileInfo.fileName();
+
+    bool autoTrim = appSettings->value("auto_trim_wav", false).toBool();
+    bool autoConvert = appSettings->value("auto_convert_wav", false).toBool();
+
+    if(autoConvert)
+    {
+        stWavHeader wavHead = IRWorker::getFormatWav(srcFilePath);
+
+        if((wavHead.sampleRate != 48000) || (wavHead.bitsPerSample != 24) || (wavHead.numChannels != 1))
+        {
+            m_pickedIrPath = IRWorker::convertWav(m_pickedIrPath);
+        }
+    }
+
+    if((m_currentDevice->deviceType() > DeviceType::LEGACY_DEVICES) && !autoTrim)
+    {
+        if(fileInfo.size() > m_currentDevice->maxIrSize())
+        {
+            emit sgUiMessage(UiMessageType::PROPOSE_IR_TRIM, "File is bigger than processing IR", {fileName, m_pickedIrPath, m_dstIrPath});
+            return;
+        }
+    }
+
+    m_currentDevice->startIrUpload(m_pickedIrPath, m_dstIrPath, autoTrim);
 }
 
-void UiCore::convertAndUploadIr(QString srcFilePath, QString dstFilePath)
+void UiCore::uploadIr(QUrl srcFilePath, QUrl dstFilePath)
 {
-    QFileInfo irFileInfo(m_pickedIrPath);
-#ifdef Q_OS_ANDROID
-    QString outFolder = QStandardPaths::standardLocations(QStandardPaths::GenericDataLocation).at(0) +
-                        "/AMT/pangaea_mobile/convertedIR/";
-#else
-    QString outFolder = QStandardPaths::standardLocations(QStandardPaths::DocumentsLocation).at(0) +
-                        "/AMT/pangaeaCPPA/convertedIR/";
+    QString filePath =  srcFilePath.path();
+#ifdef Q_OS_WINDOWS
+    filePath.remove(0, 1); // remove first absolute '/' symbol
 #endif
-    QString tmpFilePath = outFolder+"tmp.wav";
+    m_dstIrPath = dstFilePath.path();
 
-    if(!QDir(outFolder).exists())
-    {
-        QDir().mkpath(outFolder);
-    }
-    QString outpuFilePath = outFolder + irFileInfo.fileName();;
+    qDebug() << filePath << " to " << m_dstIrPath;
+    uploadIr(filePath, m_dstIrPath);
+}
 
-    QFile tmpFile;
-    tmpFile.setFileName(m_pickedIrPath);
-    tmpFile.copy(tmpFilePath);
+void UiCore::uploadIr(QList<QUrl> fileList, QUrl dstFilePath)
+{
+    m_uploadFileList = fileList;
 
-    Resampler().convertFile(tmpFilePath, outpuFilePath);
+    m_dstIrPath = dstFilePath.path();
 
-    tmpFile.remove(tmpFilePath);
+    slImpulseUploaded();
+}
+
+void UiCore::convertAndUploadIr()
+{
+    QString outpuFilePath = IRWorker::convertWav(m_pickedIrPath);
 
     m_currentDevice->startIrUpload(outpuFilePath, m_dstIrPath);
 }
@@ -142,6 +197,8 @@ void UiCore::exportPreset(QUrl dstPath)
 
         QtAndroidPrivate::startActivity(intent, ActivityType::CREATE_PRESET, &activityResultHandler);
     }
+// #elif defined(Q_OS_IOS)
+
 #else
     QString filePath = dstPath.path();
     #ifdef Q_OS_WIN
@@ -157,6 +214,10 @@ void UiCore::importPreset(QString filePath)
     Q_UNUSED(filePath)
 
     pickFile(ActivityType::PICK_PRESET, "*/*");
+#elif defined(Q_OS_IOS)
+    QString tmpFilePath;
+    IosUtils::copyFileToTmp(filePath, tmpFilePath);
+    slImportPreset(tmpFilePath, "");
 #else
     slImportPreset(filePath, "");
 #endif
@@ -172,8 +233,30 @@ void UiCore::slImportPreset(QString fullFilePath, QString fileName)
     m_currentDevice->importPreset(fullFilePath, fileName);
 }
 
+void UiCore::slImpulseUploaded()
+{
+    if(m_uploadFileList.isEmpty()) return;
+
+    QUrl fileUrl = m_uploadFileList.takeFirst();
+#ifdef Q_OS_ANDROID
+
+#else
+    uploadIr(fileUrl, m_dstIrPath);
+#endif
+}
+
 void UiCore::slFirmwareFilePicked(QString filePath, QString fileName)
 {
+#ifdef Q_OS_IOS
+    QString tmpFilePath;
+    IosUtils::copyFileToTmp(filePath, tmpFilePath);
+
+    filePath = tmpFilePath;
+
+    QFileInfo fileInfo(filePath);
+    fileName = fileInfo.fileName();
+#endif
+
     emit sgSetUIText("firmware_file_picked", filePath + ',' + fileName);
 }
 
@@ -185,8 +268,9 @@ void UiCore::setFirmware(QString fullFilePath)
 
 void UiCore::slProposeNetFirmwareUpdate(Firmware* updateFirmware, Firmware* oldFirmware)
 {
-    emit sgSetUIText("firmware_local_path", updateFirmware->path());
-    emit sgSetUIText("new_firmware_avaliable", oldFirmware->firmwareVersion() + ',' + updateFirmware->firmwareVersion());
+   // emit sgSetUIText("firmware_local_path", updateFirmware->path()); //path to firmware
+
+    emit sgNewFirmwareAvaliable(updateFirmware->firmwareVersion());
 }
 
 void UiCore::slProposeOfflineFirmwareUpdate(Firmware *minimalFirmware, Firmware *actualFirmware)
@@ -285,7 +369,24 @@ void UiCore::openManualExternally(QString fileName)
         "(Ljava/lang/String;Landroid/content/Context;)V",
         QJniObject::fromString(fullFileName).object<jstring>(),
         QNativeInterface::QAndroidApplication::context());
-#elif Q_OS_LINUX
+#elif defined(Q_OS_IOS)
+        QString filePath = ":/docs/" + fullFileName;
+        QFile pdfFile(filePath);
+
+        if(!pdfFile.exists())
+        {
+            qDebug() << "Manual finded inresources";
+            fullFileName = fileName + ".pdf";
+            filePath = ":/docs/" + fullFileName;
+            pdfFile.setFileName(filePath);
+        }
+
+        QString temporallyPath = QStandardPaths::writableLocation(QStandardPaths::TempLocation)+"/" + fullFileName;
+        pdfFile.copy(temporallyPath);
+
+        qDebug() << "Final manual path: " << temporallyPath;
+        QDesktopServices::openUrl(QUrl::fromLocalFile(temporallyPath));
+#elif defined(Q_OS_LINUX)
         QString filePath = QCoreApplication::applicationDirPath() + "/../docs/" + fullFileName;
 
         QProcess proc;
@@ -312,10 +413,20 @@ void UiCore::setModuleName(const QString &newModuleName)
 
 void UiCore::slCurrentDeviceChanged(AbstractDevice *newDevice)
 {
+    if(m_currentDevice)
+    {
+        disconnect(m_currentDevice, &AbstractDevice::impulseUploaded, this, &UiCore::slImpulseUploaded);
+    }
+
     if(newDevice != nullptr)
+    {
         m_currentDevice = newDevice;
+        connect(m_currentDevice, &AbstractDevice::impulseUploaded, this, &UiCore::slImpulseUploaded);
+    }
     else
+    {
         m_currentDevice = &dummyDevice;
+    }
 
     emit currentDeviceChanged();
 }
@@ -351,6 +462,7 @@ void UiCore::pickFile(ActivityType fileType, QString filter)
 
     jint FLAG_READ_PERMISSION = QJniObject::getStaticField<jint>("android/content/Intent", "FLAG_GRANT_READ_URI_PERMISSION");
     jint FLAG_PERSISTABLE_PERMISSION = QJniObject::getStaticField<jint>("android/content/Intent", "FLAG_GRANT_PERSISTABLE_URI_PERMISSION");
+    QJniObject EXTRA_ALLOW_MULTIPLE =  QJniObject::getStaticField<jstring>("android/content/Intent", "EXTRA_ALLOW_MULTIPLE");
 
     QJniObject intent("android/content/Intent");
     if (ACTION_OPEN_DOCUMENT.isValid() && intent.isValid())
@@ -358,6 +470,8 @@ void UiCore::pickFile(ActivityType fileType, QString filter)
         intent.callObjectMethod("setAction", "(Ljava/lang/String;)Landroid/content/Intent;", ACTION_OPEN_DOCUMENT.object<jstring>());
         intent.callObjectMethod("setType", "(Ljava/lang/String;)Landroid/content/Intent;", QJniObject::fromString(filter).object<jstring>());
 
+        // intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        intent.callObjectMethod("putExtra", "(Ljava/lang/String;Z)Landroid/content/Intent;", EXTRA_ALLOW_MULTIPLE.object<jstring>(), true);
         intent.callObjectMethod("addFlags", "(I)Landroid/content/Intent;", FLAG_READ_PERMISSION);
         intent.callObjectMethod("addFlags", "(I)Landroid/content/Intent;", FLAG_PERSISTABLE_PERMISSION);
 
@@ -368,20 +482,22 @@ void UiCore::pickFile(ActivityType fileType, QString filter)
 
 void UiCore::runIrConvertor()
 {
-    QProcess irConvertorProcess;
 
 #ifdef Q_OS_WIN
+    QProcess irConvertorProcess;
     irConvertorProcess.setWorkingDirectory(QCoreApplication::applicationDirPath());
     irConvertorProcess.setProgram("IrConverter.exe");
     irConvertorProcess.startDetached();
 #endif
 
 #ifdef Q_OS_MACOS
+    QProcess irConvertorProcess;
     qDebug() << "Run converter" << irConvertorProcess.startDetached(QCoreApplication::applicationDirPath() + "/IrConverter");
 #endif
 
 #ifdef Q_OS_LINUX
+    QProcess irConvertorProcess;
     QString path = QCoreApplication::applicationDirPath() + "/IrConverter";
-    qDebug() << "Run converter, paht" << path << "result:" << irConvertorProcess.startDetached(path);
+    qDebug() << "Run converter, path" << path << "result:" << irConvertorProcess.startDetached(path);
 #endif
 }

@@ -11,7 +11,7 @@ Item
     Image
     {
         id: _image
-        //QPen error on resize. В QT5 не было, в Qt6 появилось
+
         anchors.centerIn: parent
         width:  Math.min(parent.width, parent.height)*0.9
         height: Math.min(parent.width, parent.height)*0.9
@@ -26,7 +26,9 @@ Item
                 case DeviceType.LEGACY_CP100PA: return "qrc:/Images/cp_100_pa.svg";
                 case DeviceType.LEGACY_CP16: return "qrc:/Images/cp_16m.svg";
                 case DeviceType.LEGACY_CP16PA: return "qrc:/Images/cp_16m_pa.svg";
-                case DeviceType.MODERN_CP16: return "qrc:/Images/cp_16m_pa.svg";
+                case DeviceType.MODERN_CP: return "qrc:/Images/cp_16m_modern.svg";
+                case DeviceType.LA3: return "qrc:/Images/cp_16m_la3_light.svg";
+                case DeviceType.CP100FX: return "qrc:/Images/cp_100_fx.svg";
                 default: ""
             }
         }

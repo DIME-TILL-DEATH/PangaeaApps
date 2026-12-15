@@ -35,7 +35,7 @@ Item
         Item
         {
             width:  parent.width
-            height: parent.height/100*80
+            height: parent.height/100*75
             Tumbler
             {
                 id: tumb
@@ -53,7 +53,7 @@ Item
                 {
                     text: modelData
 
-                    color: "Red"
+                    color: Style.currentTheme.spin
                     font.pixelSize: parent.height*0.9
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment:   Text.AlignVCenter
@@ -143,9 +143,12 @@ Item
             MText
             {
                 anchors.fill:  parent
-                color:  Style.mainEnabledColor
+                color:  Style.currentTheme.textInverted
                 horizontalAlignment: Text.AlignHCenter
-                font.pixelSize: parent.height/1.1
+                font.pixelSize: Math.min(parent.height * 0.9, parent.width*0.7)
+
+                width: parent.width
+                elide: Text.ElideMiddle
                 text: qsTr("BANK")
             }
         }

@@ -1,6 +1,7 @@
 #include <QDebug>
 
 #include "presetlistmodel.h"
+#include "presetfx.h"
 
 PresetListModel::PresetListModel(QObject *parent)
     : QAbstractListModel{parent}
@@ -17,6 +18,7 @@ QHash<int, QByteArray> PresetListModel::roleNames() const
 {
     QHash<int, QByteArray> roles;
     roles[ListRoles::PresetNameRole] = "presetName";
+    roles[ListRoles::PresetCommentRole] = "presetComment";
     roles[ListRoles::BankNumberRole] = "bankNumber";
     roles[ListRoles::PresetNumberRole] = "presetNumber";
     roles[ListRoles::PresetDeviceIndexRole] = "presetDeviceIndex";
@@ -24,6 +26,7 @@ QHash<int, QByteArray> PresetListModel::roleNames() const
     roles[ListRoles::ImpulseNameRole] = "impulseName";
     roles[ListRoles::isImpulseEmptyRole] = "isImpulseEmpty";
     roles[ListRoles::ImpulseEnabledRole] = "isImpulseEnabled";
+    roles[ListRoles::ActiveModulesRole] = "activeModules";
 
     return roles;
 }
@@ -47,6 +50,14 @@ QVariant PresetListModel::data(const QModelIndex &index, int role) const
         {
             // return QVariant::fromValue("Preset " + QString().setNum(m_presetList->at(index.row()).presetNumber()) + ": " + m_presetList->at(index.row()).presetName());
             return QVariant::fromValue(m_presetList->at(index.row())->presetName());
+        }
+
+        case ListRoles::PresetCommentRole:
+        {
+            PresetFx* presetFx = dynamic_cast<PresetFx*>(m_presetList->at(index.row()));
+
+            if(presetFx) return QVariant::fromValue(presetFx->presetComment());
+            else return "";
         }
 
         case ListRoles::BankNumberRole:
@@ -80,6 +91,14 @@ QVariant PresetListModel::data(const QModelIndex &index, int role) const
             return QVariant::fromValue(m_presetList->at(index.row())->isIrEnabled());
         }
 
+        case ListRoles::ActiveModulesRole:
+        {
+            PresetFx* presetFx = dynamic_cast<PresetFx*>(m_presetList->at(index.row()));
+
+            if(presetFx) return presetFx->strActiveModules();
+            else return "";
+        }
+
         default:
         {
             qWarning() << __FUNCTION__ << "no role";
@@ -109,5 +128,6 @@ void PresetListModel::updatePreset(PresetAbstract* newPreset)
     PresetAbstract** listData = m_presetList->data();
     (*listData[index]) = *newPreset;
 
-    emit dataChanged(createIndex(0, 0), createIndex(m_presetList->size(), 0));
+    // emit dataChanged(createIndex(0, 0), createIndex(m_presetList->size(), 0));
+    emit dataChanged(createIndex(index, 0), createIndex(index, 0));
 }

@@ -11,11 +11,12 @@ enum MockDeviceType
     Mock_Abstract = 0,
     Mock_CPLegacy,
     Mock_CPModern,
-    Mock_LA3
+    Mock_LA3,
+    Mock_CP100FX
 };
 
 #define FIRMWARE_STRING_SIZE 20
-typedef struct system_parameters_t
+typedef struct system_parameters_cp_t
 {
     uint8_t empty[2];
     uint8_t output_mode;
@@ -25,7 +26,8 @@ typedef struct system_parameters_t
 
     uint8_t la3_cln_preset;
     uint8_t la3_drv_preset;
-}system_parameters_t;
+}system_parameters_cp_t;
+
 
 class AbstractMockDevice : public QObject
 {
@@ -52,7 +54,6 @@ protected:
 
     QString m_basePath;
 
-    quint8 m_outputMode{0};
     quint8 m_bank{0};
     quint8 m_preset{0};
 

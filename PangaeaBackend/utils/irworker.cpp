@@ -1,5 +1,11 @@
 #include <QDebug>
+#include <QFileInfo>
+#include <QDir>
+#include <QStandardPaths>
 
+#include <QSettings>
+
+#include "resampler.h"
 #include "irworker.h"
 
 IRWorker::IRWorker()
@@ -61,12 +67,48 @@ QByteArray IRWorker::decodeSample(QByteArray data, quint8 lenSample)
 stWavHeader IRWorker::getFormatWav(QString filePath)
 {
     QFile *file = new QFile(filePath);
-    file->open(QIODevice::ReadOnly);
-    QByteArray baWav;
-    baWav = file->read(44+32000);
-    stWavHeader *wavHeader = reinterpret_cast<stWavHeader*>(baWav.data());
-    return *wavHeader;
+    if(file->open(QIODevice::ReadOnly))
+    {
+        QByteArray baWav;
+        baWav = file->read(44+32000);
+        stWavHeader *wavHeader = reinterpret_cast<stWavHeader*>(baWav.data());
+        return *wavHeader;
+    }
+    else
+    {
+        qWarning() << Q_FUNC_INFO << "Can't open file: " << filePath;
+        return stWavHeader{0};
+    }
 
+}
+
+QString IRWorker::convertWav(const QString &srcPath)
+{
+    QFileInfo irFileInfo(srcPath);
+#ifdef Q_OS_ANDROID
+    QString outFolder = QStandardPaths::standardLocations(QStandardPaths::GenericDataLocation).at(0) +
+                        "/AMT/pangaea_mobile/convertedIR/";
+#else
+    QString outFolder = QStandardPaths::standardLocations(QStandardPaths::DocumentsLocation).at(0) +
+                        "/AMT/pangaeaCPPA/convertedIR/";
+#endif
+    QString tmpFilePath = outFolder+"tmp.wav";
+
+    if(!QDir(outFolder).exists())
+    {
+        QDir().mkpath(outFolder);
+    }
+    QString outpuFilePath = outFolder + irFileInfo.fileName();;
+
+    QFile tmpFile;
+    tmpFile.setFileName(srcPath);
+    tmpFile.copy(tmpFilePath);
+
+    Resampler().convertFile(tmpFilePath, outpuFilePath);
+
+    tmpFile.remove(tmpFilePath);
+
+    return outpuFilePath;
 }
 
 QByteArray IRWorker::intToBa(quint32 val)
@@ -108,7 +150,8 @@ const QByteArray &IRWorker::formFileData()
 void IRWorker::decodeWav(QString filePath)
 {
     QFile *file = new QFile(filePath);
-    file->open(QIODevice::ReadOnly);
+    if(!file->open(QIODevice::ReadOnly)) qWarning() << Q_FUNC_INFO << "Can't open file: " << filePath;
+
     QByteArray baWav;
 
     baWav = file->read(44+32000);

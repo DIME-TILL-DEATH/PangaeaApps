@@ -24,13 +24,17 @@ class UiCore : public QObject
     Q_PROPERTY(AbstractDevice* currentDevice READ currentDevice NOTIFY currentDeviceChanged FINAL)
 public:
     explicit UiCore(QObject *parent = nullptr);
+    ~UiCore();
 
     Q_INVOKABLE void setupApplication();
 
     Q_INVOKABLE void disconnectFromDevice();
 
     Q_INVOKABLE void uploadIr(QString srcFilePath, QString dstFilePath = "");
-    Q_INVOKABLE void convertAndUploadIr(QString srcFilePath, QString dstFilePath = "");
+    Q_INVOKABLE void uploadIr(QUrl srcFilePath, QUrl dstFilePath = QUrl());
+    Q_INVOKABLE void uploadIr(QList<QUrl> fileList, QUrl dstFilePath = QUrl());
+
+    Q_INVOKABLE void convertAndUploadIr();
 
     Q_INVOKABLE void exportPreset(QUrl dstPath = QUrl());
     Q_INVOKABLE void importPreset(QString filePath);
@@ -57,7 +61,7 @@ signals:
     void sgQmlRequestChangePreset(quint8 bank, quint8 preset);
 
     void sgSetUIParameter(QString nameParam, qint32 inValue);
-    void sgSetUIText(QString nameParam, QString value);
+    void sgSetUIText(QString nameParam, QString value); // в desktop версии больше не испольуется вообще
 
     void sgUiMessage(UiMessageType messageType, QString message = "", QVariantList params = {});
 
@@ -78,21 +82,26 @@ signals:
     void sgModuleNameChanged(QString name);
 
     void sgDoOnlineFirmwareUpdate();
+    void sgNewAppVersionAvaliable(QString appVersion);
+    void sgNewFirmwareAvaliable(QString firmwareVersion);
 
     void sgTranslatorChanged(QString langauageCode);
     void currentDeviceChanged();
+
+    void sgCheckAppUpdates();
 
 public slots:
     void slFirmwareFilePicked(QString filePath, QString fileName);
 
     void slProposeNetFirmwareUpdate(Firmware* updateFirmware, Firmware* oldFirmware);
     void slProposeOfflineFirmwareUpdate(Firmware *minimalFirmware, Firmware *actualFirmware);
-    void slNewAppVersionAvaliable(QString appVersion) {}
 
     void slCurrentDeviceChanged(AbstractDevice* newDevice);
 
     void slExportPreset(QString fullFilePath, QString fileName);
     void slImportPreset(QString fullFilePath, QString fileName);
+
+    void slImpulseUploaded();
 #ifdef Q_OS_ANDROID
     void slImpulseFilePicked(QString filePath, QString fileName);
 #endif
@@ -106,6 +115,7 @@ private:
 
     QSettings* appSettings;
 
+    QList<QUrl> m_uploadFileList;
     QMap<QString, QString> pathFromCode
         {
             {"en", ":/translations/pangaea-mobile_en.qm"},
