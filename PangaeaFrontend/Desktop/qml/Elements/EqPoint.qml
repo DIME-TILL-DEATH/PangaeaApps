@@ -93,9 +93,6 @@ Rectangle{
                 }
                 module.EqBands[selectedBandIndex].Q.displayValue = resultQ;
             }
-
-            if(!(filterType == FilterType.LOW_CUT | filterType == FilterType.HIGH_CUT))
-                module.EqBands[selectedBandIndex].Q.displayValue = resultQ;
         }
     }
 
