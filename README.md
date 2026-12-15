@@ -1,5 +1,42 @@
 # PangaeaApps
 
-CMakeLists fo android apllication build
+PangaeaApps is a Qt/C++ and QML application suite for AMT Pangaea device families. The repository contains the desktop and mobile frontends, the device/backend layer, and the WAV/IR converter components.
 
-Desktop_bundle.pro for all desktop vesrions(PangaeaCPPA + WavConverter)
+The product targets macOS, Windows, Linux, Android, and iOS. Android and iOS are distributed through their respective stores. This repository is entering an active refactoring cycle; the documentation records confirmed constraints and current source structure, not a promise that the current architecture is permanent.
+
+## Project structure
+
+- `PangaeaBackend/` — device/domain logic, transport interfaces, models, modules, mock devices, and backend threading.
+- `PangaeaFrontend/` — Qt Quick/QML application, desktop and mobile presentation, UI-facing C++ facades, translations, manuals, and firmware resources.
+- `WavConverterLib/` — converter library.
+- `WavConverterShell/` — desktop converter shell (not added for Android/iOS by the root CMake configuration).
+- `tests/Backend/` — backend Qt Test sources; currently not enabled by the root build.
+- `deploy_*/` — platform packaging inputs and deployment payloads.
+
+## Supported product targets and Qt baseline
+
+- **macOS:** macOS 11 is currently required. Qt 6.7.3 compatibility is preferred when achievable with small, localized code differences.
+- **Windows and Linux:** desktop product targets, aligned with EgoApp's desktop scope. Minimum OS/distribution baselines remain to be confirmed.
+- **Android:** Google Play distribution; ARM ABIs only, with x86 devices out of scope.
+- **iOS:** App Store distribution.
+- **Qt:** 6.12.1 is the current baseline except for the macOS compatibility target above. Mobile Qt versions may be raised to meet store requirements.
+
+The product aims to run on older devices where reasonable, without excessive complexity or compromises to maintainability. See [Platform support](docs/PLATFORM_SUPPORT.md) for details and validation status.
+
+## Build baseline visible in source
+
+- CMake minimum: 3.21.1 at the repository root.
+- C++ standard: C++17.
+- Qt: Qt 6 with CMake/QML module integration.
+- Android: target SDK 36, minimum SDK 28 are set in `PangaeaFrontend/CMakeLists.txt`.
+- macOS: deployment target 11.0 and universal `arm64;x86_64` are set in CMake.
+
+These are source-level build settings, not evidence that every platform configuration has been built or validated.
+
+## Agent documentation
+
+Start with [AGENTS.md](AGENTS.md), then [docs/AI_CONTEXT.md](docs/AI_CONTEXT.md). See the [documentation index](docs/README.md) for architecture, platform notes, and remaining open questions.
+
+## License
+
+See [LICENSE.md](LICENSE.md).

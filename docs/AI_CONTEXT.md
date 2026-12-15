@@ -1,0 +1,36 @@
+# AI context
+
+This is a short entry point for coding agents, not a complete architecture manual or work log.
+
+## Read in this order
+
+1. [`AGENTS.md`](../AGENTS.md) — mandatory engineering and repository rules.
+2. [`HANDOFF.md`](../HANDOFF.md) — current branch baseline, evidence, risks, and next action.
+3. [Documentation index](README.md) — select architecture/platform material relevant to the task.
+4. Source code, tests, build files, and relevant Git history — authoritative for current implementation.
+
+## Project summary
+
+PangaeaApps is a Qt 6 / C++17 / QML application suite for macOS, Windows, Linux, Android, and iOS. It contains a backend for device communication and device-domain behavior, desktop and mobile frontends, mock-device implementations, and WAV/IR converter components.
+
+## Confirmed owner constraints
+
+- Desktop targets are macOS, Windows, and Linux; mobile targets are Android and iOS, distributed through Google Play and the App Store.
+- macOS 11 is currently required. Qt 6.7.3 compatibility is preferred on macOS when it can be maintained with small code differences.
+- Qt 6.12.1 is the current baseline on platforms other than macOS. Mobile Qt versions may be raised to meet store requirements.
+- Android supports ARM ABIs only; x86 Android devices are out of scope.
+- Backend regression tests are required on all target platforms.
+- The `Connections thread` currently exists in `ThreadController` but is not used.
+- The Offline/Mock Device has a dedicated worker execution context only while a Mock device is connected. It must remain independent of the backend command-processing loop.
+- Firmware repositories: [CP100FX](https://github.com/DIME-TILL-DEATH/pangaea_cp100fx), [CP16](https://github.com/DIME-TILL-DEATH/CP16), [CP100 Modern](https://github.com/DIME-TILL-DEATH/CP100_modern), and [Ultima U2](https://github.com/DIME-TILL-DEATH/ultima_u2_src). Legacy firmware is not publicly available; request it from the owner when needed.
+
+## Important implementation baseline
+
+- The root test integration was disabled in the inspected baseline even though backend Qt Test sources exist. Treat cross-platform backend test enablement as a required refactoring task, not as an already satisfied property.
+- CMake platform conditionals describe configured build paths, not proof of successful builds or runtime support.
+- The macOS packaging/notarization pipeline is intended to match EgoApp. The first release-pipeline refactoring milestone is to port/adapt that process; inspect EgoApp's current implementation rather than guessing its steps.
+- Android/iOS store release flows currently include manual final steps. Do not assume those steps are automated or that CMake alone can perform store submission.
+
+## Source layout
+
+See [ARCHITECTURE.md](ARCHITECTURE.md). Avoid copying detailed class inventories into this entry point.
