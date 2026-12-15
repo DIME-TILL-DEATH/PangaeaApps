@@ -26,7 +26,7 @@ The desktop platforms are macOS, Windows, and Linux. Android and iOS are additio
 
 | Platform | Configuration found in source | Additional notes / not established |
 |---|---|---|
-| macOS | Deployment target 11.0; universal `arm64;x86_64`; desktop QML entry point; Release packaging commands | Owner confirms macOS 11 is required and Qt 6.7.3 is preferred. Actual notarization/signing validation is not established by source alone. |
+| macOS | Deployment target 11.0; universal `arm64;x86_64`; desktop QML entry point; Release packaging commands | Owner confirms macOS 11 is required and Qt 6.7.3 is preferred. Release package creation is owner-reported; notarization and runtime validation remain outstanding. |
 | Windows | `WIN32` desktop configuration; Release staging uses `windeployqt` and Inno Setup | Minimum Windows version and supported architectures still need confirmation. |
 | Linux | `LINUX` desktop configuration; Release staging references `deploy_linux` and cqtdeployer-related assets | Supported distribution/version, architectures, and dependency baseline still need confirmation. |
 | Android | Target SDK 36; minimum SDK 28; Android-specific sources and native libraries | Owner confirms ARM-only target policy. Exact ABI package names and minimum tested Android release are not confirmed here. |
@@ -44,11 +44,13 @@ The desktop platforms are macOS, Windows, and Linux. Android and iOS are additio
 
 ### macOS
 
-The macOS release pipeline is configured from the current EgoApp implementation. Release packaging produces an App Store package and a Developer ID Standalone package. The Standalone package is manually notarized and stapled using `deploy_mac/Standalone/manual_notarization.md`; the App Store package follows the existing App Store Connect handoff.
+The macOS release pipeline is configured from the current EgoApp implementation. Release packaging produces an App Store package and a Developer ID Standalone package. The Standalone package is manually notarized and stapled using [manual_notarization.md](../deploy_mac/Standalone/manual_notarization.md); the App Store package follows the existing App Store Connect handoff.
 
 The root CMake configuration establishes `CMAKE_OSX_DEPLOYMENT_TARGET=11.0` and `CMAKE_OSX_ARCHITECTURES=arm64;x86_64` before the first `project()` call and pins Qt 6.7.3 for the complete macOS build. IrConverter follows EgoApp’s WavConverter model: it is a plain executable at `Contents/MacOS/IrConverter`, launched directly by the frontend. `macdeployqt` deploys the main app and helper executable together, sharing the outer app’s Qt frameworks and plugins. The helper executable receives its own App Store child-process entitlements or Developer ID Hardened Runtime signature. Release validation scans every Mach-O file in the assembled outer bundle, including the nested helper, for both architectures and checks Mach-O minimum-OS load commands.
 
-The App Store bundle is signed with Apple Distribution and its installer with 3rd Party Mac Developer Installer. The Standalone bundle is signed with Developer ID Application, Hardened Runtime, and secure timestamps; its installer is signed with Developer ID Installer. Signing identity names are configurable CMake cache values, not credentials. The build verifies app and package signatures. Owner-reported validation: Debug build succeeded; Release passed universal-architecture and macOS 11 checks but failed during signing due to the previous helper location under `Contents/MacOS`. The attempted `Contents/Helpers/IrConverter.app` workaround also failed because codesign found an ambiguous Qt framework layout. The source now follows EgoApp’s plain-executable/shared-deployment pattern; this correction and the complete Release package remain unvalidated. Qt SQL plugin deployment warnings also remain under investigation.
+The App Store bundle is signed with Apple Distribution and its installer with 3rd Party Mac Developer Installer. The Standalone bundle is signed with Developer ID Application, Hardened Runtime, and secure timestamps; its installer is signed with Developer ID Installer. The build verifies app and package signatures.
+
+Owner-reported validation (2026-12-16): Debug completed successfully. Release completed the configured packaging pipeline, passed universal-architecture and macOS 11 compatibility checks, and produced the signed App Store and Developer ID Standalone packages. Manual Standalone notarization/stapling, package installation, Gatekeeper assessment, and runtime validation remain outstanding. The Release log also reported Qt SQL plugin dependency messages and App Store-incompatible ODBC/PostgreSQL plugins; their impact on required application functionality remains under investigation.
 
 ### Windows
 
@@ -70,7 +72,6 @@ The application is distributed through the App Store. The current release proces
 
 Prerequisites, clean Debug/Release commands, package outputs, signing identities, and manual notarization are documented in [macOS build and release](macOS_BUILD.md). The guide describes the configured workflow; record actual build/runtime/package evidence separately after execution on the designated Mac.
 
-
 ## Backend test policy
 
 Backend tests are required on all target platforms: macOS, Windows, Linux, Android, and iOS, subject to the practical test execution capabilities of each platform. The test strategy must ensure that desktop changes do not break mobile and mobile changes do not break desktop.
@@ -79,6 +80,4 @@ The inspected baseline contains backend Qt Test sources, but root integration wa
 
 ## Validation status
 
-No platform build, test, package, install, notarization, store upload, or runtime validation was performed for this documentation update. Add evidence only when reproducible and tied to a specific OS/Qt/toolchain configuration.
-
-See [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md) for remaining policy and implementation details.
+Owner-reported macOS Debug and Release package-build evidence is recorded above. This does not establish Standalone notarization/stapling, installation, Gatekeeper assessment, runtime verification, or validation of the other four target platforms. See [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md) for remaining policy and implementation details.
