@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.21.1)
 
 set(MY_PRODUCT_NUMBER 1)
 set(MY_PRODUCT_VERSION 1)
-set(MY_BUILD_NUMBER 2609)
+set(MY_BUILD_NUMBER 2612)
 
 set(MOBILE_VERSION_MAJOR 1)
 set(MOBILE_VERSION_MINOR 2)
@@ -254,6 +254,27 @@ else()
             MACOSX_BUNDLE_BUNDLE_VERSION "${MY_PRODUCT_NUMBER}.${MY_PRODUCT_VERSION}.${MY_BUILD_NUMBER}"
             MACOSX_BUNDLE_SHORT_VERSION_STRING "${MY_PRODUCT_NUMBER}.${MY_PRODUCT_VERSION}"
             MACOSX_BUNDLE TRUE
+        )
+
+        # Qt 6.7.3 may omit the ICNS file from the generated app bundle even
+        # when MACOSX_PACKAGE_LOCATION is set. Keep the source in target_sources
+        # for dependency tracking, and stage the icon explicitly for every
+        # macOS configuration (Debug and Release).
+        set(PANGAEA_MACOS_ICON_SOURCE
+            "${CMAKE_CURRENT_SOURCE_DIR}/Desktop/icons/pangaea.icns")
+        if(NOT EXISTS "${PANGAEA_MACOS_ICON_SOURCE}")
+            message(FATAL_ERROR
+                "Missing macOS application icon: ${PANGAEA_MACOS_ICON_SOURCE}")
+        endif()
+
+        add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+            COMMAND "${CMAKE_COMMAND}" -E make_directory
+                "$<TARGET_BUNDLE_DIR:${PROJECT_NAME}>/Contents/Resources"
+            COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+                "${PANGAEA_MACOS_ICON_SOURCE}"
+                "$<TARGET_BUNDLE_DIR:${PROJECT_NAME}>/Contents/Resources/pangaea.icns"
+            COMMENT "Copying Pangaea application icon into the macOS bundle"
+            VERBATIM
         )
         if(PANGAEA_ENABLE_RELEASE_PACKAGING AND CMAKE_BUILD_TYPE STREQUAL "Release")
             if(NOT TARGET irconverter)
