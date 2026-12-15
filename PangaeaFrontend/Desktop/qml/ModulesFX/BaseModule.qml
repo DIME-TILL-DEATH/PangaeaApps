@@ -1,4 +1,4 @@
-import QtQuick 2.15
+import QtQuick
 import QtQuick.Layouts 1.11
 
 import Elements 1.0
@@ -127,8 +127,6 @@ Rectangle {
             scaleText: 3
 
             onClicked: {
-                focusPolicy: Qt.StrongFocus
-
                 if(_contentItem.contentX > 0)
                 {
                     _contentItem.contentX = _contentItem.contentX - _main.dialWidth;

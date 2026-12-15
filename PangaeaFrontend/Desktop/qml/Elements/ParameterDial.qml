@@ -136,7 +136,6 @@ Item{
                 anchors.fill: parent
                 acceptedButtons: Qt.RightButton//Qt.NoButton
                 focusPolicy: Qt.StrongFocus
-
                 onWheel: wheel => {
                     _txtInput.focus = true;
                     var step = (_root.controlValue.maxDisplayValue - _root.controlValue.minDisplayValue)/120/100;
