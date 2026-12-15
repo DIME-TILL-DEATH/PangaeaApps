@@ -44,9 +44,11 @@ The desktop platforms are macOS, Windows, and Linux. Android and iOS are additio
 
 ### macOS
 
-The owner expects macOS builds and release packaging to follow the same process as EgoApp. The current EgoApp `dev` branch was inspected: its Release path deploys Qt dependencies, verifies minimum macOS load commands, creates App Store and Standalone packages, signs with AMT Developer ID identities, and provides a separate `notarytool`/stapler procedure for the Standalone package. PangaeaApps is being adapted to that flow; the existing CMake packaging commands still need a complete parity review and the manual notarization/stapling guide must be ported. Do not invent credentials or claim notarization until the produced package has been accepted and stapled.
+The macOS release pipeline is configured from the current EgoApp implementation. Release packaging produces an App Store package and a Developer ID Standalone package. The Standalone package is manually notarized and stapled using `deploy_mac/Standalone/manual_notarization.md`; the App Store package follows the existing App Store Connect handoff.
 
-The root `CMakeLists.txt` now sets `CMAKE_OSX_DEPLOYMENT_TARGET=11.0` and `CMAKE_OSX_ARCHITECTURES=arm64;x86_64` before the first `project()` call, so compiler/toolchain initialization sees the intended deployment target and universal architectures. The macOS frontend rejects Qt versions other than 6.7.3. The Release post-build path runs `macdeployqt`, then checks every Mach-O file in the deployed application bundle for both architectures and verifies Mach-O minimum-OS load commands against macOS 11.0. These safeguards have not yet been executed on the required Apple Silicon Mac.
+The root CMake configuration establishes `CMAKE_OSX_DEPLOYMENT_TARGET=11.0` and `CMAKE_OSX_ARCHITECTURES=arm64;x86_64` before the first `project()` call and pins Qt 6.7.3 for the complete macOS build. The IrConverter helper bundle is deployed at `Contents/MacOS/IrConverter.app`, matching the runtime path, and its Info.plist declares macOS 11.0 as its minimum. Release validation scans every Mach-O file in the assembled outer bundle, including the nested helper, for both architectures and checks Mach-O minimum-OS load commands.
+
+The App Store bundle is signed with Apple Distribution and its installer with 3rd Party Mac Developer Installer. The Standalone bundle is signed with Developer ID Application, Hardened Runtime, and secure timestamps; its installer is signed with Developer ID Installer. Signing identity names are configurable CMake cache values, not credentials. The build verifies app and package signatures. No build, runtime, signing, notarization, stapling, installation, or Gatekeeper result is claimed until executed and checked on the designated Mac.
 
 ### Windows
 
@@ -66,29 +68,8 @@ The application is distributed through the App Store. The current release proces
 
 ### Reproducible macOS configure/build commands
 
-Use a clean checkout and a single-configuration Ninja generator so `CMAKE_BUILD_TYPE` selects the existing Debug/Release packaging branches. Install Qt 6.7.3 for macOS and the Xcode Command Line Tools first.
+Prerequisites, clean Debug/Release commands, package outputs, signing identities, and manual notarization are documented in [macOS build and release](macOS_BUILD.md). The guide describes the configured workflow; record actual build/runtime/package evidence separately after execution on the designated Mac.
 
-```bash
-# Debug
-cmake -S . -B build-macos-debug -G Ninja \
-  -DCMAKE_BUILD_TYPE=Debug \
-  -DCMAKE_PREFIX_PATH="$HOME/Qt/6.7.3/macos"
-cmake --build build-macos-debug --parallel
-
-# Release (also runs the current deploy/sign/package post-build commands)
-cmake -S . -B build-macos-release -G Ninja \
-  -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_PREFIX_PATH="$HOME/Qt/6.7.3/macos"
-cmake --build build-macos-release --parallel
-```
-
-Launch the Debug application with:
-
-```bash
-open build-macos-debug/PangaeaFrontend/pangaea-desktop.app
-```
-
-The Release checks include `deploy_mac/verify_universal_macos.sh` (every Mach-O file must contain `arm64` and `x86_64`) and `deploy_mac/verify_min_macos.sh` (nested app metadata and Mach-O minimum-OS load commands must not require a macOS version newer than 11.0). These are documented commands, not validation evidence. Confirm the Qt installation path, configure/build results, runtime behavior, signing identities, package outputs, and notarization on the designated Mac before marking macOS complete.
 
 ## Backend test policy
 

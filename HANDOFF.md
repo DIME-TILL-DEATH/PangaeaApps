@@ -16,9 +16,9 @@
 - Backend regression testing is required across all target platforms. The inspected baseline still has root backend-test integration commented out.
 - The `Connections thread` exists but is currently unused.
 - The Mock worker thread must exist only while a Mock device is connected and must remain independent of the backend command-processing loop.
-- macOS release signing/notarization and desktop packaging are to follow the current EgoApp process as detailed in [ROADMAP.md](docs/ROADMAP.md).
-- macOS Task 1 work is in progress on `feature/macos-clean-build`. The root CMake configuration now establishes the macOS 11/universal settings before `project()`, enforces Qt 6.7.3, and adds post-deployment checks for all Mach-O architectures and minimum OS load commands.
-- No macOS build, runtime, signing, notarization, stapling, or package verification has yet been performed. No platform is complete.
+- macOS release signing/notarization and desktop packaging are configured to follow the current EgoApp process; see [macOS build and release](docs/macOS_BUILD.md).
+- macOS Task 1 source preparation is in progress on `feature/macos-clean-build`. The Release pipeline configures Qt deployment, universal/minimum-OS checks across the outer app and nested IrConverter app, App Store signing/package creation, and Developer ID + Hardened Runtime Standalone signing/package creation. Manual notarization/stapling instructions have been ported from EgoApp.
+- No macOS configure/build, runtime launch, signing, notarization, stapling, package installation, or Gatekeeper validation has yet been performed. No platform is complete.
 
 ## Current priority: Task 1 — clean-checkout builds on all five platforms
 
@@ -54,4 +54,4 @@ Unresolved owner decisions and investigations remain tracked in [OPEN_QUESTIONS.
 
 ## Validation status
 
-Source changes and documentation are in progress on `feature/macos-clean-build`. Validation so far is limited to repository source inspection and comparison with the current EgoApp macOS release implementation. No CMake configure/build, script execution on macOS, application launch, code signing, notarization, stapling, package installation, or runtime validation has been performed.
+Source preparation and documentation are in progress on `feature/macos-clean-build`. The macOS Release workflow has been configured from the current EgoApp pattern. No CMake configure/build, script execution on macOS, application launch, code signing, notarization, stapling, package installation, or runtime validation has been performed; those checks are intentionally deferred until the preparation work is complete.

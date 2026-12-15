@@ -29,7 +29,7 @@ The product aims to run on older devices where reasonable, without excessive com
 - C++ standard: C++17.
 - Qt: Qt 6 with CMake/QML module integration.
 - Android: target SDK 36, minimum SDK 28 are set in `PangaeaFrontend/CMakeLists.txt`.
-- macOS: deployment target 11.0 and universal `arm64;x86_64` are set in CMake.
+- macOS: deployment target 11.0 and universal `arm64;x86_64` are set before compiler initialization; Qt 6.7.3 is pinned for macOS. See [macOS build and release](docs/macOS_BUILD.md) for clean build commands and Release packaging.
 
 These are source-level build settings, not evidence that every platform configuration has been built or validated.
 

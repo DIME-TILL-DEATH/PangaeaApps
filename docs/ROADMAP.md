@@ -36,9 +36,10 @@ Task-wide completion requires all five platform sub-tasks to pass both configura
 - [ ] Clean-checkout Release build.
 - [ ] Produce a universal application: the main executable, all project-owned dynamic libraries, and all third-party dynamic libraries bundled with the application must contain both `arm64` and `x86_64` architectures.
 - [x] Add a Release validation step that enumerates every Mach-O file inside the final application bundle and verifies both required architectures. Checking only the main executable is explicitly insufficient.
-- [ ] Reproduce the current EgoApp release process one-for-one: Developer ID signing, Hardened Runtime, notarization, stapling, and the same installer/package types. Use the same Apple Developer Team ID and Mac environment as EgoApp.
+- [x] Configure the EgoApp-equivalent Release pipeline: App Store signing and installer package, Developer ID signing with Hardened Runtime and installer package, plus a manual notarization/stapling procedure. Use the same Apple Developer Team ID and Mac environment as EgoApp.
+- [ ] On the designated Mac, execute notarization and stapling and verify Apple's Accepted result and the stapled ticket.
 - [ ] Verify signatures, notarization/stapling results, package contents, and the final distributable artifacts.
-- [ ] Document prerequisites and repeatable commands without committing credentials or secrets.
+- [x] Document prerequisites and repeatable commands without committing credentials or secrets.
 
 ### 1.2 Windows
 

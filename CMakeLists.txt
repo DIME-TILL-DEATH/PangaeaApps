@@ -3,7 +3,7 @@ cmake_minimum_required (VERSION 3.21.1)
 # These settings must be established before the first project() call. The root
 # project enables C++, so setting them in PangaeaFrontend is too late for the
 # compiler/toolchain initialization and can produce host-only binaries.
-if(APPLE AND NOT IOS)
+if(CMAKE_HOST_APPLE AND NOT IOS)
     set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum macOS version to target")
     set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "Universal macOS architectures" FORCE)
 
