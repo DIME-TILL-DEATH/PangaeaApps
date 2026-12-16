@@ -4,7 +4,9 @@ This guide describes the agreed clean-checkout build on Ubuntu 24.04 with Qt 6.1
 
 ## Build environment
 
-The root CMake configuration explicitly enables Qt policies QTP0001 and QTP0004 when supported by the selected Qt version. QTP0001 places QML module resources under the standard `:/qt/qml/` prefix; QTP0004 generates redirecting `qmldir` files for module subdirectories containing QML files. Linux also discovers the Bluetooth and SerialPort imported targets at the root CMake scope so they are visible during frontend dependency finalization.
+The root CMake configuration loads both Qt Core and Qt Qml before checking and enabling QTP0001 and QTP0004. Loading Qt Core alone does not define the QML policy availability variables, so the policy checks would be skipped and Qt would continue to emit policy warnings. QTP0001 places QML module resources under the standard `:/qt/qml/` prefix; QTP0004 generates redirecting `qmldir` files for module subdirectories containing QML files. Both policies are enabled only when supported by the selected Qt version. Linux also discovers the Bluetooth and SerialPort imported targets at the root CMake scope so they are visible during frontend dependency finalization.
+
+Qt Creator may separately report missing `.qmltypes` files while parsing QML type information from another build configuration (for example, the Debug build tree while Release is being configured). These are QML Language Server/code-model diagnostics, not CMake configure warnings. The referenced files are generated build outputs; check that the corresponding configuration has been built and that Qt Creator's QML import paths do not point to an obsolete build directory. Do not treat these messages as evidence that the CMake policies failed.
 
 - Host: Ubuntu 24.04 x86_64.
 - Qt: 6.12.1, Desktop GCC kit matching the host architecture (the example path below uses the GCC 64-bit kit).
