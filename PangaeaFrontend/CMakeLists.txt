@@ -243,7 +243,7 @@ else()
             find_program(ISCC_EXECUTABLE NAMES ISCC ISCC.exe REQUIRED)
 
             set(DEPLOY_PATH "${PROJECT_SOURCE_DIR}/../deploy_windows")
-            set(PANGAEA_RESOURCES_PATH "${PROJECT_SOURCE_DIR}/../resources")
+            set(PANGAEA_RESOURCES_PATH "${DEPLOY_PATH}/resources")
             set(PANGAEA_VC_REDIST_NAME "vc_redist.x64.exe")
             set(_PANGAEA_DEFAULT_VC_REDIST_PATH
                 "${PANGAEA_RESOURCES_PATH}/${PANGAEA_VC_REDIST_NAME}")
@@ -260,7 +260,7 @@ else()
             if(NOT EXISTS "${PANGAEA_VC_REDIST_PATH}")
                 message(FATAL_ERROR
                     "The Windows installer requires ${PANGAEA_VC_REDIST_NAME}. "
-                    "Place it in the repository resources directory or set PANGAEA_VC_REDIST_PATH "
+                    "Place it in deploy_windows/resources or set PANGAEA_VC_REDIST_PATH "
                     "to its absolute path."
                 )
             endif()
@@ -274,7 +274,11 @@ else()
                 message(FATAL_ERROR "Missing tracked Windows installer resources: ${DEPLOY_PATH}/resources")
             endif()
 
-            file(MAKE_DIRECTORY "${PANGAEA_WINDOWS_OUTPUT_DIR}" "${PANGAEA_WINDOWS_RELEASE_DIR}")
+            file(MAKE_DIRECTORY
+                "${PANGAEA_WINDOWS_OUTPUT_DIR}"
+                "${PANGAEA_WINDOWS_RELEASE_DIR}"
+                "${DEPLOY_PATH}/bin"
+            )
             set_target_properties(${PROJECT_NAME} PROPERTIES
                 RUNTIME_OUTPUT_DIRECTORY_RELEASE "${PANGAEA_WINDOWS_RELEASE_DIR}"
                 PDB_OUTPUT_DIRECTORY_RELEASE "${PANGAEA_WINDOWS_RELEASE_DIR}"
@@ -301,7 +305,7 @@ else()
                     "$<TARGET_FILE:${PROJECT_NAME}>"
                     --qmldir "${PROJECT_SOURCE_DIR}/Desktop/qml"
                 COMMAND "$<$<CONFIG:Release>:${ISCC_EXECUTABLE}>"
-                    "/O${PANGAEA_WINDOWS_OUTPUT_DIR}"
+                    "/O${DEPLOY_PATH}/bin"
                     "${PANGAEA_WINDOWS_OUTPUT_DIR}/installer_script.iss"
                 COMMENT "Deploying Pangaea and creating the Windows installer"
                 VERBATIM
