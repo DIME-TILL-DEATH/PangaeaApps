@@ -17,9 +17,10 @@ endif()
 
 project(PangaeaApp LANGUAGES CXX)
 
-# Make Qt CMake policies explicit before any subdirectory creates QML modules.
-# Guard each policy to preserve compatibility with the Qt 6.7.3 macOS baseline.
-find_package(Qt6 REQUIRED COMPONENTS Core)
+# Load Qt Qml before checking its policies. QT_KNOWN_POLICY_QTP* variables are
+# provided by the corresponding Qt component; loading Core alone leaves the
+# QML policy checks false, so qt_policy() is never called.
+find_package(Qt6 REQUIRED COMPONENTS Core Qml)
 if(QT_KNOWN_POLICY_QTP0001)
     qt_policy(SET QTP0001 NEW)
 endif()
