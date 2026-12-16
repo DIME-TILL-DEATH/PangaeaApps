@@ -59,8 +59,20 @@ endif()
 
 if(APPLE)
     if(IOS)
-        set(PANGAEA_IOS_SOX_LIBRARY
-            "${CMAKE_CURRENT_SOURCE_DIR}/../sox_lib/lib.ios/libsox.a")
+        # Device and Simulator binaries are different Apple platforms even when
+        # both use arm64. Never link the device archive into a Simulator build.
+        string(TOLOWER "${CMAKE_OSX_SYSROOT}" _PANGAEA_IOS_SDK)
+        if(_PANGAEA_IOS_SDK MATCHES "iphonesimulator")
+            set(PANGAEA_IOS_SOX_LIBRARY
+                "${CMAKE_CURRENT_SOURCE_DIR}/../sox_lib/lib.ios-simulator/libsox.a")
+        elseif(_PANGAEA_IOS_SDK MATCHES "iphoneos")
+            set(PANGAEA_IOS_SOX_LIBRARY
+                "${CMAKE_CURRENT_SOURCE_DIR}/../sox_lib/lib.ios/libsox.a")
+        else()
+            message(FATAL_ERROR
+                "Unsupported or unset iOS SDK '${CMAKE_OSX_SYSROOT}'. "
+                "Select iphoneos or iphonesimulator in the Qt Creator iOS Kit.")
+        endif()
         if(NOT EXISTS "${PANGAEA_IOS_SOX_LIBRARY}")
             message(FATAL_ERROR
                 "Missing iOS SoX static library: ${PANGAEA_IOS_SOX_LIBRARY}. "
