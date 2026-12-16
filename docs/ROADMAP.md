@@ -64,15 +64,19 @@ Task-wide completion requires all five platform sub-tasks to pass both configura
 **Build host:** Dedicated PC running Ubuntu 24.04  
 **Qt:** 6.12.1
 
-**Implementation baseline:** Linux Release packaging keeps deployment and Debian staging in the build directory, deploys both Pangaea and IrConverter against the selected Qt kit, and writes the existing tar.gz and Debian package formats to `deploy_linux/artifacts`. See [Linux build and release](LINUX_BUILD.md). This is source-level implementation only; clean-checkout build, runtime, and package acceptance on the designated Ubuntu host remain open.
+**Owner-reported build result (2026-12-16):** Debug and Release builds both complete successfully. The Release CQtDeployer deployment completes and produces both the tar.gz and Debian package in `deploy_linux/artifacts`. The previous QTP0001/QTP0004 policy and missing Qt Bluetooth/SerialPort imported-target warnings are no longer present; only QML type-metadata (`.qmltypes`) warnings remain. The remaining warnings are not yet diagnosed. Build and package generation are confirmed; installation and runtime behavior are not.
 
-- [x] Clean-checkout Debug build (owner-reported successful; initial configure emitted QTP0001/QTP0004 and missing Qt Bluetooth/SerialPort target warnings. Root-scope Qt Bluetooth/SerialPort discovery is in place; the first QML-policy change was ineffective because Qt Qml had not been loaded before checking policy availability. The corrected Core+Qml root setup requires a fresh configure/build).
+- [x] Debug build completed successfully (owner-reported on Ubuntu 24.04 with Qt 6.12.1).
 - [ ] Launch and verify the Debug application on Ubuntu; confirm debugging is usable.
-- [ ] Clean-checkout Release build and deployment/preparation of required dependencies (the owner reports that CQtDeployer aborts while creating the main application's run script; the invalid `-runScript` argument has been removed and the Release packaging run must be repeated).
-- [ ] Reproduce the EgoApp Linux packaging and dependency-preparation flow, including all package/distribution formats currently produced by EgoApp.
-- [ ] No cryptographic signing step is required.
-- [ ] Verify package contents and perform an installation/launch check.
-- [ ] Document prerequisites and repeatable commands.
+- [x] Release build, CQtDeployer deployment, and generation of both existing package formats completed successfully (owner-reported).
+- [x] Generate the EgoApp-equivalent Linux deployment outputs: both Pangaea and IrConverter are deployed, and both tar.gz and Debian package formats are produced.
+- [x] No cryptographic signing step is required.
+- [ ] Inspect package contents and metadata; extract and launch the tar.gz; install the Debian package and verify desktop-entry launch.
+- [ ] Verify that IR conversion can start and use the deployed `IrConverter`.
+- [ ] Diagnose the remaining QML type-metadata (`.qmltypes`) warnings, or establish that they are benign Qt Creator/QML Language Server diagnostics.
+- [ ] Document exact host/tool versions, commands, and runtime/package verification evidence.
+
+The build implementation and output layout are described in [Linux build and release](LINUX_BUILD.md). Supported end-user distributions and architecture policy remain unconfirmed.
 
 ### 1.4 Android
 
