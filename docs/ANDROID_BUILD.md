@@ -34,7 +34,9 @@ Start from a fresh checkout of the intended branch and use a separate out-of-sou
 git clone https://github.com/DIME-TILL-DEATH/PangaeaApps.git
 cd PangaeaApps
 git checkout feature/android-clean-checkout
-"$HOME/Qt/6.12.1/android_arm64_v8a/bin/qt-cmake" \
+# Set this to the Qt Android Kit selected for Debug (arm64, armv7, x86, or x86_64).
+QT_ANDROID_KIT="$HOME/Qt/6.12.1/android_arm64_v8a"
+"$QT_ANDROID_KIT/bin/qt-cmake" \
     -S . -B build-android-debug -GNinja \
     -DCMAKE_BUILD_TYPE=Debug \
     -DANDROID_SDK_ROOT="$ANDROID_SDK_ROOT" \
@@ -42,7 +44,7 @@ git checkout feature/android-clean-checkout
 cmake --build build-android-debug --target apk --parallel
 ```
 
-Debug sets the target ABI to the ABI belonging to the selected Qt Android Kit. Select the corresponding kit in Qt Creator or use its `qt-cmake` wrapper. Release sets the target's `QT_ANDROID_ABIS` property to `armeabi-v7a;arm64-v8a`; both Qt kits must be installed for that build. Do not enable `QT_ANDROID_BUILD_ALL_ABIS`, which would select every detected Qt Android kit.
+Debug sets the target ABI to the ABI belonging to the selected Qt Android Kit. The command above uses ARM64 only as an example; change `QT_ANDROID_KIT` to the kit selected for the Debug build. Release sets the target's `QT_ANDROID_ABIS` property to `armeabi-v7a;arm64-v8a`; both ARM Qt kits must be installed for that build. Do not enable `QT_ANDROID_BUILD_ALL_ABIS`, which would select every detected Qt Android kit.
 
 Connect a supported ARM Android device with USB debugging enabled, verify that `adb devices` lists it, then install the generated Debug APK:
 
