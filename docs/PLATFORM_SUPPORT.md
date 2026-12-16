@@ -84,4 +84,4 @@ The inspected baseline contains backend Qt Test sources, but root integration wa
 
 ## Validation status
 
-macOS Debug/Release and full distribution validation are owner-confirmed complete on the designated Mac. The remaining platform build acceptance work is Windows, Linux, Android, and iOS. See [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md) for remaining policy and implementation details.
+macOS Debug/Release and full distribution validation are owner-confirmed complete on the designated Mac. Windows Debug/Release and installer acceptance are owner-confirmed complete on the designated Windows PC; the revised output-directory layout still requires a focused recheck. Linux, Android, and iOS acceptance remain. Feature-branch acceptance does not replace the required post-integration validation on `dev`. See [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md) for remaining policy and implementation details.
