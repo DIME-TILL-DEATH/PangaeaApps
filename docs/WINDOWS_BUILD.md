@@ -77,21 +77,16 @@ The Release build stages these files in `build/bin/release`:
 
 The build runs `windeployqt` for both executables and invokes Inno Setup to create the installer under `build/bin`. The installer checks the installed VC++ runtime and installs the bundled redistributable only when the required runtime is missing. It does not install a second copy when a sufficiently recent runtime is already present.
 
-## Validation checklist
+## Validation status
 
-Record the actual tool versions and results in `HANDOFF.md` after the owner-side run.
+The owner has confirmed that the original Windows clean Debug/Release and installer acceptance flow succeeds on the designated Windows PC. The following focused checks are required for the revised output layout before this follow-up change is merged:
 
-- [ ] Clean checkout and configure Debug with the documented Qt kit.
-- [ ] Debug build succeeds.
-- [ ] Debug application launches and is usable under the debugger.
-- [ ] Clean checkout and configure Release with the documented Qt kit.
-- [ ] Release build succeeds.
-- [ ] Both executables have their required Qt/QML dependencies deployed.
-- [ ] `WavConverterLib.dll` is present in the Release staging directory.
-- [ ] Inno Setup completes and produces an installer in `build/bin`.
-- [ ] Installer contents include Pangaea, IrConverter, deployed dependencies, and documentation; the VC++ redistributable is embedded for prerequisite installation rather than copied into the app directory.
-- [ ] Installation succeeds on Windows 10 version 1809.
-- [ ] Installed Pangaea application launches and the IrConverter workflow starts successfully.
-- [ ] No signing step is performed or required.
+- [ ] Debug configuration and launch remain successful.
+- [ ] Release build stages both executables, deployed Qt/QML dependencies, the converter DLL, and documentation under `build/bin/release`.
+- [ ] The generated Inno Setup script is located in `build/bin` and resolves the tracked installer artwork.
+- [ ] Inno Setup produces the installer under `build/bin`.
+- [ ] The installer embeds the redistributable from `resources/vc_redist.x64.exe`, without adding it to the application payload.
+- [ ] Installation and application launch succeed on Windows 10 version 1809.
+- [ ] Removing `build/bin` and rebuilding recreates the complete Release payload and installer without affecting `resources/vc_redist.x64.exe`.
 
-Do not mark Task 1.2 complete until Debug runtime, Release deployment, installer contents, installation, and launch have all been verified on the designated Windows PC.
+The original Task 1.2 acceptance is owner-confirmed complete. Do not merge this output-layout follow-up until the focused checks above have passed.
