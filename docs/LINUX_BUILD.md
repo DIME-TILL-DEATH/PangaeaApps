@@ -79,9 +79,11 @@ cmake --build build-linux-release --parallel
 
 The Linux root configuration also makes the Qt Bluetooth and SerialPort imported targets visible to the frontend finalizer. These are required backend dependencies, not optional warnings to suppress.
 
-The Release post-build step deploys `Pangaea-desktop` and `IrConverter` in two CQtDeployer passes, following the current EgoApp Linux deployment pattern. The main application receives the `Pangaea-desktop.sh` launcher used by the desktop entry; the converter is deployed without creating a second launcher or shortcut. Both passes use the Qt 6.12.1 kit selected for the build. The converter library, Linux SoX library, and staged `libxcb-cursor.so.0` are included in the application library directory. It stages everything under `build-linux-release/linux-deploy`; the tracked `deploy_linux` directory is used only for static packaging assets and is not modified by the build.
+The Release post-build step deploys `Pangaea-desktop` and `IrConverter` in two CQtDeployer passes, following the current EgoApp Linux deployment pattern. CQtDeployer generates the main application's `Pangaea-desktop.sh` launcher by default; do not pass `-runScript Pangaea-desktop.sh`, because `-runScript` selects a custom script source file rather than the generated launcher's name. The converter is deployed without creating a second launcher or shortcut. Both passes use the Qt 6.12.1 kit selected for the build. The converter library, Linux SoX library, and staged `libxcb-cursor.so.0` are included in the application library directory.
 
-The build produces both existing distribution formats under `build-linux-release/packages/`:
+All disposable staging remains under the selected build directory: `linux-deploy/` contains the deployed application and Debian package assembly, while `linux-deploy-control/` contains the configured Debian control file. Only the two final distributables are written to the source-side `deploy_linux/artifacts/` directory. This keeps `deploy_linux` limited to tracked deployment resources plus the dedicated final-artifact folder. The artifacts directory is created automatically by the Release build.
+
+The build produces both existing distribution formats under `deploy_linux/artifacts/`:
 
 - `AMT_PANGAEA_DESK_APP_(LINUX)_(1.1.2612).tar.gz`
 - `AMT_PANGAEA_DESK_APP_(LINUX)_(1.1.2612).deb`
@@ -95,15 +97,15 @@ To compile Release without creating distribution packages, configure with `-DPAN
 Inspect both package formats before installation:
 
 ```bash
-tar -tzf build-linux-release/packages/AMT_PANGAEA_DESK_APP_\(LINUX\)_\(1.1.2612\).tar.gz | head
-dpkg-deb --info build-linux-release/packages/AMT_PANGAEA_DESK_APP_\(LINUX\)_\(1.1.2612\).deb
-dpkg-deb --contents build-linux-release/packages/AMT_PANGAEA_DESK_APP_\(LINUX\)_\(1.1.2612\).deb
+tar -tzf deploy_linux/artifacts/AMT_PANGAEA_DESK_APP_\(LINUX\)_\(1.1.2612\).tar.gz | head
+dpkg-deb --info deploy_linux/artifacts/AMT_PANGAEA_DESK_APP_\(LINUX\)_\(1.1.2612\).deb
+dpkg-deb --contents deploy_linux/artifacts/AMT_PANGAEA_DESK_APP_\(LINUX\)_\(1.1.2612\).deb
 ```
 
 Install the Debian package and launch the installed application:
 
 ```bash
-sudo apt install ./build-linux-release/packages/AMT_PANGAEA_DESK_APP_\(LINUX\)_\(1.1.2612\).deb
+sudo apt install ./deploy_linux/artifacts/AMT_PANGAEA_DESK_APP_\(LINUX\)_\(1.1.2612\).deb
 ```
 
 Verify that the desktop entry and application icon are installed, that the application launches from the desktop entry, and that IR conversion can start `IrConverter`. Also verify the tar.gz by extracting it to a temporary directory and launching its generated application launcher.
