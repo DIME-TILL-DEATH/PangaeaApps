@@ -91,6 +91,7 @@ Task-wide completion requires all five platform sub-tasks to pass both configura
 **Follow-up: Android build-warning cleanup and Qt kit consistency:**
 
 - [ ] Reconfigure both Android ABI kits and investigate the missing `Qt6TaskTree` dependency reported while loading `Qt6QmlAssetDownloaderPrivate`. Determine whether the component is required by this project or is an incomplete/optional Qt installation component; do not suppress the warning without establishing that.
+- [ ] Audit the Android `Qt6::CorePrivate` dependency and private-header usage. Remove it only if the Android serial implementation no longer requires private Qt APIs; otherwise document the exact Qt-version coupling and keep the warning visible.
 - [ ] Review Qt Creator QML Language Server diagnostics for `QtQuick.Controls.Styles`, `Pages`, and `CppObjects`. Separate diagnostics from inactive Desktop QML files from genuine Mobile import errors; correct import paths or obsolete imports where confirmed.
 - [ ] Run Android Java compilation with deprecation diagnostics enabled and identify the deprecated API call sites (including legacy system-UI flags in `MainActivity.java`); address these as part of the relevant Android compatibility work.
 - [ ] Keep Android build directories short on Windows hosts. The nested multi-ABI object paths can exceed CMake's safe object-path length when the checkout/build root is deeply nested.

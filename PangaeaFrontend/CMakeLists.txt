@@ -129,10 +129,8 @@ target_include_directories(${PROJECT_NAME} PUBLIC
     ../WavConverterLib/
 )
 
-# PangaeaBackend exposes Qt6::Bluetooth as a PUBLIC dependency. Find it in
-# this directory scope as well so Qt's deferred target finalizer can resolve it.
 find_package(Qt6 REQUIRED COMPONENTS Qml Gui Network Positioning
-    Quick LinguistTools Svg Concurrent Bluetooth)
+    Quick LinguistTools Svg Concurrent)
 target_link_libraries(${PROJECT_NAME} PUBLIC
     Qt6::Core
     Qt6::Gui
@@ -160,10 +158,6 @@ endif()
 
 if(QT_KNOWN_POLICY_QTP0002)
     qt_policy(SET QTP0002 NEW)
-endif()
-
-if(QT_KNOWN_POLICY_QTP0004)
-    qt_policy(SET QTP0004 NEW)
 endif()
 
 set(QT_QML_GENERATE_QMLLS_INI ON)

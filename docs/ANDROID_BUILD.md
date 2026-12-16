@@ -97,6 +97,21 @@ deploy_android/verify_aab.sh /absolute/path/to/Pangaea-mobile-release.aab
 
 The verification script requires the JDK (`jarsigner`, `jar`) and checks that the AAB has a valid JAR signature and contains native libraries for both required ABIs. It does not upload the bundle or verify Google Play Console acceptance.
 
+## Android configure/build diagnostics
+
+The project explicitly opts into Qt QML policies QTP0001 and QTP0004 before declaring its QML modules. The frontend also finds `Qt6::Bluetooth` in its own directory scope because the backend exposes it as a public dependency; this addresses Qt's deferred-finalization warning about a missing Bluetooth target. Reconfigure after updating the branch to confirm those project warnings are gone.
+
+Some diagnostics are not safe to silence without further investigation:
+
+- `Qt6QmlAssetDownloaderPrivate` reports a missing `Qt6TaskTree` dependency in the Android Qt kit. The build may continue, but compare the installed ARM kits and establish whether the private plugin dependency is needed before treating it as benign.
+- The `Qt6::CorePrivate` warning is expected while the Android backend links Qt private APIs. It means compatibility is tied to the exact Qt build; audit whether the dependency can be removed, but do not hide the warning.
+- QML import-resolution messages for `QtQuick.Controls.Styles`, `Pages`, and `CppObjects` may come from Qt Creator's language server scanning inactive Desktop QML files. Confirm their source and import context before changing imports or code.
+- Java deprecation notes should be investigated with `-Xlint:deprecation`. Legacy system-UI flags in the custom Android activity are part of the planned edge-to-edge review.
+- CMake object-path warnings on Windows are caused by the deeply nested checkout/build path combined with Qt's multi-ABI sub-build directories. Use a short build root.
+- JDK restricted-native-access warnings originate in `apksigner`'s Conscrypt dependency and Gradle's native-platform library, not in application source. The Gradle configuration-cache line is an optional performance suggestion, not a build warning.
+
+Do not suppress these diagnostics globally. Resolve project-owned configuration issues and track toolchain/private-API investigations separately.
+
 ## Acceptance record
 
 For each clean-checkout run, record:
