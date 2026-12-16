@@ -286,7 +286,7 @@ else()
             file(MAKE_DIRECTORY
                 "${PANGAEA_WINDOWS_OUTPUT_DIR}"
                 "${PANGAEA_WINDOWS_RELEASE_DIR}"
-                "${DEPLOY_PATH}/bin"
+                "${DEPLOY_PATH}/artifacts"
             )
             set_target_properties(${PROJECT_NAME} PROPERTIES
                 RUNTIME_OUTPUT_DIRECTORY_RELEASE "${PANGAEA_WINDOWS_RELEASE_DIR}"
@@ -314,7 +314,7 @@ else()
                     "$<TARGET_FILE:${PROJECT_NAME}>"
                     --qmldir "${PROJECT_SOURCE_DIR}/Desktop/qml"
                 COMMAND "$<$<CONFIG:Release>:${ISCC_EXECUTABLE}>"
-                    "/O${DEPLOY_PATH}/bin"
+                    "/O${DEPLOY_PATH}/artifacts"
                     "${PANGAEA_WINDOWS_OUTPUT_DIR}/installer_script.iss"
                 COMMENT "Deploying Pangaea and creating the Windows installer"
                 VERBATIM
