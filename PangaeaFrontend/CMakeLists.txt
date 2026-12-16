@@ -479,7 +479,9 @@ else()
             set(PANGAEA_LINUX_STAGING_ROOT "${CMAKE_BINARY_DIR}/linux-deploy")
             set(PANGAEA_LINUX_APP_ROOT "${PANGAEA_LINUX_STAGING_ROOT}/app")
             set(PANGAEA_LINUX_DEB_ROOT "${PANGAEA_LINUX_STAGING_ROOT}/debian/Pangaea-desktop")
-            set(PANGAEA_LINUX_PACKAGES_DIR "${CMAKE_BINARY_DIR}/packages")
+            # Keep deployment staging and Debian assembly disposable inside the build tree.
+            # Only final distributable files are written to the source-side artifacts folder.
+            set(PANGAEA_LINUX_PACKAGES_DIR "${PROJECT_SOURCE_DIR}/../deploy_linux/artifacts")
             set(PANGAEA_LINUX_TARBALL
                 "${PANGAEA_LINUX_PACKAGES_DIR}/AMT_PANGAEA_DESK_APP_(LINUX)_(${PROJECT_VERSION}).tar.gz")
             set(PANGAEA_LINUX_DEB_PACKAGE
@@ -523,7 +525,8 @@ else()
                     -libDir "${PANGAEA_LINUX_APP_ROOT}/lib"
                     -qmlDir "${PROJECT_SOURCE_DIR}/Desktop/qml"
                     -qmake "${QMAKE_EXECUTABLE}"
-                    -runScript Pangaea-desktop.sh
+                    # CQtDeployer generates <target>.sh by default. -runScript is for
+                    # supplying a custom script file, not renaming the generated launcher.
                 COMMAND "${CQTDEPLOYER_EXECUTABLE}"
                     -bin "${PANGAEA_LINUX_APP_ROOT}/bin/IrConverter"
                     -targetDir "${PANGAEA_LINUX_APP_ROOT}"
