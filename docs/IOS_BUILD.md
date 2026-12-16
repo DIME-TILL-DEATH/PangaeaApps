@@ -11,7 +11,7 @@ A successful build is not proof that the app launches on a device or that an exp
 - Qt 6.12.1 **macOS host tools** and **iOS** components, installed through Qt Online Installer.
 - Qt Creator with CMake support, preferably the version supplied/recommended with the Qt installation.
 - CMake 3.21.1 or newer.
-- Tracked device SoX archive: `sox_lib/lib.ios/libsox.a`.
+- Tracked iOS SoX archive: `sox_lib/lib.ios/libsox.a` (provisionally assigned to the device SDK by its directory name; its Mach-O platform still needs confirmation on macOS).
 - Apple Developer account access and local signing assets for physical-device deployment and App Store distribution. Certificates, private keys, provisioning profiles, and passwords must remain in the local Keychain/Xcode account.
 
 Check the toolchain:
@@ -87,9 +87,9 @@ You do not need to open the Xcode project manually during the normal edit/build/
 
 ## iOS Simulator status
 
-Qt Creator supports running Qt applications in Apple's iOS Simulator. However, the repository currently contains only the device SoX archive `sox_lib/lib.ios/libsox.a`; there is no Simulator-specific archive or XCFramework.
+Qt Creator supports running Qt applications in Apple's iOS Simulator. However, the repository currently contains only one iOS SoX archive, `sox_lib/lib.ios/libsox.a`, provisionally assigned to the device SDK by its directory name; its Mach-O platform still needs confirmation. There is no separate Simulator archive or XCFramework.
 
-Device and Simulator are different Apple platforms even when both use the `arm64` CPU architecture. CMake therefore selects:
+Device and Simulator are different Apple platforms even when both use the `arm64` CPU architecture. CMake provisionally selects:
 - `lib.ios/libsox.a` for `iphoneos`;
 - `lib.ios-simulator/libsox.a` for `iphonesimulator`.
 
