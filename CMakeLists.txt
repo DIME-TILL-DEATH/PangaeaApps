@@ -21,17 +21,19 @@ if(WIN32)
     option(PANGAEA_ENABLE_WINDOWS_RELEASE_PACKAGING
         "Deploy Windows Release dependencies and build the Inno Setup installer" ON
     )
-    if(PANGAEA_ENABLE_WINDOWS_RELEASE_PACKAGING
-       AND (CMAKE_BUILD_TYPE STREQUAL "Release" OR CMAKE_CONFIGURATION_TYPES))
-        find_package(Qt6 REQUIRED COMPONENTS Core)
-        find_program(WINDEPLOYQT_EXECUTABLE
-            NAMES windeployqt
-            HINTS "${Qt6_DIR}/../../../bin"
-            REQUIRED
-        )
+    if(PANGAEA_ENABLE_WINDOWS_RELEASE_PACKAGING)
         set(PANGAEA_WINDOWS_OUTPUT_DIR "${CMAKE_BINARY_DIR}/bin")
         set(PANGAEA_WINDOWS_RELEASE_DIR "${PANGAEA_WINDOWS_OUTPUT_DIR}/release")
         file(MAKE_DIRECTORY "${PANGAEA_WINDOWS_RELEASE_DIR}")
+
+        if(CMAKE_BUILD_TYPE STREQUAL "Release" OR CMAKE_CONFIGURATION_TYPES)
+            find_package(Qt6 REQUIRED COMPONENTS Core)
+            find_program(WINDEPLOYQT_EXECUTABLE
+                NAMES windeployqt
+                HINTS "${Qt6_DIR}/../../../bin"
+                REQUIRED
+            )
+        endif()
     endif()
 endif()
 
