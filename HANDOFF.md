@@ -42,7 +42,7 @@ The agreed workflow is to work on each platform in its own short-lived branch cr
 | Platform | Build environment | Qt | Required Release result |
 |---|---|---:|---|
 | macOS | Apple Silicon Mac | 6.7.3 | Universal arm64 + x86_64 app and bundled dynamic libraries; inspect every Mach-O; Developer ID, Hardened Runtime, notarization, stapling, and EgoApp-equivalent packages |
-| Windows | Windows 10 1809 PC | 6.12.1 | x64 EgoApp-equivalent deployment and Inno Setup installer; local VC++ redistributable; no signing |
+| Windows | Windows 10 1809 PC | 6.12.1 | x64 EgoApp-equivalent deployment and Inno Setup installer; tracked VC++ redistributable in `deploy_windows/resources`; no signing |
 | Linux | Ubuntu 24.04 PC | 6.12.1 | EgoApp-equivalent dependency preparation and all current package formats; no signing |
 | Android | Ubuntu 24.04 PC | 6.12.1 | One signed AAB containing armeabi-v7a and arm64-v8a; no separate APKs |
 | iOS | Same Apple Silicon Mac with Xcode | 6.12.1 | Signed Xcode Archive, exported distribution package, and Markdown App Store Connect upload instructions |
