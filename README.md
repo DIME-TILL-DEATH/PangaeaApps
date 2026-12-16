@@ -11,7 +11,8 @@ The product targets macOS, Windows, Linux, Android, and iOS. The current desktop
 - `WavConverterLib/` — converter library.
 - `WavConverterShell/` — desktop converter shell (not added for Android/iOS by the root CMake configuration).
 - `tests/Backend/` — backend Qt Test sources; currently not enabled by the root build.
-- `deploy_*/` — platform packaging inputs and deployment payloads.
+- `deploy_*/` — platform packaging inputs and deployment assets.
+- `resources/` — local, untracked build prerequisites such as the Windows VC++ redistributable; generated Windows Release output stays under the selected build directory's `bin/`.
 
 ## Supported product targets and Qt baseline
 
