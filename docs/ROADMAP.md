@@ -64,11 +64,11 @@ Task-wide completion requires all five platform sub-tasks to pass both configura
 **Build host:** Dedicated PC running Ubuntu 24.04  
 **Qt:** 6.12.1
 
-**Implementation baseline:** Linux Release packaging is isolated in the build directory, deploys both Pangaea and IrConverter against the selected Qt kit, and produces the existing tar.gz and Debian package formats. See [Linux build and release](LINUX_BUILD.md). This is source-level implementation only; clean-checkout build, runtime, and package acceptance on the designated Ubuntu host remain open.
+**Implementation baseline:** Linux Release packaging keeps deployment and Debian staging in the build directory, deploys both Pangaea and IrConverter against the selected Qt kit, and writes the existing tar.gz and Debian package formats to `deploy_linux/artifacts`. See [Linux build and release](LINUX_BUILD.md). This is source-level implementation only; clean-checkout build, runtime, and package acceptance on the designated Ubuntu host remain open.
 
 - [x] Clean-checkout Debug build (owner-reported successful; initial configure emitted QTP0001/QTP0004 and missing Qt Bluetooth/SerialPort target warnings. Root-scope Qt Bluetooth/SerialPort discovery is in place; the first QML-policy change was ineffective because Qt Qml had not been loaded before checking policy availability. The corrected Core+Qml root setup requires a fresh configure/build).
 - [ ] Launch and verify the Debug application on Ubuntu; confirm debugging is usable.
-- [x] Clean-checkout Release build and deployment/preparation of required dependencies (owner-reported successful; package installation and runtime checks remain open).
+- [ ] Clean-checkout Release build and deployment/preparation of required dependencies (the owner reports that CQtDeployer aborts while creating the main application's run script; the invalid `-runScript` argument has been removed and the Release packaging run must be repeated).
 - [ ] Reproduce the EgoApp Linux packaging and dependency-preparation flow, including all package/distribution formats currently produced by EgoApp.
 - [ ] No cryptographic signing step is required.
 - [ ] Verify package contents and perform an installation/launch check.
