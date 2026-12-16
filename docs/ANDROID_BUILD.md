@@ -6,7 +6,8 @@ This guide describes a clean-checkout build on the designated Ubuntu 24.04 host.
 
 - Host: Ubuntu 24.04 x86_64.
 - Qt: 6.12.1, with both Android kits installed: `android_arm64_v8a` and `android_armv7`.
-- Android ABIs: `arm64-v8a` and `armeabi-v7a` only. x86 ABIs are intentionally excluded.
+- Debug ABI: the ABI of the Qt Android Kit selected for the build (including x86/x86_64 kits when installed).
+- Release Google Play ABIs: `armeabi-v7a` and `arm64-v8a`.
 - Android SDK: platform API 36 and Build Tools 36.0.0.
 - Android NDK: 27.2.12479018 (use the NDK version supported by the installed Qt for Android package).
 - JDK: 21.
@@ -41,7 +42,7 @@ git checkout feature/android-clean-checkout
 cmake --build build-android-debug --target apk --parallel
 ```
 
-The application target configures the two supported ABIs itself; do not enable `QT_ANDROID_BUILD_ALL_ABIS`, because that would also select installed x86 kits. The Qt ARMv7 kit must be installed alongside the primary ARM64 kit.
+Debug sets the target ABI to the ABI belonging to the selected Qt Android Kit. Select the corresponding kit in Qt Creator or use its `qt-cmake` wrapper. Release sets the target's `QT_ANDROID_ABIS` property to `armeabi-v7a;arm64-v8a`; both Qt kits must be installed for that build. Do not enable `QT_ANDROID_BUILD_ALL_ABIS`, which would select every detected Qt Android kit.
 
 Connect a supported ARM Android device with USB debugging enabled, verify that `adb devices` lists it, then install the generated Debug APK:
 
@@ -66,7 +67,7 @@ export QT_ANDROID_KEYSTORE_STORE_PASS="read-from-your-secret-store"
 export QT_ANDROID_KEYSTORE_KEY_PASS="read-from-your-secret-store"
 ```
 
-Configure and build Release:
+Configure and build Release using the ARM64 Qt kit as the primary kit. CMake sets the Release target's ABI list to both Google Play architectures:
 
 ```bash
 "$HOME/Qt/6.12.1/android_arm64_v8a/bin/qt-cmake" \
@@ -103,4 +104,6 @@ For each clean-checkout run, record:
 - Debug APK path, device model/Android version, installation and launch result;
 - Release AAB path, signing verification output, and ABI verification output.
 
-The Android roadmap item remains incomplete until Debug and Release have both been built from a clean checkout, the Debug app has been run on a supported ARM device, and the signed AAB has been independently verified. Google Play upload/publication remains a manual release step.
+The owner reports that the Debug build completed successfully. Device UI/touch acceptance remains open due to the Honor Magic 8 Pro insets issue. The Android roadmap item remains incomplete until the device UI is verified, Release has been built from a clean checkout, and the signed AAB has been independently verified. Google Play upload/publication remains a manual release step.
+
+The current `MainActivity.java` enables edge-to-edge and applies a manually calculated bottom inset to the Android content view. The top display-cutout/status inset is not handled there. See the follow-up investigation in [the roadmap](ROADMAP.md); do not treat the current behavior as a completed edge-to-edge implementation.

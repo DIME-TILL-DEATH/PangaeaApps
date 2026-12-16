@@ -48,7 +48,7 @@ The UART buffer is shared between the interface and mock device and is guarded b
 
 - Check root and subdirectory CMake configuration before changing build behavior.
 - Keep desktop/mobile source selection and platform-specific dependencies explicit.
-- Product targets are macOS, Windows, Linux, Android, and iOS. Android targets ARM ABIs only; x86 devices are out of scope.
+- Product targets are macOS, Windows, Linux, Android, and iOS. Android Google Play Release packages contain `armeabi-v7a` and `arm64-v8a`. Debug builds use only the ABI of the Qt Android Kit selected by the developer; x86/x86_64 kits may be used for local debugging.
 - Qt baseline is 6.12.1 except macOS, where Qt 6.7.3 compatibility should be retained when feasible through small, localized code differences. Mobile Qt versions may be raised periodically to satisfy Google Play and App Store requirements.
 - macOS 11 is a required minimum at present. Do not silently raise the deployment target.
 - Do not claim an OS, Qt version, architecture, or package format is runtime-validated merely because a conditional branch or deployment script exists.

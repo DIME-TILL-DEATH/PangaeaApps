@@ -9,7 +9,7 @@ This page separates owner-confirmed product targets and policy from source-obser
 | macOS | Yes | macOS 11 is currently required. Prefer Qt 6.7.3 compatibility where this can be achieved with small, localized code differences. |
 | Windows | Yes | Dedicated clean-build host: Windows 10 version 1809 with Qt 6.12.1. This does not establish the minimum supported end-user Windows version. |
 | Linux | Yes | Same desktop product target scope as EgoApp. Supported distribution/version and exact release toolchain remain to be confirmed. |
-| Android | Yes | Store distribution through Google Play. ARM ABIs only; x86 devices are out of scope. Qt version may be raised periodically to satisfy store requirements. |
+| Android | Yes | Google Play Release distribution uses `armeabi-v7a` and `arm64-v8a`. Debug builds use only the developer-selected Qt Android Kit ABI, including x86/x86_64 when installed. Qt version may be raised periodically to satisfy store requirements. |
 | iOS | Yes | Store distribution through the App Store. Qt version may be raised periodically to satisfy store requirements. |
 
 The desktop platforms are macOS, Windows, and Linux. Android and iOS are additional first-class product targets. The product aims to run on older devices where reasonable, but not at the cost of excessive application complexity or architectural compromise.
@@ -29,7 +29,7 @@ The desktop platforms are macOS, Windows, and Linux. Android and iOS are additio
 | macOS | Deployment target 11.0; universal `arm64;x86_64`; desktop QML entry point; Release packaging commands | Owner confirms macOS 11 is required and Qt 6.7.3 is preferred. Complete Debug/Release and distribution acceptance is owner-confirmed on the designated Mac. |
 | Windows | `WIN32` desktop configuration; Release staging writes to `<build-dir>/bin/release`; Inno Setup writes the installer to `deploy_windows/bin`; x64 installer embeds the tracked redistributable from `deploy_windows/resources` | Windows 10 version 1809 is the agreed build host, not yet the declared minimum end-user OS. Windows Release packaging requires the tracked x64 VC++ Redistributable in `deploy_windows/resources` and Inno Setup. |
 | Linux | `LINUX` desktop configuration; Release staging references `deploy_linux` and cqtdeployer-related assets | Supported distribution/version, architectures, and dependency baseline still need confirmation. |
-| Android | Target SDK 36; minimum SDK 28; explicit `armeabi-v7a` + `arm64-v8a` target ABIs; ABI-specific OpenMP/SoX libraries; pinned KDAB Android OpenSSL source | Owner confirms ARM-only target policy. Clean Debug/Release, device runtime, signed AAB and package validation remain unverified. |
+| Android | Target SDK 36; minimum SDK 28; Debug uses the selected Qt Kit ABI; Release explicitly packages `armeabi-v7a` + `arm64-v8a`; ABI-specific OpenMP/SoX libraries; pinned KDAB Android OpenSSL source | Owner confirms ARM-only Google Play Release policy. Debug build is owner-reported successful; Honor Magic 8 Pro UI/insets/touch behavior needs investigation. Release AAB and signature remain unverified. |
 | iOS | iOS-specific sources, Info.plist and bundle configuration; USB interface source excluded | Minimum iOS version and device baseline remain to be confirmed. |
 
 ## Build-system baseline
@@ -66,11 +66,11 @@ The frontend Release path copies the executable and docs into `deploy_linux` and
 
 ### Android
 
-CMake sets target SDK 36 and minimum SDK 28, and explicitly limits the application target to `armeabi-v7a` and `arm64-v8a`. The ABI-specific OpenMP and SoX libraries are checked at configure time, and the selected OpenMP library is linked from the same ABI-specific path that is packaged. The KDAB Android OpenSSL helper is fetched from an immutable commit rather than the moving `master` branch.
+CMake sets target SDK 36 and minimum SDK 28. Debug targets the ABI of the selected Qt Android Kit; Release explicitly packages `armeabi-v7a` and `arm64-v8a` for Google Play. The ABI-specific OpenMP and SoX libraries are checked at configure time, and the selected OpenMP library is linked from the same ABI-specific path that is packaged. The KDAB Android OpenSSL helper is fetched from an immutable commit rather than the moving `master` branch.
 
 The Android Gradle template is aligned with Qt 6.12's documented Gradle 9.5.1 / Android Gradle Plugin 9.2.1 toolchain. The build guide documents Qt 6.12.1, JDK 21, Android SDK/NDK prerequisites, Debug APK installation, Release AAB signing through local environment variables, and artifact verification.
 
-These are source-level build settings only. Clean-checkout Debug/Release builds, launch on a supported ARM device, and verification of the signed multi-ABI AAB must still be completed on the designated Ubuntu 24.04 host. Store upload/publication remains manual and out of scope.
+The owner reports that the Android Debug build succeeds. On a Honor Magic 8 Pro, the current UI overlaps the camera/status-bar area, the navigation-bar region is white, and touch coordinates appear vertically offset. The custom `MainActivity.java` applies edge-to-edge mode and manually pads only the bottom content inset; the cause is not yet confirmed. Release build, signed multi-ABI AAB verification, and Android UI/insets acceptance remain open. Store upload/publication remains manual and out of scope.
 
 ### iOS
 

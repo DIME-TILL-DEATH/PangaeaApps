@@ -77,10 +77,10 @@ Task-wide completion requires all five platform sub-tasks to pass both configura
 **Build host:** Ubuntu 24.04 Linux PC  
 **Qt:** 6.12.1
 
-**Implementation baseline (feature branch):** Explicit ARM-only multi-ABI target configuration, ABI-specific native-library checks/linking, pinned Android OpenSSL source, and Qt 6.12-compatible Gradle/AGP versions are implemented. See [Android build and release](ANDROID_BUILD.md). Host/device acceptance and artifact verification remain open.
+**Implementation baseline (feature branch):** Debug uses the selected Qt Android Kit ABI; Release explicitly packages `armeabi-v7a` and `arm64-v8a`. ABI-specific native-library checks/linking, pinned Android OpenSSL source, and Qt 6.12-compatible Gradle/AGP versions are implemented. See [Android build and release](ANDROID_BUILD.md). Release/device acceptance and artifact verification remain open.
 
-- [ ] Clean-checkout Debug build.
-- [ ] Install/launch and verify the Debug application on a supported ARM Android device; confirm debugging is usable.
+- [x] Debug build completed successfully (owner-reported).
+- [ ] Verify the Debug application UI and touch interaction on a supported ARM Android device; confirm debugging is usable.
 - [ ] Clean-checkout Release build for both `armeabi-v7a` and `arm64-v8a`.
 - [ ] Produce one Android App Bundle (AAB) containing both ABIs, subject to the supported Qt/Android Gradle configuration.
 - [ ] Sign the Release AAB using the locally configured release/upload signing credentials.
@@ -88,6 +88,15 @@ Task-wide completion requires all five platform sub-tasks to pass both configura
 - [ ] Separate per-ABI APKs are not required.
 - [ ] The agreed endpoint is a verified signed AAB ready for the existing manual Google Play release process; store upload/publication automation is out of scope.
 - [ ] Document prerequisites and repeatable commands without committing credentials or secrets.
+
+**Follow-up: Android edge-to-edge and device insets (after Task 1 platform build acceptance):**
+
+- [ ] Investigate the Honor Magic 8 Pro UI overlap with the camera/status bar, white navigation-bar region, and vertically offset touch handling.
+- [ ] Review `PangaeaFrontend/Mobile/android/src/MainActivity.java`: current `setDecorFitsSystemWindows(false)` setup applies only a bottom navigation inset as padding to `android.R.id.content`; verify whether this shifts Qt Quick input coordinates and leaves the top cutout/status inset unhandled.
+- [ ] Implement a Qt 6.12-compatible edge-to-edge layout using correct system-bar/display-cutout insets, with Qt Quick safe-area handling where appropriate. Preserve content drawing edge-to-edge while keeping interactive controls inside safe areas.
+- [ ] Verify backward-compatible behavior on Android 10 (API 29) and newer Android versions, including gesture and three-button navigation, display cutouts, status/navigation icon contrast, and touch alignment.
+- [ ] Confirm Google Play target-SDK 36 edge-to-edge requirements without relying on opt-out behavior.
+- [ ] Update Android build/platform documentation and record device/OS validation.
 
 ### 1.5 iOS
 
@@ -116,3 +125,14 @@ For each platform, record in the relevant documentation:
 - known limitations and any manual steps.
 
 Do not mark a platform complete based only on a successful compile. Do not claim a package is signed, notarized, installable, or distributable until that property has been checked on the produced artifact.
+
+### Final build-system maintenance
+
+After the current clean-checkout build and release tasks for all platforms are complete:
+
+- [ ] Audit root and platform CMake files for unused, stale, duplicated, or unnecessarily global variables and cache entries.
+- [ ] Consolidate platform tool discovery (`find_program`, `find_package`) into clear platform-scoped sections; each required tool should be discovered once and reused.
+- [ ] Group CMake logic by purpose: toolchain/platform setup, source selection, dependencies, target configuration, deployment, packaging, and validation.
+- [ ] Review custom commands, scripts, staging paths, and generated files for obsolete calls or duplicated work left by the macOS, Windows, Linux, Android, and iOS build implementations.
+- [ ] Remove only items proven unused by source/reference inspection and clean Debug/Release configure/build checks on the affected platforms.
+- [ ] Keep the platform documentation and build instructions synchronized with the resulting CMake structure.
