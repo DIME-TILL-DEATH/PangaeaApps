@@ -3,7 +3,17 @@ cmake_minimum_required (VERSION 3.21.1)
 # These settings must be established before the first project() call. The root
 # project enables C++, so setting them in PangaeaFrontend is too late for the
 # compiler/toolchain initialization and can produce host-only binaries.
-if(CMAKE_HOST_APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS")
+if(CMAKE_HOST_APPLE AND CMAKE_SYSTEM_NAME STREQUAL "iOS")
+    # Keep the existing Info.plist deployment baseline explicit in the actual
+    # Xcode build settings. Override with -DCMAKE_OSX_DEPLOYMENT_TARGET if the
+    # supported iOS baseline is deliberately changed.
+    if(NOT CMAKE_OSX_DEPLOYMENT_TARGET)
+        set(CMAKE_OSX_DEPLOYMENT_TARGET "17.0" CACHE STRING "Minimum iOS version to target")
+    endif()
+    if(NOT CMAKE_OSX_ARCHITECTURES)
+        set(CMAKE_OSX_ARCHITECTURES "arm64" CACHE STRING "iOS device architectures")
+    endif()
+elseif(CMAKE_HOST_APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS")
     set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum macOS version to target")
     set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "Universal macOS architectures" FORCE)
 
@@ -16,6 +26,12 @@ if(CMAKE_HOST_APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS")
 endif()
 
 project(PangaeaApp LANGUAGES CXX)
+
+if(CMAKE_SYSTEM_NAME STREQUAL "iOS" AND NOT CMAKE_GENERATOR STREQUAL "Xcode")
+    message(FATAL_ERROR
+        "iOS builds must use the Xcode generator to support device deployment, "
+        "Xcode Archive, and App Store export. Reconfigure with -G Xcode in a fresh build directory.")
+endif()
 
 # Load Qt Qml before checking its policies. QT_KNOWN_POLICY_QTP* variables are
 # provided by the corresponding Qt component; loading Core alone leaves the
