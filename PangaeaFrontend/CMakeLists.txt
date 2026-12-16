@@ -89,7 +89,7 @@ elseif(APPLE) # MacOS
        "${PROJECT_SOURCE_DIR}/Desktop/icons/pangaea.icns")
 
    set_source_files_properties(${PLATFORM_SPECIFIC_SOURCES} PROPERTIES MACOSX_PACKAGE_LOCATION "Resources")
-elseif(LINUX)
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     project(Pangaea-desktop VERSION ${MY_PRODUCT_NUMBER}.${MY_PRODUCT_VERSION}.${MY_BUILD_NUMBER} LANGUAGES CXX)
 
     set(QML_START_PAGE "Desktop/qml/Main.qml")
@@ -151,10 +151,6 @@ target_link_libraries(${PROJECT_NAME} PUBLIC
     qml_cp16plugin
     qml_cp100fxplugin
 )
-
-if(QT_KNOWN_POLICY_QTP0001)
-    qt_policy(SET QTP0001 NEW)
-endif()
 
 if(QT_KNOWN_POLICY_QTP0002)
     qt_policy(SET QTP0002 NEW)
@@ -290,7 +286,7 @@ else()
             file(MAKE_DIRECTORY
                 "${PANGAEA_WINDOWS_OUTPUT_DIR}"
                 "${PANGAEA_WINDOWS_RELEASE_DIR}"
-                "${DEPLOY_PATH}/bin"
+                "${DEPLOY_PATH}/artifacts"
             )
             set_target_properties(${PROJECT_NAME} PROPERTIES
                 RUNTIME_OUTPUT_DIRECTORY_RELEASE "${PANGAEA_WINDOWS_RELEASE_DIR}"
@@ -318,7 +314,7 @@ else()
                     "$<TARGET_FILE:${PROJECT_NAME}>"
                     --qmldir "${PROJECT_SOURCE_DIR}/Desktop/qml"
                 COMMAND "$<$<CONFIG:Release>:${ISCC_EXECUTABLE}>"
-                    "/O${DEPLOY_PATH}/bin"
+                    "/O${DEPLOY_PATH}/artifacts"
                     "${PANGAEA_WINDOWS_OUTPUT_DIR}/installer_script.iss"
                 COMMENT "Deploying Pangaea and creating the Windows installer"
                 VERBATIM
@@ -451,61 +447,110 @@ else()
         endif()
     endif()
 
-    if(LINUX)
-        if(CMAKE_BUILD_TYPE STREQUAL "Release")
-            set(DEPLOY_PATH ${PROJECT_SOURCE_DIR}/../deploy_linux/)
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        option(PANGAEA_ENABLE_LINUX_RELEASE_PACKAGING
+            "Deploy Linux Release dependencies and create tar.gz and Debian packages" ON)
 
-            add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
-                COMMAND ${CMAKE_COMMAND} -E copy
-                "${CMAKE_BINARY_DIR}/PangaeaFrontend/Pangaea-desktop"
-                "${DEPLOY_PATH}/app/bin/Pangaea-desktop")
+        if(PANGAEA_ENABLE_LINUX_RELEASE_PACKAGING AND CMAKE_BUILD_TYPE STREQUAL "Release")
+            find_program(CQTDEPLOYER_EXECUTABLE NAMES cqtdeployer REQUIRED)
+            find_program(DPKG_DEB_EXECUTABLE NAMES dpkg-deb REQUIRED)
+            find_program(TAR_EXECUTABLE NAMES tar REQUIRED)
+            find_program(QMAKE_EXECUTABLE
+                NAMES qmake6 qmake
+                HINTS "${Qt6_DIR}/../../../bin"
+                REQUIRED
+            )
 
-            add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
-                COMMAND ${CMAKE_COMMAND} -E copy_directory
-                "${PROJECT_SOURCE_DIR}/docs"
-                "${DEPLOY_PATH}/app/docs/")
+            string(TOLOWER "${CMAKE_SYSTEM_PROCESSOR}" _PANGAEA_LINUX_PROCESSOR)
+            if(_PANGAEA_LINUX_PROCESSOR MATCHES "^(x86_64|amd64|x64)$")
+                set(PANGAEA_DEB_ARCHITECTURE "amd64")
+            elseif(_PANGAEA_LINUX_PROCESSOR MATCHES "^(aarch64|arm64)$")
+                set(PANGAEA_DEB_ARCHITECTURE "arm64")
+            else()
+                message(FATAL_ERROR
+                    "Unsupported Linux package architecture '${CMAKE_SYSTEM_PROCESSOR}'. "
+                    "The current deployment supports x86_64 and ARM64 only.")
+            endif()
+            if(NOT TARGET IrConverter)
+                message(FATAL_ERROR "The Linux Release package requires the IrConverter target.")
+            endif()
+            add_dependencies(${PROJECT_NAME} IrConverter)
 
-            add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
-                COMMAND ${CMAKE_COMMAND} -E copy
-                "${DEPLOY_PATH}/libxcb-cursor.so.0"
-                "${DEPLOY_PATH}/app/lib/libxcb-cursor.so.0")
+            set(PANGAEA_LINUX_STAGING_ROOT "${CMAKE_BINARY_DIR}/linux-deploy")
+            set(PANGAEA_LINUX_APP_ROOT "${PANGAEA_LINUX_STAGING_ROOT}/app")
+            set(PANGAEA_LINUX_DEB_ROOT "${PANGAEA_LINUX_STAGING_ROOT}/debian/Pangaea-desktop")
+            # Keep deployment staging and Debian assembly disposable inside the build tree.
+            # Only final distributable files are written to the source-side artifacts folder.
+            set(PANGAEA_LINUX_PACKAGES_DIR "${PROJECT_SOURCE_DIR}/../deploy_linux/artifacts")
+            set(PANGAEA_LINUX_TARBALL
+                "${PANGAEA_LINUX_PACKAGES_DIR}/AMT_PANGAEA_DESK_APP_(LINUX)_(${PROJECT_VERSION}).tar.gz")
+            set(PANGAEA_LINUX_DEB_PACKAGE
+                "${PANGAEA_LINUX_PACKAGES_DIR}/AMT_PANGAEA_DESK_APP_(LINUX)_(${PROJECT_VERSION}).deb")
 
-
-            # using cqtdeployer, installed from snap
-            add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
-                COMMAND cqtdeployer -bin "${DEPLOY_PATH}/app/bin/Pangaea-desktop"
-                                    -targetDir "${DEPLOY_PATH}/app/"
-                                    -libDir "${PROJECT_SOURCE_DIR}/sox_lib/lib.linux"
-                                    -qmlDir "${PROJECT_SOURCE_DIR}/Desktop/qml"
-                                    -qmake "~/Qt/6.11.1/gcc_64/bin/qmake")
-
-            # make tarball archive
-            add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
-                    COMMAND tar -czvf "${DEPLOY_PATH}/AMT_PANGAEA_DESK_APP_(LINUX)_(${PROJECT_VERSION}).tar.gz"
-                    "${DEPLOY_PATH}/app/"
-                    VERBATIM
-                )
-
-            # make .deb package
-            add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
-                COMMAND ${CMAKE_COMMAND} -E copy_directory
-                "${DEPLOY_PATH}/app/"
-                "${DEPLOY_PATH}/debian_deploy/Pangaea-desktop/usr/local/Pangaea-desktop/")
-
+            file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/linux-deploy-control")
             configure_file(
-                ${DEPLOY_PATH}/DEBIAN/control
-                ${DEPLOY_PATH}/debian_deploy/Pangaea-desktop/DEBIAN/control
-                @ONLY)
+                "${PROJECT_SOURCE_DIR}/../deploy_linux/DEBIAN/control"
+                "${CMAKE_BINARY_DIR}/linux-deploy-control/control"
+                @ONLY
+            )
 
             add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
-                COMMAND ${CMAKE_COMMAND} -E copy_directory
-                "${DEPLOY_PATH}/usr/"
-                "${DEPLOY_PATH}/debian_deploy/Pangaea-desktop/usr/")
-
-            add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
-                COMMAND dpkg-deb --build "${DEPLOY_PATH}/debian_deploy/Pangaea-desktop/"
-                "${DEPLOY_PATH}/AMT_PANGAEA_DESK_APP_(LINUX)_(${PROJECT_VERSION}).deb"
-                VERBATIM)
+                COMMAND "${CMAKE_COMMAND}" -E rm -rf "${PANGAEA_LINUX_STAGING_ROOT}"
+                COMMAND "${CMAKE_COMMAND}" -E make_directory
+                    "${PANGAEA_LINUX_APP_ROOT}/bin"
+                    "${PANGAEA_LINUX_APP_ROOT}/lib"
+                    "${PANGAEA_LINUX_PACKAGES_DIR}"
+                    "${PANGAEA_LINUX_DEB_ROOT}/DEBIAN"
+                COMMAND "${CMAKE_COMMAND}" -E copy
+                    "$<TARGET_FILE:${PROJECT_NAME}>"
+                    "${PANGAEA_LINUX_APP_ROOT}/bin/Pangaea-desktop"
+                COMMAND "${CMAKE_COMMAND}" -E copy
+                    "$<TARGET_FILE:IrConverter>"
+                    "${PANGAEA_LINUX_APP_ROOT}/bin/IrConverter"
+                COMMAND "${CMAKE_COMMAND}" -E copy
+                    "$<TARGET_FILE:converter-lib>"
+                    "${PANGAEA_LINUX_APP_ROOT}/lib/"
+                COMMAND "${CMAKE_COMMAND}" -E copy_directory
+                    "${PROJECT_SOURCE_DIR}/docs"
+                    "${PANGAEA_LINUX_APP_ROOT}/docs"
+                COMMAND "${CMAKE_COMMAND}" -E copy_directory
+                    "${PROJECT_SOURCE_DIR}/../sox_lib/lib.linux"
+                    "${PANGAEA_LINUX_APP_ROOT}/lib"
+                COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+                    "${PROJECT_SOURCE_DIR}/../deploy_linux/libxcb-cursor.so.0"
+                    "${PANGAEA_LINUX_APP_ROOT}/lib/libxcb-cursor.so.0"
+                COMMAND "${CQTDEPLOYER_EXECUTABLE}"
+                    -bin "${PANGAEA_LINUX_APP_ROOT}/bin/Pangaea-desktop"
+                    -targetDir "${PANGAEA_LINUX_APP_ROOT}"
+                    -libDir "${PANGAEA_LINUX_APP_ROOT}/lib"
+                    -qmlDir "${PROJECT_SOURCE_DIR}/Desktop/qml"
+                    -qmake "${QMAKE_EXECUTABLE}"
+                    # CQtDeployer generates <target>.sh by default. -runScript is for
+                    # supplying a custom script file, not renaming the generated launcher.
+                COMMAND "${CQTDEPLOYER_EXECUTABLE}"
+                    -bin "${PANGAEA_LINUX_APP_ROOT}/bin/IrConverter"
+                    -targetDir "${PANGAEA_LINUX_APP_ROOT}"
+                    -libDir "${PANGAEA_LINUX_APP_ROOT}/lib"
+                    -qmlDir "${PROJECT_SOURCE_DIR}/../WavConverterShell"
+                    -qmake "${QMAKE_EXECUTABLE}"
+                    -disableRunScript IrConverter
+                    -disableShortCut IrConverter
+                COMMAND "${TAR_EXECUTABLE}" -czf "${PANGAEA_LINUX_TARBALL}"
+                    -C "${PANGAEA_LINUX_STAGING_ROOT}" app
+                COMMAND "${CMAKE_COMMAND}" -E copy_directory
+                    "${PROJECT_SOURCE_DIR}/../deploy_linux/usr"
+                    "${PANGAEA_LINUX_DEB_ROOT}/usr"
+                COMMAND "${CMAKE_COMMAND}" -E copy_directory
+                    "${PANGAEA_LINUX_APP_ROOT}"
+                    "${PANGAEA_LINUX_DEB_ROOT}/usr/local/Pangaea-desktop"
+                COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+                    "${CMAKE_BINARY_DIR}/linux-deploy-control/control"
+                    "${PANGAEA_LINUX_DEB_ROOT}/DEBIAN/control"
+                COMMAND "${DPKG_DEB_EXECUTABLE}" --root-owner-group --build
+                    "${PANGAEA_LINUX_DEB_ROOT}" "${PANGAEA_LINUX_DEB_PACKAGE}"
+                COMMENT "Deploying Pangaea and creating Linux tar.gz and Debian packages"
+                VERBATIM
+            )
         endif()
     endif()
 

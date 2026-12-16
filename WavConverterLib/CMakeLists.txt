@@ -27,23 +27,11 @@ if(ANDROID)
     )
 endif()
 
-if(LINUX)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_link_libraries(converter-lib PUBLIC
         Qt6::Core
-
-        ${CMAKE_CURRENT_SOURCE_DIR}/../sox_lib/lib.linux/libsox.so        
+        "${CMAKE_CURRENT_SOURCE_DIR}/../sox_lib/lib.linux/libsox.so"
     )
-
-    set(DEPLOY_PATH ${PROJECT_SOURCE_DIR}/../deploy_linux/)
-    add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy
-            "${CMAKE_BINARY_DIR}/WavConverterLib/libconverter-lib.so"
-            "${DEPLOY_PATH}/app/lib/libconverter-lib.so")
-
-    add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_directory
-            "${CMAKE_CURRENT_SOURCE_DIR}/../sox_lib/lib.linux/"
-            "${DEPLOY_PATH}/app/lib/")
 endif()
 
 if(WIN32)

@@ -3,8 +3,11 @@ build/*
 deploy_linux/debian_deploy/*
 deploy_linux/app/*
 
+# Generated Linux distribution artifacts; CMake recreates this directory.
+deploy_linux/artifacts/*
+
 # Generated Windows installer output; CMake recreates this directory.
-deploy_windows/bin/*
+deploy_windows/artifacts/*
 
 # Legacy Windows staging files from the previous deploy_windows/release layout.
 deploy_windows/release/*

@@ -4,8 +4,8 @@
 
 **Updated:** 2026-12-16  
 **Integration branch:** `dev`  
-**Active topic branch:** None  
-**Latest integration:** Android clean-checkout work squash-merged into `dev` as `953e6dbf3a5e62310ae7c6b79f3b1820a34faacf`
+**Active topic branch:** `feature/linux-clean-build`  
+**Base:** `dev` at `0b29f5ce2c29221bde446d802a8c6502744314ba`
 
 ## Current status
 
@@ -23,7 +23,7 @@
 - Qt 6.7.3 CP100FX Mock startup compatibility fix is functionally validated by the owner: CP100FX, CP100FX-S, CP16 Legacy, CP16 Modern, and LA3 interfaces/modules work. The original `MouseArea.focusPolicy` error and cascading type-load failures are absent from the supplied log. See [Qt/QML compatibility](docs/QML_QT_COMPATIBILITY.md).
 - Separate residual runtime log issues are explicitly deferred until the currently agreed tasks are completed: `ParameterDial.qml` reports `ReferenceError: module is not defined`; Qt Quick Layouts reports recursive rearrangement; CP16 Legacy reports out-of-range pen width; CP16 Modern reports missing-font/fallback messages; macOS text-services messages also remain. These are not included in the Qt 6.7.3 import fix and require separate investigation.
 - Remaining Task 1 platform acceptance: Linux, Android, and iOS. macOS and Windows acceptance are owner-confirmed on their feature branches; the Windows output-layout follow-up needs a focused Release/installer recheck. Each platform still requires the documented clean-checkout validation from integrated `dev` after squash merge.
-- Windows Task 1.2 clean Debug/Release builds and installer acceptance have been owner-confirmed successful on the designated Windows 10 version 1809 PC with Qt 6.12.1. The follow-up output-layout change stages application files under the selected build directory's `bin/release`, writes the installer to `deploy_windows/bin`, and embeds the tracked `deploy_windows/resources/vc_redist.x64.exe` directly without copying it into the disposable staging area. The new path layout still requires one owner-side Release/installer recheck. No Windows signing is required.
+- Windows Task 1.2 clean Debug/Release builds and installer acceptance have been owner-confirmed successful on the designated Windows 10 version 1809 PC with Qt 6.12.1. The follow-up output-layout change stages application files under the selected build directory's `bin/release`, writes the installer to `deploy_windows/artifacts`, and embeds the tracked `deploy_windows/resources/vc_redist.x64.exe` directly without copying it into the disposable staging area. The new path layout still requires one owner-side Release/installer recheck. No Windows signing is required.
 - Android Task 1.4: Debug uses the selected Qt Android Kit ABI; Release packages `armeabi-v7a` and `arm64-v8a`. ABI-specific OpenMP/SoX checks and linking are in place; Android OpenSSL is pinned to `b71f1470962019bd89534a2919f5925f93bc5779`; Gradle/AGP are 9.5.1/9.2.1. Added `docs/ANDROID_BUILD.md` and `deploy_android/verify_aab.sh`. The owner reports successful Debug and Release builds from Qt Creator on Windows and has inspected the generated AAB, confirming native libraries for both required ABIs. AAB signature verification and clean-checkout Debug/Release validation on the designated Ubuntu 24.04 host remain open. Honor Magic 8 Pro UI layout and touch coordinates are incorrect; edge-to-edge/insets investigation remains open.
 
 ## Completed: Qt 6.7.3 desktop QML compatibility
@@ -33,6 +33,12 @@ A CP100FX Mock-device startup failure was traced to `MouseArea.focusPolicy` bein
 A source-level search was also made for selected Qt APIs introduced after 6.7; no hits were found for `delegateModelAccess`, `safeAreaMargins`, `popupType`, `mutabilityGroup`, `font.variableAxes`, `Accessible.announce`, `accessibleIdentifier`, or `focusReason`. This is a targeted static check, not a complete qmllint or type-metadata validation.
 
 Owner runtime verification confirms the original CP100FX Mock failure is resolved and all five tested device families listed above work. The change is ready for squash merge into `dev`. The coding agent did not run a Qt build or `qmllint`; repeat runtime verification from a clean checkout of integrated `dev` after merge.
+
+## Current priority: Task 1.3 — Linux clean-checkout builds
+
+Owner-reported Linux validation on Ubuntu 24.04 with Qt 6.12.1: Debug and Release builds both complete successfully. Release CQtDeployer deployment completes, and both existing package outputs are generated in the expected `deploy_linux/artifacts/` directory. Disposable deployment and Debian staging remain under the build directory. After the latest CMake changes, the earlier QTP0001/QTP0004 and missing `Qt6::Bluetooth` / `Qt6::SerialPort` configure warnings are no longer reported; only QML type-metadata (`.qmltypes`) warnings remain. These warnings have not yet been diagnosed and should be tracked separately from the successful build/deployment result.
+
+Linux acceptance is not yet complete: Debug application launch/usability, archive contents and extraction/launch, Debian metadata and installation, desktop-entry launch, and IR Converter runtime behavior still need owner verification. The successful Release build confirms package generation, not package installation or runtime correctness. See [Linux build and release](docs/LINUX_BUILD.md).
 
 ## Current priority: Task 1 — clean-checkout builds on all five platforms
 

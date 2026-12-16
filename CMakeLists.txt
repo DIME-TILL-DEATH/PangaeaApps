@@ -17,6 +17,23 @@ endif()
 
 project(PangaeaApp LANGUAGES CXX)
 
+# Load Qt Qml before checking its policies. QT_KNOWN_POLICY_QTP* variables are
+# provided by the corresponding Qt component; loading Core alone leaves the
+# QML policy checks false, so qt_policy() is never called.
+find_package(Qt6 REQUIRED COMPONENTS Core Qml)
+if(QT_KNOWN_POLICY_QTP0001)
+    qt_policy(SET QTP0001 NEW)
+endif()
+if(QT_KNOWN_POLICY_QTP0004)
+    qt_policy(SET QTP0004 NEW)
+endif()
+
+# Imported Qt targets are directory-scoped. Find these at the root so they are
+# visible while Qt finalizes frontend targets that consume PangaeaBackend.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    find_package(Qt6 REQUIRED COMPONENTS Bluetooth SerialPort)
+endif()
+
 if(WIN32)
     option(PANGAEA_ENABLE_WINDOWS_RELEASE_PACKAGING
         "Deploy Windows Release dependencies and build the Inno Setup installer" ON
