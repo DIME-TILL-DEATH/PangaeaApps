@@ -31,12 +31,12 @@ DefaultGroupName={#MyAppPublisher}
 ;DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
 OutputBaseFilename=Pangaea-Desk_Setup_{#MyAppVersion}-x64
-SetupIconFile=.\resources\pangaea_amt.ico
+SetupIconFile="@PANGAEA_INNO_SETUP_ICON@"
 Compression=lzma
 SolidCompression=yes
 DisableDirPage=no
 
-WizardSmallImageFile=.\resources\logo.bmp
+WizardSmallImageFile="@PANGAEA_INNO_WIZARD_IMAGE@"
 UninstallDisplayIcon={app}\{#MyAppExeName}
 ;WizardImageFile=image.bmp
 
