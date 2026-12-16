@@ -80,14 +80,20 @@ Task-wide completion requires all five platform sub-tasks to pass both configura
 **Implementation baseline (feature branch):** Debug uses the selected Qt Android Kit ABI; Release explicitly packages `armeabi-v7a` and `arm64-v8a`. ABI-specific native-library checks/linking, pinned Android OpenSSL source, and Qt 6.12-compatible Gradle/AGP versions are implemented. See [Android build and release](ANDROID_BUILD.md). Release/device acceptance and artifact verification remain open.
 
 - [x] Debug build completed successfully (owner-reported).
+- [x] Release build completed successfully and a signed AAB was generated (owner-reported, Windows/Qt Creator build; clean-checkout acceptance is still pending).
+- [ ] Verify the generated AAB signature and inspect its contents to confirm both `base/lib/armeabi-v7a/` and `base/lib/arm64-v8a/` native libraries are present. Run `deploy_android/verify_aab.sh` against the exact generated artifact.
+- [ ] Repeat Debug and Release from a clean checkout on the designated Ubuntu 24.04 host, recording the exact Qt kits and toolchain versions.
 - [ ] Verify the Debug application UI and touch interaction on a supported ARM Android device; confirm debugging is usable.
-- [ ] Clean-checkout Release build for both `armeabi-v7a` and `arm64-v8a`.
-- [ ] Produce one Android App Bundle (AAB) containing both ABIs, subject to the supported Qt/Android Gradle configuration.
-- [ ] Sign the Release AAB using the locally configured release/upload signing credentials.
-- [ ] Verify the AAB's signature and that both ABI variants are present.
 - [ ] Separate per-ABI APKs are not required.
 - [ ] The agreed endpoint is a verified signed AAB ready for the existing manual Google Play release process; store upload/publication automation is out of scope.
 - [ ] Document prerequisites and repeatable commands without committing credentials or secrets.
+
+**Follow-up: Android build-warning cleanup and Qt kit consistency:**
+
+- [ ] Reconfigure both Android ABI kits and investigate the missing `Qt6TaskTree` dependency reported while loading `Qt6QmlAssetDownloaderPrivate`. Determine whether the component is required by this project or is an incomplete/optional Qt installation component; do not suppress the warning without establishing that.
+- [ ] Review Qt Creator QML Language Server diagnostics for `QtQuick.Controls.Styles`, `Pages`, and `CppObjects`. Separate diagnostics from inactive Desktop QML files from genuine Mobile import errors; correct import paths or obsolete imports where confirmed.
+- [ ] Run Android Java compilation with deprecation diagnostics enabled and identify the deprecated API call sites (including legacy system-UI flags in `MainActivity.java`); address these as part of the relevant Android compatibility work.
+- [ ] Keep Android build directories short on Windows hosts. The nested multi-ABI object paths can exceed CMake's safe object-path length when the checkout/build root is deeply nested.
 
 **Follow-up: Android edge-to-edge and device insets (after Task 1 platform build acceptance):**
 
@@ -134,5 +140,6 @@ After the current clean-checkout build and release tasks for all platforms are c
 - [ ] Consolidate platform tool discovery (`find_program`, `find_package`) into clear platform-scoped sections; each required tool should be discovered once and reused.
 - [ ] Group CMake logic by purpose: toolchain/platform setup, source selection, dependencies, target configuration, deployment, packaging, and validation.
 - [ ] Review custom commands, scripts, staging paths, and generated files for obsolete calls or duplicated work left by the macOS, Windows, Linux, Android, and iOS build implementations.
+- [ ] Review Android toolchain warnings separately from project warnings: JDK restricted-native-access notices from `apksigner`/Gradle native-platform and Gradle's optional configuration-cache suggestion should only be acted on when the corresponding toolchain/plugin compatibility is confirmed.
 - [ ] Remove only items proven unused by source/reference inspection and clean Debug/Release configure/build checks on the affected platforms.
 - [ ] Keep the platform documentation and build instructions synchronized with the resulting CMake structure.

@@ -8,6 +8,14 @@ set(QT_QML_GENERATE_QMLLS_INI ON)
 
 find_package(Qt6 REQUIRED COMPONENTS Core Quick)
 
+# Apply the Qt 6.8+ QML module defaults consistently to every target.
+if(QT_KNOWN_POLICY_QTP0001)
+    qt_policy(SET QTP0001 NEW)
+endif()
+if(QT_KNOWN_POLICY_QTP0004)
+    qt_policy(SET QTP0004 NEW)
+endif()
+
 if(NOT IOS)
     set(USB_INTERFACE_SOURCES
         interfaces/usbinterface.cpp interfaces/usbinterface.h

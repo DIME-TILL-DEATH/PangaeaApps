@@ -15,6 +15,8 @@ This guide describes a clean-checkout build on the designated Ubuntu 24.04 host.
 - Android Gradle Plugin: 9.2.1.
 - CMake: 3.21.1 or newer; Ninja and Android platform-tools (`adb`) are required.
 
+On Windows hosts, keep the checkout and build directory close to the drive root (for example, `D:/b/Pangaea`). Qt's nested multi-ABI build directories can otherwise produce object paths close to or beyond CMake's safe path-length limit.
+
 Install the Qt Android kits and Android SDK/NDK components using the Qt Maintenance Tool / Android SDK Manager. Configure the environment for the current shell:
 
 ```bash
@@ -106,6 +108,6 @@ For each clean-checkout run, record:
 - Debug APK path, device model/Android version, installation and launch result;
 - Release AAB path, signing verification output, and ABI verification output.
 
-The owner reports that the Debug build completed successfully. Device UI/touch acceptance remains open due to the Honor Magic 8 Pro insets issue. The Android roadmap item remains incomplete until the device UI is verified, Release has been built from a clean checkout, and the signed AAB has been independently verified. Google Play upload/publication remains a manual release step.
+The owner reports successful Debug and Release builds from Qt Creator on Windows and reports that the Release AAB signing/build step completed. The exact AAB still requires independent signature and ABI-content verification with `deploy_android/verify_aab.sh`. The designated clean-checkout acceptance host remains Ubuntu 24.04, so repeat both configurations there before closing the build task. Device UI/touch acceptance remains open due to the Honor Magic 8 Pro insets issue. Google Play upload/publication remains a manual release step.
 
 The current `MainActivity.java` enables edge-to-edge and applies a manually calculated bottom inset to the Android content view. The top display-cutout/status inset is not handled there. See the follow-up investigation in [the roadmap](ROADMAP.md); do not treat the current behavior as a completed edge-to-edge implementation.
