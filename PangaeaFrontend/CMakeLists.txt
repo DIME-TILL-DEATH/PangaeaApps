@@ -245,10 +245,18 @@ else()
             set(DEPLOY_PATH "${PROJECT_SOURCE_DIR}/../deploy_windows")
             set(PANGAEA_RESOURCES_PATH "${PROJECT_SOURCE_DIR}/../resources")
             set(PANGAEA_VC_REDIST_NAME "vc_redist.x64.exe")
-            set(PANGAEA_VC_REDIST_PATH
-                "${PANGAEA_RESOURCES_PATH}/${PANGAEA_VC_REDIST_NAME}"
-                CACHE FILEPATH "Path to the Microsoft Visual C++ x64 redistributable"
-            )
+            set(_PANGAEA_DEFAULT_VC_REDIST_PATH
+                "${PANGAEA_RESOURCES_PATH}/${PANGAEA_VC_REDIST_NAME}")
+            # Migrate the previous default cache path from deploy_windows/release
+            # while preserving any explicitly configured external path.
+            if(NOT DEFINED PANGAEA_VC_REDIST_PATH
+               OR PANGAEA_VC_REDIST_PATH STREQUAL "${DEPLOY_PATH}/release/${PANGAEA_VC_REDIST_NAME}")
+                set(PANGAEA_VC_REDIST_PATH "${_PANGAEA_DEFAULT_VC_REDIST_PATH}"
+                    CACHE FILEPATH "Path to the Microsoft Visual C++ x64 redistributable" FORCE)
+            else()
+                set(PANGAEA_VC_REDIST_PATH "${PANGAEA_VC_REDIST_PATH}"
+                    CACHE FILEPATH "Path to the Microsoft Visual C++ x64 redistributable")
+            endif()
             if(NOT EXISTS "${PANGAEA_VC_REDIST_PATH}")
                 message(FATAL_ERROR
                     "The Windows installer requires ${PANGAEA_VC_REDIST_NAME}. "
