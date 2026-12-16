@@ -277,9 +277,11 @@ else()
                 message(FATAL_ERROR "The Windows Release package requires the IrConverter target.")
             endif()
 
+            set(PANGAEA_INNO_SETUP_ICON "${DEPLOY_PATH}/resources/pangaea_amt.ico")
+            set(PANGAEA_INNO_WIZARD_IMAGE "${DEPLOY_PATH}/resources/logo.bmp")
             configure_file(
                 "${DEPLOY_PATH}/template_script.iss"
-                "${DEPLOY_PATH}/installer_script.iss"
+                "${PANGAEA_WINDOWS_OUTPUT_DIR}/installer_script.iss"
                 @ONLY
             )
 
@@ -292,7 +294,7 @@ else()
                     --qmldir "${PROJECT_SOURCE_DIR}/Desktop/qml"
                 COMMAND "$<$<CONFIG:Release>:${ISCC_EXECUTABLE}>"
                     "/O${PANGAEA_WINDOWS_OUTPUT_DIR}"
-                    "${DEPLOY_PATH}/installer_script.iss"
+                    "${PANGAEA_WINDOWS_OUTPUT_DIR}/installer_script.iss"
                 COMMENT "Deploying Pangaea and creating the Windows installer"
                 VERBATIM
             )
