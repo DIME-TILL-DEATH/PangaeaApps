@@ -29,7 +29,9 @@ if(WIN32)
             HINTS "${Qt6_DIR}/../../../bin"
             REQUIRED
         )
-        file(MAKE_DIRECTORY "${CMAKE_SOURCE_DIR}/deploy_windows/release")
+        set(PANGAEA_WINDOWS_OUTPUT_DIR "${CMAKE_BINARY_DIR}/bin")
+        set(PANGAEA_WINDOWS_RELEASE_DIR "${PANGAEA_WINDOWS_OUTPUT_DIR}/release")
+        file(MAKE_DIRECTORY "${PANGAEA_WINDOWS_RELEASE_DIR}")
     endif()
 endif()
 
