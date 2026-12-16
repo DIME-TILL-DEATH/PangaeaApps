@@ -1,10 +1,5 @@
-#desktop_bundle_output/release/*
 build/*
-PangaeaBackend/build/*
-PangaeaFrontend/build/*
-PangaeaFrontend/version.rc
-shared_libs/*
-deploy_android/*
+
 deploy_linux/debian_deploy/*
 deploy_linux/app/*
 
@@ -15,10 +10,7 @@ deploy_windows/bin/*
 deploy_windows/release/*
 deploy_windows/installer_script.iss
 
-deploy_mac/dmg_content/*
-WavConverterShell/output_bin/*
 *.exe
-!deploy_windows/resources/vc_redist.x64.exe
 *.zip
 *.deb
 *.tar.gz
