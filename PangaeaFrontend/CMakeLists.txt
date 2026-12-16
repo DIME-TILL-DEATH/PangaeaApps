@@ -295,7 +295,8 @@ else()
                     "${DEPLOY_PATH}/installer_script.iss"
                 COMMENT "Deploying Pangaea and creating the Windows installer"
                 VERBATIM
-            )        endif()
+            )
+        endif()
     endif()
 
     if(APPLE)
