@@ -64,8 +64,6 @@ Task-wide completion requires all five platform sub-tasks to pass both configura
 **Build host:** Dedicated PC running Ubuntu 24.04  
 **Qt:** 6.12.1
 
-**Implementation baseline (feature branch):** Explicit ARM-only multi-ABI target configuration, ABI-specific native-library checks/linking, pinned Android OpenSSL source, and Qt 6.12-compatible Gradle/AGP versions are implemented. See [Android build and release](ANDROID_BUILD.md). Host/device acceptance and artifact verification remain open.
-
 - [ ] Clean-checkout Debug build.
 - [ ] Launch and verify the Debug application on Ubuntu; confirm debugging is usable.
 - [ ] Clean-checkout Release build and deployment/preparation of required dependencies.
@@ -78,6 +76,8 @@ Task-wide completion requires all five platform sub-tasks to pass both configura
 
 **Build host:** Ubuntu 24.04 Linux PC  
 **Qt:** 6.12.1
+
+**Implementation baseline (feature branch):** Explicit ARM-only multi-ABI target configuration, ABI-specific native-library checks/linking, pinned Android OpenSSL source, and Qt 6.12-compatible Gradle/AGP versions are implemented. See [Android build and release](ANDROID_BUILD.md). Host/device acceptance and artifact verification remain open.
 
 - [ ] Clean-checkout Debug build.
 - [ ] Install/launch and verify the Debug application on a supported ARM Android device; confirm debugging is usable.

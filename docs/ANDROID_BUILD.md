@@ -32,7 +32,7 @@ Start from a fresh checkout of the intended branch and use a separate out-of-sou
 ```bash
 git clone https://github.com/DIME-TILL-DEATH/PangaeaApps.git
 cd PangaeaApps
-git checkout dev
+git checkout feature/android-clean-checkout
 "$HOME/Qt/6.12.1/android_arm64_v8a/bin/qt-cmake" \
     -S . -B build-android-debug -GNinja \
     -DCMAKE_BUILD_TYPE=Debug \

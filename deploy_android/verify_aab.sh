@@ -7,7 +7,7 @@ if [[ $# -ne 1 || ! -f "$1" ]]; then
 fi
 
 AAB_PATH="$(realpath "$1")"
-for tool in jarsigner jar grep; do
+for tool in jarsigner jar grep realpath; do
     if ! command -v "$tool" >/dev/null 2>&1; then
         echo "Required tool not found: $tool (install JDK 21 and standard shell tools)." >&2
         exit 2

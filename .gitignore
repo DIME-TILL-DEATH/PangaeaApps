@@ -72,3 +72,8 @@ compile_commands.json
 .DS_Store
 
 *.dmg
+
+# Local Android signing material (never commit upload/release credentials).
+*.jks
+*.keystore
+key.properties
