@@ -1,110 +1,142 @@
-# iOS build and App Store export
+# iOS development, build, and App Store export
 
-This guide describes the iOS build path from a clean checkout on the designated Apple Silicon Mac. A successful CMake/Xcode build is not, by itself, evidence that the app launches on a device or that the exported IPA is correctly signed. Record those checks in [the roadmap](ROADMAP.md).
+Qt Creator is the primary IDE for editing, configuring, building, deploying, and debugging Pangaea on iOS. Xcode remains a mandatory Apple toolchain and is used by Qt Creator underneath. Its GUI is needed for one-time account/device setup and may be needed for occasional signing or archive inspection.
+
+A successful build is not proof that the app launches on a device or that an exported IPA is correctly signed. Record actual checks in [the roadmap](ROADMAP.md).
 
 ## Prerequisites
 
-- macOS on the designated Apple Silicon Mac.
-- Xcode with the iOS platform and command-line tools installed; accept the Xcode license.
-- Qt 6.12.1 with the **iOS** kit installed, plus the matching macOS host Qt kit required by Qt's host tools.
-- CMake 3.21.1 or newer (the Qt kit's qt-cmake wrapper), and Xcode command-line tools (xcodebuild, xcrun, codesign, lipo, plutil).
-- Apple Developer account access, an Apple Development identity for device Debug, and an Apple Distribution identity plus App Store provisioning for Release export. Signing assets remain in the local Keychain/Xcode account and must not be committed.
-- The repository's iOS SoX archive at sox_lib/lib.ios/libsox.a. CMake checks that it exists and contains each configured iOS architecture before compiling.
+- Apple Silicon Mac.
+- Xcode with the iOS platform and Command Line Tools installed. Check compatibility with Qt 6.12.1 before upgrading Xcode.
+- Qt 6.12.1 **macOS host tools** and **iOS** components, installed through Qt Online Installer.
+- Qt Creator with CMake support, preferably the version supplied/recommended with the Qt installation.
+- CMake 3.21.1 or newer.
+- Tracked device SoX archive: `sox_lib/lib.ios/libsox.a`.
+- Apple Developer account access and local signing assets for physical-device deployment and App Store distribution. Certificates, private keys, provisioning profiles, and passwords must remain in the local Keychain/Xcode account.
 
-Check the local toolchain before configuring:
+Check the toolchain:
 
-~~~bash
+```bash
 xcodebuild -version
 xcode-select -p
 xcrun --sdk iphoneos --show-sdk-version
 cmake --version
-~~~
+```
 
-The current source default for the iOS deployment target is **17.0**, preserving the value previously present in Info.plist. The officially supported minimum iOS version and device range are still awaiting owner confirmation (Q-03 in [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md)). Override the CMake cache value only after that policy is confirmed.
+Initialize Xcode once, accept its license, install requested platform components, and select the intended installation:
 
-## Clean checkout and local signing setup
+```bash
+sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+sudo xcodebuild -license
+```
 
-~~~bash
+The current source default for `CMAKE_OSX_DEPLOYMENT_TARGET` is **17.0**. This is a build default inherited from the previous iOS configuration, not a confirmed product support policy. The officially supported minimum iOS version and device range remain open (Q-03 in [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md)).
+
+## Clean checkout
+
+```bash
 git clone https://github.com/DIME-TILL-DEATH/PangaeaApps.git
 cd PangaeaApps
-git checkout feature/ios-clean-build
-~~~
+git status --short
+```
 
-The Team ID is not a secret. Set it to the Apple Developer team that owns the existing app identifier:
+Keep build directories outside tracked source folders.
 
-~~~bash
-export PANGAEA_IOS_TEAM_ID="YOUR_TEAM_ID"
-export QT_IOS_KIT="$HOME/Qt/6.12.1/ios"
-~~~
+## One-time Xcode setup
 
-In Xcode, sign in to the correct Apple Developer account and ensure the required development/distribution certificates and provisioning capabilities are available. The project enables automatic signing; the Team ID is passed to CMake as a local cache value. Do not copy certificates, private keys, provisioning profiles, or passwords into the repository.
+Xcode supplies Apple's compiler, SDKs, Simulator, signing tools, and deployment utilities. It is required even if you normally work only in Qt Creator.
 
-## Debug build and device run
+1. Open Xcode once and complete first-run setup.
+2. Sign in to the Apple Developer account that owns `com.amtelectronics.pangaea`.
+3. Ensure an Apple Development certificate and development provisioning are available for device testing.
+4. Ensure an Apple Distribution certificate and App Store provisioning capability are available for release.
+5. Connect the iPhone/iPad by USB. In Xcode's **Window > Devices and Simulators**, complete pairing/trust and enable Developer Mode on the device when prompted.
 
-Use a fresh build directory and the iOS device Qt kit. The supported build path uses the Xcode generator; CMake rejects other generators for iOS so that the same generated project can be used for device deployment and Archive.
+This is normally a one-time operation per Mac/account/device. Qt Creator can subsequently build, install, run, and debug the app on a configured device.
 
-~~~bash
-"$QT_IOS_KIT/bin/qt-cmake" \
-    -S . -B build-ios-debug -G Xcode \
-    -DCMAKE_OSX_SYSROOT=iphoneos \
-    -DCMAKE_OSX_ARCHITECTURES=arm64 \
-    -DCMAKE_OSX_DEPLOYMENT_TARGET=17.0 \
-    -DPANGAEA_IOS_DEVELOPMENT_TEAM="$PANGAEA_IOS_TEAM_ID"
+## Configure Qt Creator
 
-cmake --build build-ios-debug --config Debug --target Pangaea-mobile --parallel
-~~~
+1. Start Qt Creator and open the repository's top-level `CMakeLists.txt`.
+2. In **Preferences > Kits**, verify that Qt Creator detected the Xcode toolchain and Qt 6.12.1 iOS Qt version. Suitable iOS kits are normally created automatically after installing Xcode and Qt for iOS.
+3. In **Projects > Build & Run**, select the iOS kit for the connected device.
+4. Use a dedicated build directory, for example `build/ios-device-debug`.
+5. In **Build Settings > CMake**, ensure the generator is **Xcode**. The repository intentionally rejects other generators for iOS.
+6. Add these CMake values in the kit's initial/current configuration or Additional CMake Options:
 
-Connect an iPhone/iPad with Developer Mode enabled and trust the Mac. Open the generated project in Xcode:
+```text
+-DCMAKE_OSX_SYSROOT=iphoneos
+-DCMAKE_OSX_ARCHITECTURES=arm64
+-DCMAKE_OSX_DEPLOYMENT_TARGET=17.0
+-DPANGAEA_IOS_DEVELOPMENT_TEAM=YOUR_TEAM_ID
+```
 
-~~~bash
-open build-ios-debug/PangaeaApp.xcodeproj
-~~~
+The Team ID is not a secret. It is optional for compile-only work, but physical-device deployment requires valid development signing. The project enables automatic signing and applies this Team ID when `PANGAEA_IOS_DEVELOPMENT_TEAM` is set.
 
-Select the Pangaea-mobile scheme and the connected device, confirm the signing team if Xcode requests it, then Run from Xcode. Verify startup, the main mobile UI, BLE permission prompt, and the workflows needed for debugging. Record the device model, iOS version, Xcode version, Qt kit, and result. A simulator-only build or compile-only result does not satisfy the agreed device Debug acceptance.
+After changing the generator, SDK, architecture, or Qt kit, use a **new/empty build directory**. Do not reuse a build tree between device and Simulator SDKs.
 
-If the generated project or scheme name differs in the installed CMake/Xcode version, inspect it rather than guessing:
+## Debug build, deploy, and debug from Qt Creator
 
-~~~bash
-xcodebuild -list -project build-ios-debug/PangaeaApp.xcodeproj
-~~~
+1. Select the iOS device kit and connected device as the run destination.
+2. Select **Debug**.
+3. Build in Qt Creator. CMake generates an Xcode project and invokes Apple's toolchain through the Xcode generator.
+4. Select **Run** or **Start Debugging** in Qt Creator. Qt Creator uses Xcode tooling to install and launch the app.
+5. Set C++ breakpoints and use Qt Creator's debugger/output panes. Qt Creator documents C++ debugging on iOS 17+ with Xcode 16+.
+6. Verify startup, the main mobile UI, BLE permission prompts, file access, and required development workflows.
 
-## Release archive
+You do not need to open the Xcode project manually during the normal edit/build/run/debug cycle. If deployment or signing fails, inspect device pairing and signing state in Xcode's Devices and Accounts screens.
 
-Configure a separate clean Release directory with the same iOS kit and target settings:
+## iOS Simulator status
 
-~~~bash
-"$QT_IOS_KIT/bin/qt-cmake" \
-    -S . -B build-ios-release -G Xcode \
-    -DCMAKE_OSX_SYSROOT=iphoneos \
-    -DCMAKE_OSX_ARCHITECTURES=arm64 \
-    -DCMAKE_OSX_DEPLOYMENT_TARGET=17.0 \
-    -DPANGAEA_IOS_DEVELOPMENT_TEAM="$PANGAEA_IOS_TEAM_ID"
+Qt Creator supports running Qt applications in Apple's iOS Simulator. However, the repository currently contains only the device SoX archive `sox_lib/lib.ios/libsox.a`; there is no Simulator-specific archive or XCFramework.
 
+Device and Simulator are different Apple platforms even when both use the `arm64` CPU architecture. CMake therefore selects:
+- `lib.ios/libsox.a` for `iphoneos`;
+- `lib.ios-simulator/libsox.a` for `iphonesimulator`.
+
+Until a compatible Simulator library is added, a Simulator Kit is expected to stop at CMake configuration with a missing-library error. Do not link the device archive into Simulator or rely on CPU architecture checks alone. Simulator support requires a SoX binary built for the iOS Simulator (or a correctly constructed XCFramework) and separate build/run validation. See Q-08 in [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md).
+
+For now, use a physical iPhone/iPad for iOS Debug acceptance. Desktop Qt kits remain useful for rapid UI iteration but do not replace device testing.
+
+## Release build and Xcode Archive
+
+Use a separate build directory and the same iOS device kit. In Qt Creator, select **Release**, configure the same `iphoneos` SDK, `arm64` architecture, deployment target, and Team ID, then build target `Pangaea-mobile`.
+
+Inspect the generated project and scheme before archiving:
+
+```bash
+xcodebuild -list -project build/ios-device-release/PangaeaApp.xcodeproj
+```
+
+Then archive (adjust project/scheme names only if the generated names differ):
+
+```bash
 xcodebuild \
-    -project build-ios-release/PangaeaApp.xcodeproj \
+    -project build/ios-device-release/PangaeaApp.xcodeproj \
     -scheme Pangaea-mobile \
     -configuration Release \
     -destination 'generic/platform=iOS' \
-    -archivePath "$PWD/build-ios-release/Pangaea-mobile.xcarchive" \
+    -archivePath "$PWD/build/ios-device-release/Pangaea-mobile.xcarchive" \
     -allowProvisioningUpdates \
     archive
-~~~
+```
 
-The archive command uses Xcode's Release configuration and automatic signing. It may ask Xcode to create or update provisioning profiles for the selected team. Resolve signing/capability errors in the local Apple Developer account; never add a profile or signing key to Git.
+Xcode may ask to create/update provisioning profiles for the selected team. Resolve signing/capability errors in the local Apple Developer account; never add a profile or key to Git.
 
-Check the archive exists and inspect it in Xcode Organizer before export:
+Check the archive and inspect it in Organizer if needed:
 
-~~~bash
-test -d build-ios-release/Pangaea-mobile.xcarchive
-open build-ios-release/Pangaea-mobile.xcarchive
-~~~
+```bash
+test -d build/ios-device-release/Pangaea-mobile.xcarchive
+open build/ios-device-release/Pangaea-mobile.xcarchive
+```
+
+Opening Organizer is an occasional release-validation step, not part of everyday Qt Creator work.
 
 ## Export and verify the App Store IPA
 
-Create a local ExportOptions file in the ignored build directory. Replace the Team ID with the value configured above:
+Create a local ExportOptions file inside the ignored build directory. Replace the Team ID:
 
-~~~bash
-cat > build-ios-release/ExportOptions.plist <<EOF
+```bash
+cat > build/ios-device-release/ExportOptions.plist <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -116,7 +148,7 @@ cat > build-ios-release/ExportOptions.plist <<EOF
     <key>signingStyle</key>
     <string>automatic</string>
     <key>teamID</key>
-    <string>$PANGAEA_IOS_TEAM_ID</string>
+    <string>YOUR_TEAM_ID</string>
     <key>stripSwiftSymbols</key>
     <true/>
     <key>uploadSymbols</key>
@@ -127,42 +159,42 @@ EOF
 
 xcodebuild \
     -exportArchive \
-    -archivePath "$PWD/build-ios-release/Pangaea-mobile.xcarchive" \
-    -exportOptionsPlist "$PWD/build-ios-release/ExportOptions.plist" \
-    -exportPath "$PWD/build-ios-release/export" \
+    -archivePath "$PWD/build/ios-device-release/Pangaea-mobile.xcarchive" \
+    -exportOptionsPlist "$PWD/build/ios-device-release/ExportOptions.plist" \
+    -exportPath "$PWD/build/ios-device-release/export" \
     -allowProvisioningUpdates
 
-find build-ios-release/export -maxdepth 1 -name '*.ipa' -print
-~~~
+find build/ios-device-release/export -maxdepth 1 -name '*.ipa' -print
+```
 
-Verify the exact exported artifact:
+Verify the exported artifact (adjust the filename if Xcode chose another):
 
-~~~bash
-bash deploy_ios/verify_ipa.sh build-ios-release/export/Pangaea-mobile.ipa
-~~~
+```bash
+bash deploy_ios/verify_ipa.sh build/ios-device-release/export/Pangaea-mobile.ipa
+```
 
-The verifier checks the IPA structure, bundle identifier, executable, arm64 device architecture, and code signature. It does not submit the app to Apple or guarantee App Store review acceptance.
+The verifier checks IPA structure, bundle identifier, executable, arm64 device architecture, and code signature. It does not submit the app or guarantee App Store review acceptance.
 
 ## Manual App Store Connect upload
 
-1. Sign in to [App Store Connect](https://appstoreconnect.apple.com/) using the account authorized for the app.
-2. Open the Pangaea app record and confirm the target version/build and required store metadata are ready.
-3. Upload the exported IPA using Apple's Transporter app, or use Xcode Organizer's Distribute App flow for the same archive.
-4. Wait for App Store Connect processing to finish. Review any processing or validation errors and resolve them in the project or signing configuration.
-5. Select the processed build for the intended version in App Store Connect. Complete the remaining metadata, compliance, and review submission steps manually.
+1. Sign in to [App Store Connect](https://appstoreconnect.apple.com/) using the authorized account.
+2. Open the Pangaea app record and confirm the target version/build and store metadata.
+3. Upload the IPA using Apple's Transporter app, or use Xcode Organizer's **Distribute App** flow for the archive.
+4. Wait for App Store Connect processing and resolve any validation errors.
+5. Select the processed build for the intended version and complete metadata, compliance, and review submission manually.
 
 Uploading, publishing, and automating App Store Connect interaction are outside this build task. Do not store App Store Connect credentials or API keys in the repository.
 
 ## Acceptance record
 
 Record in [the roadmap](ROADMAP.md) and [the engineering handoff](../HANDOFF.md):
-
-- branch and exact dev base commit;
-- macOS, Xcode, iOS SDK, Qt iOS kit, CMake, and compiler versions;
-- exact clean Debug and Release configure/build commands;
+- branch and exact `dev` base commit;
+- macOS, Xcode, iOS SDK, Qt Creator, Qt iOS kit, CMake, and compiler versions;
+- clean Debug/Release configure and build commands;
 - Debug device model/iOS version and launch/debugging result;
-- archive path and Xcode Organizer validation result;
-- IPA path, verify_ipa.sh output, bundle identifier, architecture, and Team ID;
-- any remaining manual signing or export steps.
+- archive path and Organizer validation result;
+- IPA path, verifier output, bundle identifier, architecture, and Team ID;
+- whether Simulator support was added and validated or remains unavailable;
+- remaining manual signing/export steps.
 
-Do not mark iOS complete until both Debug device usability and the signed Release archive/export have been checked on the designated Mac.
+Do not mark iOS complete until Debug device usability and the signed Release archive/export have been checked on the designated Mac.

@@ -4,8 +4,8 @@
 
 **Updated:** 2026-12-16  
 **Integration branch:** `dev`  
-**Active topic branch:** `feature/linux-clean-build`  
-**Base:** `dev` at `0b29f5ce2c29221bde446d802a8c6502744314ba`
+**Active topic branch:** `feature/ios-clean-build`  
+**Base:** `dev` at `1f13175540d5528cdef5733d60a7b5db48d60e71`
 
 ## Current status
 
@@ -34,7 +34,15 @@ A source-level search was also made for selected Qt APIs introduced after 6.7; n
 
 Owner runtime verification confirms the original CP100FX Mock failure is resolved and all five tested device families listed above work. The change is ready for squash merge into `dev`. The coding agent did not run a Qt build or `qmllint`; repeat runtime verification from a clean checkout of integrated `dev` after merge.
 
-## Current priority: Task 1.3 — Linux clean-checkout builds
+## Current priority: Task 1.5 — iOS clean-checkout builds
+
+Work is active on `feature/ios-clean-build`, based on `dev` at `1f13175540d5528cdef5733d60a7b5db48d60e71`. The branch contains iOS CMake configuration checks, a custom Info.plist, an IPA verifier, and the Qt Creator/Xcode build guide. These are source/documentation changes only: no iOS build, device launch, Archive, IPA export, or signing validation has yet been run on macOS.
+
+Qt Creator is the intended daily IDE for editing, configuring, building, deploying, and debugging. Xcode remains mandatory as the Apple toolchain and is needed for one-time account/device setup and release archive/export operations. CMake selects separate SoX library paths for `iphoneos` and `iphonesimulator`; only the device archive is currently tracked, so Simulator builds are explicitly blocked until a compatible Simulator library or XCFramework is supplied. The deployment target defaults to iOS 17.0, while the official minimum iOS/device policy remains open (Q-03).
+
+See [iOS build and release](docs/IOS_BUILD.md). Next action: validate the documented iOS Device Debug build and launch in Qt Creator on the designated Apple Silicon Mac, then complete Release Archive/IPA export and record actual toolchain versions and results.
+
+## Previous priority: Task 1.3 — Linux clean-checkout builds
 
 Owner-reported Linux validation on Ubuntu 24.04 with Qt 6.12.1: Debug and Release builds both complete successfully. Release CQtDeployer deployment completes, and both existing package outputs are generated in the expected `deploy_linux/artifacts/` directory. Disposable deployment and Debian staging remain under the build directory. After the latest CMake changes, the earlier QTP0001/QTP0004 and missing `Qt6::Bluetooth` / `Qt6::SerialPort` configure warnings are no longer reported; only QML type-metadata (`.qmltypes`) warnings remain. These warnings have not yet been diagnosed and should be tracked separately from the successful build/deployment result.
 
