@@ -11,7 +11,10 @@ The product targets macOS, Windows, Linux, Android, and iOS. The current desktop
 - `WavConverterLib/` — converter library.
 - `WavConverterShell/` — desktop converter shell (not added for Android/iOS by the root CMake configuration).
 - `tests/Backend/` — backend Qt Test sources; currently not enabled by the root build.
-- `deploy_*/` — platform packaging inputs and deployment payloads.
+- `deploy_*/` — platform packaging inputs and deployment assets.
+- `deploy_windows/resources/` — tracked Windows installer resources, including the x64 VC++ redistributable and installer artwork.
+- `deploy_windows/bin/` — generated Windows installer output (ignored by Git).
+- The Windows application Release staging directory is `<build-dir>/bin/release` and can be safely removed between builds.
 
 ## Supported product targets and Qt baseline
 
@@ -21,7 +24,7 @@ The product targets macOS, Windows, Linux, Android, and iOS. The current desktop
 - **iOS:** App Store distribution.
 - **Qt:** 6.12.1 is the current baseline except for the macOS compatibility target above. Mobile Qt versions may be raised to meet store requirements.
 
-The product aims to run on older devices where reasonable, without excessive complexity or compromises to maintainability. See [Platform support](docs/PLATFORM_SUPPORT.md) for details and validation status.
+The product aims to run on older devices where reasonable, without excessive complexity or compromises to maintainability. See [Platform support](docs/PLATFORM_SUPPORT.md) for details and validation status. Windows clean-build and packaging instructions are in [Windows build and release](docs/WINDOWS_BUILD.md).
 
 ## Build baseline visible in source
 

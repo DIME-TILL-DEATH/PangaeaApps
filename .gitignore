@@ -1,16 +1,15 @@
-#desktop_bundle_output/release/*
 build/*
-PangaeaBackend/build/*
-PangaeaFrontend/build/*
-PangaeaFrontend/version.rc
-shared_libs/*
-deploy_android/*
+
 deploy_linux/debian_deploy/*
 deploy_linux/app/*
+
+# Generated Windows installer output; CMake recreates this directory.
+deploy_windows/bin/*
+
+# Legacy Windows staging files from the previous deploy_windows/release layout.
 deploy_windows/release/*
 deploy_windows/installer_script.iss
-deploy_mac/dmg_content/*
-WavConverterShell/output_bin/*
+
 *.exe
 *.zip
 *.deb

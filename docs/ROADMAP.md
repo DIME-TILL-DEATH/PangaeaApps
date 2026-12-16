@@ -4,7 +4,7 @@ This roadmap tracks agreed implementation work. Completion requires recorded evi
 
 ## Task 1 — Reproducible clean-checkout builds on all target platforms
 
-**Status:** In progress — Windows, Linux, Android, and iOS; macOS acceptance complete on the feature branch  
+**Status:** In progress — Linux, Android, and iOS acceptance remain; macOS and Windows acceptance are owner-confirmed on their feature branches. Integration into `dev` and post-integration validation remain required.  
 
 **Integration target:** `dev`  
 **Release source:** `main`  
@@ -46,15 +46,18 @@ Task-wide completion requires all five platform sub-tasks to pass both configura
 ### 1.2 Windows
 
 **Build host:** Dedicated PC running Windows 10 version 1809  
-**Qt:** 6.12.1
+**Qt:** 6.12.1  
+**Release architecture:** x64; local Microsoft Visual C++ x64 Redistributable supplied from EgoApp or by the owner.
 
-- [ ] Clean-checkout Debug build.
-- [ ] Launch and verify the Debug application on Windows; confirm debugging is usable.
-- [ ] Clean-checkout Release build and deployment of required dependencies.
-- [ ] Reproduce the EgoApp Windows packaging flow, including Inno Setup, and generate the same installer type(s).
-- [ ] No code-signing or installer-signing step is required.
-- [ ] Verify installer contents and perform an installation/launch check.
-- [ ] Document prerequisites and repeatable commands.
+- [x] Clean-checkout Debug build.
+- [x] Launch and verify the Debug application on Windows; confirm debugging is usable.
+- [x] Clean-checkout Release build and deployment of required dependencies.
+- [x] Reproduce the EgoApp Windows packaging flow, including Inno Setup, and generate the same installer type(s).
+- [x] No code-signing or installer-signing step is required.
+- [x] Verify installer contents and perform an installation/launch check.
+- [x] Document prerequisites and repeatable commands.
+
+**Owner-reported acceptance:** All Task 1.2 checks above are complete on the designated Windows PC. A later follow-up separates the generated payload under the CMake build directory's `bin/` from the local redistributable in `resources/`; that layout has its own focused recheck documented in [WINDOWS_BUILD.md](WINDOWS_BUILD.md).
 
 ### 1.3 Linux
 

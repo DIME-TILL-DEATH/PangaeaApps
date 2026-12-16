@@ -55,7 +55,7 @@ elseif(IOS)
 elseif(WIN32)
     configure_file(
       ${CMAKE_CURRENT_SOURCE_DIR}/version.rc.in
-      ${CMAKE_CURRENT_SOURCE_DIR}/version.rc
+      ${CMAKE_CURRENT_BINARY_DIR}/version.rc
       @ONLY)
 
     project(Pangaea-desktop VERSION ${MY_PRODUCT_NUMBER}.${MY_PRODUCT_VERSION}.${MY_BUILD_NUMBER}.1 LANGUAGES CXX)
@@ -64,7 +64,7 @@ elseif(WIN32)
 
     set(PLATFORM_SPECIFIC_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/Desktop/icons/icon.rc
-        ${CMAKE_CURRENT_SOURCE_DIR}/version.rc
+        ${CMAKE_CURRENT_BINARY_DIR}/version.rc
     )
 
     qt6_add_resources(RCC_FILES
@@ -219,30 +219,97 @@ else()
     add_subdirectory(Desktop)
 
     if(WIN32)
-        if(CMAKE_BUILD_TYPE STREQUAL "Release")
-            set(DEPLOY_PATH ${PROJECT_SOURCE_DIR}/../deploy_windows/)
+        set_target_properties(${PROJECT_NAME} PROPERTIES WIN32_EXECUTABLE TRUE)
 
-            add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
-                    COMMAND ${CMAKE_COMMAND} -E copy
-                    "${CMAKE_BINARY_DIR}/PangaeaFrontend/Pangaea-desktop.exe"
-                    "${DEPLOY_PATH}/release/Pangaea-desktop.exe")
+        if(PANGAEA_ENABLE_WINDOWS_RELEASE_PACKAGING
+           AND (CMAKE_BUILD_TYPE STREQUAL "Release" OR CMAKE_CONFIGURATION_TYPES))
+            if(CMAKE_GENERATOR_PLATFORM)
+                set(_PANGAEA_WINDOWS_PLATFORM "${CMAKE_GENERATOR_PLATFORM}")
+            elseif(CMAKE_VS_PLATFORM_NAME)
+                set(_PANGAEA_WINDOWS_PLATFORM "${CMAKE_VS_PLATFORM_NAME}")
+            else()
+                set(_PANGAEA_WINDOWS_PLATFORM "${CMAKE_SYSTEM_PROCESSOR}")
+            endif()
+            string(TOLOWER "${_PANGAEA_WINDOWS_PLATFORM}" _PANGAEA_WINDOWS_PLATFORM)
+            if(_PANGAEA_WINDOWS_PLATFORM MATCHES "^(x64|amd64|x86_64)$")
+                set(PANGAEA_INNO_ARCHITECTURE "x64")
+            else()
+                message(FATAL_ERROR
+                    "Unsupported Windows target architecture '${_PANGAEA_WINDOWS_PLATFORM}'. "
+                    "The current Pangaea Windows installer supports x64 only."
+                )
+            endif()
 
-            add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
-                    COMMAND ${CMAKE_COMMAND} -E copy_directory
-                    "${PROJECT_SOURCE_DIR}/docs"
-                    "${DEPLOY_PATH}/release/docs/")
+            find_program(ISCC_EXECUTABLE NAMES ISCC ISCC.exe REQUIRED)
 
+            set(DEPLOY_PATH "${PROJECT_SOURCE_DIR}/../deploy_windows")
+            set(PANGAEA_RESOURCES_PATH "${DEPLOY_PATH}/resources")
+            set(PANGAEA_VC_REDIST_NAME "vc_redist.x64.exe")
+            set(_PANGAEA_DEFAULT_VC_REDIST_PATH
+                "${PANGAEA_RESOURCES_PATH}/${PANGAEA_VC_REDIST_NAME}")
+            # Migrate the previous default cache path from deploy_windows/release
+            # while preserving any explicitly configured external path.
+            if(NOT DEFINED PANGAEA_VC_REDIST_PATH
+               OR PANGAEA_VC_REDIST_PATH STREQUAL "${DEPLOY_PATH}/release/${PANGAEA_VC_REDIST_NAME}")
+                set(PANGAEA_VC_REDIST_PATH "${_PANGAEA_DEFAULT_VC_REDIST_PATH}"
+                    CACHE FILEPATH "Path to the Microsoft Visual C++ x64 redistributable" FORCE)
+            else()
+                set(PANGAEA_VC_REDIST_PATH "${PANGAEA_VC_REDIST_PATH}"
+                    CACHE FILEPATH "Path to the Microsoft Visual C++ x64 redistributable")
+            endif()
+            if(NOT EXISTS "${PANGAEA_VC_REDIST_PATH}")
+                message(FATAL_ERROR
+                    "The Windows installer requires ${PANGAEA_VC_REDIST_NAME}. "
+                    "Place it in deploy_windows/resources or set PANGAEA_VC_REDIST_PATH "
+                    "to its absolute path."
+                )
+            endif()
+            get_filename_component(_PANGAEA_VC_REDIST_FILENAME "${PANGAEA_VC_REDIST_PATH}" NAME)
+            if(NOT _PANGAEA_VC_REDIST_FILENAME STREQUAL "${PANGAEA_VC_REDIST_NAME}")
+                message(FATAL_ERROR
+                    "PANGAEA_VC_REDIST_PATH must point to a file named ${PANGAEA_VC_REDIST_NAME}."
+                )
+            endif()
+            if(NOT IS_DIRECTORY "${DEPLOY_PATH}/resources")
+                message(FATAL_ERROR "Missing tracked Windows installer resources: ${DEPLOY_PATH}/resources")
+            endif()
+
+            file(MAKE_DIRECTORY
+                "${PANGAEA_WINDOWS_OUTPUT_DIR}"
+                "${PANGAEA_WINDOWS_RELEASE_DIR}"
+                "${DEPLOY_PATH}/bin"
+            )
+            set_target_properties(${PROJECT_NAME} PROPERTIES
+                RUNTIME_OUTPUT_DIRECTORY_RELEASE "${PANGAEA_WINDOWS_RELEASE_DIR}"
+                PDB_OUTPUT_DIRECTORY_RELEASE "${PANGAEA_WINDOWS_RELEASE_DIR}"
+            )
+            if(TARGET IrConverter)
+                add_dependencies(${PROJECT_NAME} IrConverter)
+            else()
+                message(FATAL_ERROR "The Windows Release package requires the IrConverter target.")
+            endif()
+
+            set(PANGAEA_INNO_SETUP_ICON "${DEPLOY_PATH}/resources/pangaea_amt.ico")
+            set(PANGAEA_INNO_WIZARD_IMAGE "${DEPLOY_PATH}/resources/logo.bmp")
             configure_file(
-              ${DEPLOY_PATH}/template_script.iss
-              ${DEPLOY_PATH}/installer_script.iss
-              @ONLY)
+                "${DEPLOY_PATH}/template_script.iss"
+                "${PANGAEA_WINDOWS_OUTPUT_DIR}/installer_script.iss"
+                @ONLY
+            )
 
             add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
-                    COMMAND ${WINDEPLOYQT_EXECUTABLE} "${DEPLOY_PATH}/release/Pangaea-desktop.exe"
-                                        --qmldir "${PROJECT_SOURCE_DIR}/Desktop/qml")
-
-            add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
-                    COMMAND ISCC.exe "/O${DEPLOY_PATH}/bin" "${DEPLOY_PATH}/installer_script.iss")
+                COMMAND "$<$<CONFIG:Release>:${CMAKE_COMMAND}>" -E copy_directory
+                    "${PROJECT_SOURCE_DIR}/docs"
+                    "${PANGAEA_WINDOWS_RELEASE_DIR}/docs/"
+                COMMAND "$<$<CONFIG:Release>:${WINDEPLOYQT_EXECUTABLE}>"
+                    "$<TARGET_FILE:${PROJECT_NAME}>"
+                    --qmldir "${PROJECT_SOURCE_DIR}/Desktop/qml"
+                COMMAND "$<$<CONFIG:Release>:${ISCC_EXECUTABLE}>"
+                    "/O${DEPLOY_PATH}/bin"
+                    "${PANGAEA_WINDOWS_OUTPUT_DIR}/installer_script.iss"
+                COMMENT "Deploying Pangaea and creating the Windows installer"
+                VERBATIM
+            )
         endif()
     endif()
 

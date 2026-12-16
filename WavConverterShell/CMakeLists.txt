@@ -54,20 +54,24 @@ target_link_libraries(${PROJECT_NAME} PUBLIC
 )
 
 if(WIN32)
-    set_target_properties(${PROJECT_NAME} PROPERTIES
-        WIN32_EXECUTABLE TRUE
-    )
+    set_target_properties(${PROJECT_NAME} PROPERTIES WIN32_EXECUTABLE TRUE)
 
-    if(${CMAKE_BUILD_TYPE} STREQUAL "Release")
-        add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
-                COMMAND ${CMAKE_COMMAND} -E copy
-                "${CMAKE_BINARY_DIR}/WavConverterShell/IrConverter.exe"
-                "${PROJECT_SOURCE_DIR}/../deploy_windows/release/IrConverter.exe")
+    if(PANGAEA_ENABLE_WINDOWS_RELEASE_PACKAGING
+       AND (CMAKE_BUILD_TYPE STREQUAL "Release" OR CMAKE_CONFIGURATION_TYPES))
+        set(_PANGAEA_WINDOWS_DEPLOY_PATH "${PANGAEA_WINDOWS_RELEASE_DIR}")
+        set_target_properties(${PROJECT_NAME} PROPERTIES
+            RUNTIME_OUTPUT_DIRECTORY_RELEASE "${_PANGAEA_WINDOWS_DEPLOY_PATH}"
+            PDB_OUTPUT_DIRECTORY_RELEASE "${_PANGAEA_WINDOWS_DEPLOY_PATH}"
+        )
 
         add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
-                COMMAND ${WINDEPLOYQT_EXECUTABLE} "${PROJECT_SOURCE_DIR}/../deploy_windows/release/IrConverter.exe"
-                                    --qmldir "${PROJECT_SOURCE_DIR}/")
-        endif()
+            COMMAND "$<$<CONFIG:Release>:${WINDEPLOYQT_EXECUTABLE}>"
+                "$<TARGET_FILE:${PROJECT_NAME}>"
+                --qmldir "${PROJECT_SOURCE_DIR}"
+            COMMENT "Deploying IrConverter Qt dependencies"
+            VERBATIM
+        )
+    endif()
 endif()
 
 if(APPLE)

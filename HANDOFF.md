@@ -4,8 +4,8 @@
 
 **Updated:** 2026-12-16  
 **Integration branch:** `dev`  
-**Active topic branch:** `fix/qt67-qml-compatibility`  
-**Base:** `dev` at `dd9d102c34970861835ece65abbe705a7f78a9d4`
+**Active topic branch:** `feature/windows-clean-build`  
+**Base:** `dev` at `cc66334189430e058a0271d3cb8eb5cd2c4a2f08`
 
 ## Current status
 
@@ -22,7 +22,8 @@
 - Owner-reported macOS validation (2026-12-16): Debug build and launch, Release build, universal architecture and macOS 11 checks, both signed package types, signing verification, notarization (`Accepted`), stapling, package/Gatekeeper checks, installation, runtime verification, and final icon presence all passed. See [macOS build and release](docs/macOS_BUILD.md).
 - Qt 6.7.3 CP100FX Mock startup compatibility fix is functionally validated by the owner: CP100FX, CP100FX-S, CP16 Legacy, CP16 Modern, and LA3 interfaces/modules work. The original `MouseArea.focusPolicy` error and cascading type-load failures are absent from the supplied log. See [Qt/QML compatibility](docs/QML_QT_COMPATIBILITY.md).
 - Separate residual runtime log issues are explicitly deferred until the currently agreed tasks are completed: `ParameterDial.qml` reports `ReferenceError: module is not defined`; Qt Quick Layouts reports recursive rearrangement; CP16 Legacy reports out-of-range pen width; CP16 Modern reports missing-font/fallback messages; macOS text-services messages also remain. These are not included in the Qt 6.7.3 import fix and require separate investigation.
-- Remaining Task 1 platforms: Windows, Linux, Android, and iOS. macOS must be revalidated from a clean checkout of integrated `dev` after this branch is squash-merged.
+- Remaining Task 1 platform acceptance: Linux, Android, and iOS. macOS and Windows acceptance are owner-confirmed on their feature branches; the Windows output-layout follow-up needs a focused Release/installer recheck. Each platform still requires the documented clean-checkout validation from integrated `dev` after squash merge.
+- Windows Task 1.2 clean Debug/Release builds and installer acceptance have been owner-confirmed successful on the designated Windows 10 version 1809 PC with Qt 6.12.1. The follow-up output-layout change stages application files under the selected build directory's `bin/release`, writes the installer to `deploy_windows/bin`, and embeds the tracked `deploy_windows/resources/vc_redist.x64.exe` directly without copying it into the disposable staging area. The new path layout still requires one owner-side Release/installer recheck. No Windows signing is required.
 
 ## Completed: Qt 6.7.3 desktop QML compatibility
 
@@ -41,7 +42,7 @@ The agreed workflow is to work on each platform in its own short-lived branch cr
 | Platform | Build environment | Qt | Required Release result |
 |---|---|---:|---|
 | macOS | Apple Silicon Mac | 6.7.3 | Universal arm64 + x86_64 app and bundled dynamic libraries; inspect every Mach-O; Developer ID, Hardened Runtime, notarization, stapling, and EgoApp-equivalent packages |
-| Windows | Windows 10 1809 PC | 6.12.1 | EgoApp-equivalent deployment and Inno Setup installer; no signing |
+| Windows | Windows 10 1809 PC | 6.12.1 | x64 EgoApp-equivalent deployment and Inno Setup installer; tracked VC++ redistributable in `deploy_windows/resources`; no signing |
 | Linux | Ubuntu 24.04 PC | 6.12.1 | EgoApp-equivalent dependency preparation and all current package formats; no signing |
 | Android | Ubuntu 24.04 PC | 6.12.1 | One signed AAB containing armeabi-v7a and arm64-v8a; no separate APKs |
 | iOS | Same Apple Silicon Mac with Xcode | 6.12.1 | Signed Xcode Archive, exported distribution package, and Markdown App Store Connect upload instructions |
