@@ -15,8 +15,6 @@ This guide describes a clean-checkout build on the designated Ubuntu 24.04 host.
 - Android Gradle Plugin: 9.2.1.
 - CMake: 3.21.1 or newer; Ninja and Android platform-tools (`adb`) are required.
 
-On Windows hosts, keep the checkout and build directory close to the drive root (for example, `D:/b/Pangaea`). Qt's nested multi-ABI build directories can otherwise produce object paths close to or beyond CMake's safe path-length limit.
-
 Install the Qt Android kits and Android SDK/NDK components using the Qt Maintenance Tool / Android SDK Manager. Configure the environment for the current shell:
 
 ```bash
@@ -107,7 +105,6 @@ Some diagnostics are not safe to silence without further investigation:
 - The `Qt6::CorePrivate` warning is expected while the Android backend links Qt private APIs. It means compatibility is tied to the exact Qt build; audit whether the dependency can be removed, but do not hide the warning.
 - QML import-resolution messages for `QtQuick.Controls.Styles`, `Pages`, and `CppObjects` may come from Qt Creator's language server scanning inactive Desktop QML files. Confirm their source and import context before changing imports or code.
 - Java deprecation notes should be investigated with `-Xlint:deprecation`. Legacy system-UI flags in the custom Android activity are part of the planned edge-to-edge review.
-- CMake object-path warnings on Windows are caused by the deeply nested checkout/build path combined with Qt's multi-ABI sub-build directories. Use a short build root.
 - JDK restricted-native-access warnings originate in `apksigner`'s Conscrypt dependency and Gradle's native-platform library, not in application source. The Gradle configuration-cache line is an optional performance suggestion, not a build warning.
 
 Do not suppress these diagnostics globally. Resolve project-owned configuration issues and track toolchain/private-API investigations separately.
@@ -123,6 +120,6 @@ For each clean-checkout run, record:
 - Debug APK path, device model/Android version, installation and launch result;
 - Release AAB path, signing verification output, and ABI verification output.
 
-The owner reports successful Debug and Release builds from Qt Creator on Windows and reports that the Release AAB signing/build step completed. The exact AAB still requires independent signature and ABI-content verification with `deploy_android/verify_aab.sh`. The designated clean-checkout acceptance host remains Ubuntu 24.04, so repeat both configurations there before closing the build task. Device UI/touch acceptance remains open due to the Honor Magic 8 Pro insets issue. Google Play upload/publication remains a manual release step.
+The owner reports successful Debug and Release builds from Qt Creator on Windows and successful generation of the Release AAB. The owner has inspected the AAB and confirmed that both `armeabi-v7a` and `arm64-v8a` native-library directories are present. Signature verification with `deploy_android/verify_aab.sh` remains outstanding. The designated clean-checkout build host is Ubuntu 24.04; repeat both configurations there before closing the build task. Device UI/touch acceptance remains open due to the Honor Magic 8 Pro insets issue. Google Play upload/publication remains a manual release step.
 
 The current `MainActivity.java` enables edge-to-edge and applies a manually calculated bottom inset to the Android content view. The top display-cutout/status inset is not handled there. See the follow-up investigation in [the roadmap](ROADMAP.md); do not treat the current behavior as a completed edge-to-edge implementation.

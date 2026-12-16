@@ -77,11 +77,12 @@ Task-wide completion requires all five platform sub-tasks to pass both configura
 **Build host:** Ubuntu 24.04 Linux PC  
 **Qt:** 6.12.1
 
-**Implementation baseline (feature branch):** Debug uses the selected Qt Android Kit ABI; Release explicitly packages `armeabi-v7a` and `arm64-v8a`. ABI-specific native-library checks/linking, pinned Android OpenSSL source, and Qt 6.12-compatible Gradle/AGP versions are implemented. See [Android build and release](ANDROID_BUILD.md). Release/device acceptance and artifact verification remain open.
+**Implementation baseline:** Debug uses the selected Qt Android Kit ABI; Release explicitly packages `armeabi-v7a` and `arm64-v8a`. ABI-specific native-library checks/linking, pinned Android OpenSSL source, and Qt 6.12-compatible Gradle/AGP versions are implemented. See [Android build and release](ANDROID_BUILD.md). The owner reports successful Debug and Release builds from Qt Creator on Windows and has inspected the generated AAB, confirming native libraries for both required ABIs. Clean-checkout acceptance on the designated Ubuntu 24.04 host, signature verification, and device UI acceptance remain open.
 
 - [x] Debug build completed successfully (owner-reported).
-- [x] Release build completed successfully and a signed AAB was generated (owner-reported, Windows/Qt Creator build; clean-checkout acceptance is still pending).
-- [ ] Verify the generated AAB signature and inspect its contents to confirm both `base/lib/armeabi-v7a/` and `base/lib/arm64-v8a/` native libraries are present. Run `deploy_android/verify_aab.sh` against the exact generated artifact.
+- [x] Release build completed successfully and a signed AAB was generated (owner-reported, Windows/Qt Creator build).
+- [x] Inspect the generated AAB and confirm native libraries are present under both `base/lib/armeabi-v7a/` and `base/lib/arm64-v8a/` (owner-verified).
+- [ ] Verify the generated AAB signature with `deploy_android/verify_aab.sh` against the exact artifact.
 - [ ] Repeat Debug and Release from a clean checkout on the designated Ubuntu 24.04 host, recording the exact Qt kits and toolchain versions.
 - [ ] Verify the Debug application UI and touch interaction on a supported ARM Android device; confirm debugging is usable.
 - [ ] Separate per-ABI APKs are not required.
@@ -90,11 +91,12 @@ Task-wide completion requires all five platform sub-tasks to pass both configura
 
 **Follow-up: Android build-warning cleanup and Qt kit consistency:**
 
+The owner intends to perform the clean Android build on Ubuntu 24.04. Windows-specific long-path concerns are therefore not part of the Android acceptance criteria.
+
 - [ ] Reconfigure both Android ABI kits and investigate the missing `Qt6TaskTree` dependency reported while loading `Qt6QmlAssetDownloaderPrivate`. Determine whether the component is required by this project or is an incomplete/optional Qt installation component; do not suppress the warning without establishing that.
 - [ ] Audit the Android `Qt6::CorePrivate` dependency and private-header usage. Remove it only if the Android serial implementation no longer requires private Qt APIs; otherwise document the exact Qt-version coupling and keep the warning visible.
 - [ ] Review Qt Creator QML Language Server diagnostics for `QtQuick.Controls.Styles`, `Pages`, and `CppObjects`. Separate diagnostics from inactive Desktop QML files from genuine Mobile import errors; correct import paths or obsolete imports where confirmed.
 - [ ] Run Android Java compilation with deprecation diagnostics enabled and identify the deprecated API call sites (including legacy system-UI flags in `MainActivity.java`); address these as part of the relevant Android compatibility work.
-- [ ] Keep Android build directories short on Windows hosts. The nested multi-ABI object paths can exceed CMake's safe object-path length when the checkout/build root is deeply nested.
 
 **Follow-up: Android edge-to-edge and device insets (after Task 1 platform build acceptance):**
 

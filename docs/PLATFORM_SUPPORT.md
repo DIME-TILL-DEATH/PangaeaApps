@@ -70,7 +70,7 @@ CMake sets target SDK 36 and minimum SDK 28. Debug targets the ABI of the select
 
 The Android Gradle template is aligned with Qt 6.12's documented Gradle 9.5.1 / Android Gradle Plugin 9.2.1 toolchain. The build guide documents Qt 6.12.1, JDK 21, Android SDK/NDK prerequisites, Debug APK installation, Release AAB signing through local environment variables, and artifact verification.
 
-The owner reports that the Android Debug build succeeds. On the Honor Magic 8 Pro, the current UI overlaps the camera/status-bar area, the navigation-bar region is white, and touch coordinates appear vertically offset. The custom `MainActivity.java` applies edge-to-edge mode and manually pads only the bottom content inset; the cause is not yet confirmed. Release build, signed multi-ABI AAB verification, and Android UI/insets acceptance remain open. Store upload/publication remains manual and out of scope.
+The owner reports successful Debug and Release builds from Qt Creator on Windows and confirms by inspecting the generated AAB that native libraries for both `armeabi-v7a` and `arm64-v8a` are present. AAB signature verification and clean-checkout Debug/Release validation on the designated Ubuntu 24.04 host remain open. On the Honor Magic 8 Pro, the current UI overlaps the camera/status-bar area, the navigation-bar region is white, and touch coordinates appear vertically offset. The custom `MainActivity.java` applies edge-to-edge mode and manually pads only the bottom content inset; the cause is not yet confirmed. Android UI/insets acceptance remains open. Store upload/publication remains manual and out of scope.
 
 ### iOS
 
