@@ -257,7 +257,7 @@ else()
                 )
             endif()
             get_filename_component(_PANGAEA_VC_REDIST_FILENAME "${PANGAEA_VC_REDIST_PATH}" NAME)
-            if(NOT _PANGAEA_VC_REDIST_FILENAME STREQUAL PANGAEA_VC_REDIST_NAME)
+            if(NOT _PANGAEA_VC_REDIST_FILENAME STREQUAL "${PANGAEA_VC_REDIST_NAME}")
                 message(FATAL_ERROR
                     "PANGAEA_VC_REDIST_PATH must point to a file named ${PANGAEA_VC_REDIST_NAME}."
                 )
