@@ -28,12 +28,12 @@ if(ANDROID)
         "firmwares.qrc"
     )
 
-    # open ssl support
+    # Pin the helper and its prebuilt OpenSSL libraries to an immutable commit.
     include(FetchContent)
     FetchContent_Declare(
         android_openssl
         DOWNLOAD_EXTRACT_TIMESTAMP true
-        URL https://github.com/KDAB/android_openssl/archive/refs/heads/master.zip
+        URL https://github.com/KDAB/android_openssl/archive/b71f1470962019bd89534a2919f5925f93bc5779.zip
     )
     FetchContent_MakeAvailable(android_openssl)
     include(${android_openssl_SOURCE_DIR}/android_openssl.cmake)
@@ -185,7 +185,9 @@ if(ANDROID OR IOS)
     if(ANDROID)
         set_target_properties(${PROJECT_NAME} PROPERTIES
             QT_ANDROID_TARGET_SDK_VERSION 36
-            QT_ANDROID_MIN_SDK_VERSION 28)
+            QT_ANDROID_MIN_SDK_VERSION 28
+            # Explicitly build only the two supported Google Play ARM ABIs.
+            QT_ANDROID_ABIS "armeabi-v7a;arm64-v8a")
     endif()
 
     if(IOS)

@@ -10,6 +10,7 @@ Keep each topic in one primary document. Link to it rather than duplicating deta
 | [ARCHITECTURE.md](ARCHITECTURE.md) | High-level source layout, startup, and execution boundaries |
 | [PLATFORM_SUPPORT.md](PLATFORM_SUPPORT.md) | Source-observed platform settings and unresolved support policy |
 | [WINDOWS_BUILD.md](WINDOWS_BUILD.md) | Windows 10 1809 / Qt 6.12.1 clean Debug and Release build, deployment, and installer procedure |
+| [ANDROID_BUILD.md](ANDROID_BUILD.md) | Ubuntu 24.04 / Qt 6.12.1 Android ARM multi-ABI Debug build, signed AAB generation, and verification |
 | [QML_QT_COMPATIBILITY.md](QML_QT_COMPATIBILITY.md) | Qt 6.7.3 QML import/API compatibility notes and validation status |
 | [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md) | Decisions requiring developer confirmation |
 | [ROADMAP.md](ROADMAP.md) | Agreed implementation tasks, platform breakdown, and acceptance criteria |

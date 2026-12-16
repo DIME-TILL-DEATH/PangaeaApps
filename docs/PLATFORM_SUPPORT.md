@@ -29,7 +29,7 @@ The desktop platforms are macOS, Windows, and Linux. Android and iOS are additio
 | macOS | Deployment target 11.0; universal `arm64;x86_64`; desktop QML entry point; Release packaging commands | Owner confirms macOS 11 is required and Qt 6.7.3 is preferred. Complete Debug/Release and distribution acceptance is owner-confirmed on the designated Mac. |
 | Windows | `WIN32` desktop configuration; Release staging writes to `<build-dir>/bin/release`; Inno Setup writes the installer to `deploy_windows/bin`; x64 installer embeds the tracked redistributable from `deploy_windows/resources` | Windows 10 version 1809 is the agreed build host, not yet the declared minimum end-user OS. Windows Release packaging requires the tracked x64 VC++ Redistributable in `deploy_windows/resources` and Inno Setup. |
 | Linux | `LINUX` desktop configuration; Release staging references `deploy_linux` and cqtdeployer-related assets | Supported distribution/version, architectures, and dependency baseline still need confirmation. |
-| Android | Target SDK 36; minimum SDK 28; Android-specific sources and native libraries | Owner confirms ARM-only target policy. Exact ABI package names and minimum tested Android release are not confirmed here. |
+| Android | Target SDK 36; minimum SDK 28; explicit `armeabi-v7a` + `arm64-v8a` target ABIs; ABI-specific OpenMP/SoX libraries; pinned KDAB Android OpenSSL source | Owner confirms ARM-only target policy. Clean Debug/Release, device runtime, signed AAB and package validation remain unverified. |
 | iOS | iOS-specific sources, Info.plist and bundle configuration; USB interface source excluded | Minimum iOS version and device baseline remain to be confirmed. |
 
 ## Build-system baseline
@@ -66,7 +66,11 @@ The frontend Release path copies the executable and docs into `deploy_linux` and
 
 ### Android
 
-CMake currently sets target SDK 36 and minimum SDK 28. The owner confirms ARM-only distribution through Google Play. Release builds currently include manual final steps, including enabling/signing the Android package. Whether these steps can and should be automated in the build pipeline is a future implementation decision; store submission itself should not be assumed to be a CMake responsibility.
+CMake sets target SDK 36 and minimum SDK 28, and explicitly limits the application target to `armeabi-v7a` and `arm64-v8a`. The ABI-specific OpenMP and SoX libraries are checked at configure time, and the selected OpenMP library is linked from the same ABI-specific path that is packaged. The KDAB Android OpenSSL helper is fetched from an immutable commit rather than the moving `master` branch.
+
+The Android Gradle template is aligned with Qt 6.12's documented Gradle 9.5.1 / Android Gradle Plugin 9.2.1 toolchain. The build guide documents Qt 6.12.1, JDK 21, Android SDK/NDK prerequisites, Debug APK installation, Release AAB signing through local environment variables, and artifact verification.
+
+These are source-level build settings only. Clean-checkout Debug/Release builds, launch on a supported ARM device, and verification of the signed multi-ABI AAB must still be completed on the designated Ubuntu 24.04 host. Store upload/publication remains manual and out of scope.
 
 ### iOS
 

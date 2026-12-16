@@ -4,8 +4,8 @@
 
 **Updated:** 2026-12-16  
 **Integration branch:** `dev`  
-**Active topic branch:** `feature/windows-clean-build`  
-**Base:** `dev` at `cc66334189430e058a0271d3cb8eb5cd2c4a2f08`
+**Active topic branch:** `feature/android-clean-checkout`  
+**Base:** `dev` at `27e468bfb414832226bab51cfd4d08921199a4eb`
 
 ## Current status
 
@@ -24,6 +24,7 @@
 - Separate residual runtime log issues are explicitly deferred until the currently agreed tasks are completed: `ParameterDial.qml` reports `ReferenceError: module is not defined`; Qt Quick Layouts reports recursive rearrangement; CP16 Legacy reports out-of-range pen width; CP16 Modern reports missing-font/fallback messages; macOS text-services messages also remain. These are not included in the Qt 6.7.3 import fix and require separate investigation.
 - Remaining Task 1 platform acceptance: Linux, Android, and iOS. macOS and Windows acceptance are owner-confirmed on their feature branches; the Windows output-layout follow-up needs a focused Release/installer recheck. Each platform still requires the documented clean-checkout validation from integrated `dev` after squash merge.
 - Windows Task 1.2 clean Debug/Release builds and installer acceptance have been owner-confirmed successful on the designated Windows 10 version 1809 PC with Qt 6.12.1. The follow-up output-layout change stages application files under the selected build directory's `bin/release`, writes the installer to `deploy_windows/bin`, and embeds the tracked `deploy_windows/resources/vc_redist.x64.exe` directly without copying it into the disposable staging area. The new path layout still requires one owner-side Release/installer recheck. No Windows signing is required.
+- Android Task 1.4 source changes on `feature/android-clean-checkout`: the application target explicitly selects `armeabi-v7a` and `arm64-v8a`; configure-time checks reject missing ABI-specific OpenMP/SoX binaries; OpenMP is linked from the same ABI-specific library that is packaged; Android OpenSSL is pinned to immutable upstream commit `b71f1470962019bd89534a2919f5925f93bc5779`; Gradle/AGP are aligned to 9.5.1/9.2.1. Added `docs/ANDROID_BUILD.md` and `deploy_android/verify_aab.sh`. No Android configure/build/device run or signed AAB has been produced in this environment; roadmap acceptance remains unchecked.
 
 ## Completed: Qt 6.7.3 desktop QML compatibility
 
