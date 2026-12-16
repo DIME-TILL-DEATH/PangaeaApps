@@ -15,62 +15,67 @@ The Windows deployment and installer flow follows the current EgoApp implementat
 
 Use the Qt kit directory and compiler environment actually installed on the build PC; the path above is an example. Run CMake from the matching x64 MSVC developer environment. The build files also support Visual Studio multi-configuration generators; in that case build with `--config Debug` / `--config Release` and omit `CMAKE_BUILD_TYPE`.
 
-The VC++ redistributable is a local build prerequisite, not a required tracked repository binary. It can be copied from the corresponding EgoApp local deployment payload or supplied separately. Place it at `deploy_windows/release/vc_redist.x64.exe`, or pass its absolute path through `PANGAEA_VC_REDIST_PATH` when configuring the Release build. Use the x64 redistributable matching the application architecture.
+The VC++ redistributable is a local build prerequisite, not a tracked repository binary. Copy it from the corresponding EgoApp local deployment payload or obtain the matching x64 installer separately, then place it at `resources/vc_redist.x64.exe`. The Inno Setup script embeds it directly from this persistent resource location; it is never copied into the generated application staging directory. Alternatively, pass its absolute path through `PANGAEA_VC_REDIST_PATH`; the file must still be named `vc_redist.x64.exe`.
 
 ## Clean Debug build
 
 From a clean checkout of the working branch:
 
 ```powershell
-cmake -S . -B build-windows-debug -G Ninja `
+cmake -S . -B build-debug -G Ninja `
   -DCMAKE_BUILD_TYPE=Debug `
   -DCMAKE_PREFIX_PATH="C:/Qt/6.12.1/msvc2022_64" `
   -DPANGAEA_ENABLE_WINDOWS_RELEASE_PACKAGING=OFF
 
-cmake --build build-windows-debug --parallel
+cmake --build build-debug --parallel
 ```
 
-Launch `build-windows-debug/PangaeaFrontend/Pangaea-desktop.exe` (adjust only if the selected generator places the executable elsewhere). Verify that the application starts, can connect to the available test/mock interface, and is usable under the debugger. Debug builds do not run deployment or create an installer.
+Launch `build-debug/PangaeaFrontend/Pangaea-desktop.exe` (adjust only if the selected generator places the executable elsewhere). Verify that the application starts, can connect to the available test/mock interface, and is usable under the debugger. Debug builds do not run deployment or create an installer.
 
 ## Clean Release build and installer
 
 Make sure the VC++ redistributable is available before configuring. For example:
 
 ```powershell
-New-Item -ItemType Directory -Force "deploy_windows/release" | Out-Null
-Copy-Item "C:/path/to/vc_redist.x64.exe" "deploy_windows/release/vc_redist.x64.exe"
+Copy-Item "C:/path/to/vc_redist.x64.exe" "resources/vc_redist.x64.exe"
+```
+
+The generated application payload and installer are kept under `build/bin`. To discard only those generated artifacts without touching local resources or CMake's intermediate build files, remove that directory before rebuilding:
+
+```powershell
+Remove-Item -Recurse -Force "build/bin" -ErrorAction SilentlyContinue
 ```
 
 Configure and build:
 
 ```powershell
-cmake -S . -B build-windows-release -G Ninja `
+cmake -S . -B build -G Ninja `
   -DCMAKE_BUILD_TYPE=Release `
   -DCMAKE_PREFIX_PATH="C:/Qt/6.12.1/msvc2022_64" `
   -DPANGAEA_ENABLE_WINDOWS_RELEASE_PACKAGING=ON
 
-cmake --build build-windows-release --parallel
+cmake --build build --parallel
 ```
 
 Alternatively, provide the redistributable from another location:
 
 ```powershell
-cmake -S . -B build-windows-release -G Ninja `
+cmake -S . -B build -G Ninja `
   -DCMAKE_BUILD_TYPE=Release `
   -DCMAKE_PREFIX_PATH="C:/Qt/6.12.1/msvc2022_64" `
   -DPANGAEA_ENABLE_WINDOWS_RELEASE_PACKAGING=ON `
   -DPANGAEA_VC_REDIST_PATH="C:/path/to/vc_redist.x64.exe"
 ```
 
-The Release build stages these files in `deploy_windows/release`:
+The Release build stages these files in `build/bin/release`:
 
 - `Pangaea-desktop.exe` and its Qt/QML runtime dependencies.
 - `IrConverter.exe` and its Qt/QML runtime dependencies.
 - `WavConverterLib.dll`.
 - Application documentation.
-- The x64 VC++ redistributable, excluded from the installed application payload and embedded as an Inno Setup temporary file.
+- The x64 VC++ redistributable is read directly from `resources/vc_redist.x64.exe` and embedded as an Inno Setup temporary file; it is not copied into `build/bin/release`.
 
-The build runs `windeployqt` for both executables and invokes Inno Setup to create the installer under `deploy_windows/bin`. The installer checks the installed VC++ runtime and installs the bundled redistributable only when the required runtime is missing. It does not install a second copy when a sufficiently recent runtime is already present.
+The build runs `windeployqt` for both executables and invokes Inno Setup to create the installer under `build/bin`. The installer checks the installed VC++ runtime and installs the bundled redistributable only when the required runtime is missing. It does not install a second copy when a sufficiently recent runtime is already present.
 
 ## Validation checklist
 
@@ -83,7 +88,7 @@ Record the actual tool versions and results in `HANDOFF.md` after the owner-side
 - [ ] Release build succeeds.
 - [ ] Both executables have their required Qt/QML dependencies deployed.
 - [ ] `WavConverterLib.dll` is present in the Release staging directory.
-- [ ] Inno Setup completes and produces an installer in `deploy_windows/bin`.
+- [ ] Inno Setup completes and produces an installer in `build/bin`.
 - [ ] Installer contents include Pangaea, IrConverter, deployed dependencies, and documentation; the VC++ redistributable is embedded for prerequisite installation rather than copied into the app directory.
 - [ ] Installation succeeds on Windows 10 version 1809.
 - [ ] Installed Pangaea application launches and the IrConverter workflow starts successfully.
