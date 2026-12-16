@@ -243,26 +243,33 @@ else()
             find_program(ISCC_EXECUTABLE NAMES ISCC ISCC.exe REQUIRED)
 
             set(DEPLOY_PATH "${PROJECT_SOURCE_DIR}/../deploy_windows")
+            set(PANGAEA_RESOURCES_PATH "${PROJECT_SOURCE_DIR}/../resources")
             set(PANGAEA_VC_REDIST_NAME "vc_redist.x64.exe")
             set(PANGAEA_VC_REDIST_PATH
-                "${DEPLOY_PATH}/release/${PANGAEA_VC_REDIST_NAME}"
+                "${PANGAEA_RESOURCES_PATH}/${PANGAEA_VC_REDIST_NAME}"
                 CACHE FILEPATH "Path to the Microsoft Visual C++ x64 redistributable"
             )
             if(NOT EXISTS "${PANGAEA_VC_REDIST_PATH}")
                 message(FATAL_ERROR
                     "The Windows installer requires ${PANGAEA_VC_REDIST_NAME}. "
-                    "Copy it to deploy_windows/release or set PANGAEA_VC_REDIST_PATH "
-                    "to the local Microsoft Visual C++ x64 redistributable."
+                    "Place it in the repository resources directory or set PANGAEA_VC_REDIST_PATH "
+                    "to its absolute path."
+                )
+            endif()
+            get_filename_component(_PANGAEA_VC_REDIST_FILENAME "${PANGAEA_VC_REDIST_PATH}" NAME)
+            if(NOT _PANGAEA_VC_REDIST_FILENAME STREQUAL PANGAEA_VC_REDIST_NAME)
+                message(FATAL_ERROR
+                    "PANGAEA_VC_REDIST_PATH must point to a file named ${PANGAEA_VC_REDIST_NAME}."
                 )
             endif()
             if(NOT IS_DIRECTORY "${DEPLOY_PATH}/resources")
                 message(FATAL_ERROR "Missing tracked Windows installer resources: ${DEPLOY_PATH}/resources")
             endif()
 
-            file(MAKE_DIRECTORY "${DEPLOY_PATH}/release" "${DEPLOY_PATH}/bin")
+            file(MAKE_DIRECTORY "${PANGAEA_WINDOWS_OUTPUT_DIR}" "${PANGAEA_WINDOWS_RELEASE_DIR}")
             set_target_properties(${PROJECT_NAME} PROPERTIES
-                RUNTIME_OUTPUT_DIRECTORY_RELEASE "${DEPLOY_PATH}/release"
-                PDB_OUTPUT_DIRECTORY_RELEASE "${DEPLOY_PATH}/release"
+                RUNTIME_OUTPUT_DIRECTORY_RELEASE "${PANGAEA_WINDOWS_RELEASE_DIR}"
+                PDB_OUTPUT_DIRECTORY_RELEASE "${PANGAEA_WINDOWS_RELEASE_DIR}"
             )
             if(TARGET IrConverter)
                 add_dependencies(${PROJECT_NAME} IrConverter)
@@ -276,29 +283,19 @@ else()
                 @ONLY
             )
 
-            if(NOT PANGAEA_VC_REDIST_PATH STREQUAL "${DEPLOY_PATH}/release/${PANGAEA_VC_REDIST_NAME}")
-                add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
-                    COMMAND "$<$<CONFIG:Release>:${CMAKE_COMMAND}>" -E copy_if_different
-                        "${PANGAEA_VC_REDIST_PATH}"
-                        "${DEPLOY_PATH}/release/${PANGAEA_VC_REDIST_NAME}"
-                    VERBATIM
-                )
-            endif()
-
             add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
                 COMMAND "$<$<CONFIG:Release>:${CMAKE_COMMAND}>" -E copy_directory
                     "${PROJECT_SOURCE_DIR}/docs"
-                    "${DEPLOY_PATH}/release/docs/"
+                    "${PANGAEA_WINDOWS_RELEASE_DIR}/docs/"
                 COMMAND "$<$<CONFIG:Release>:${WINDEPLOYQT_EXECUTABLE}>"
                     "$<TARGET_FILE:${PROJECT_NAME}>"
                     --qmldir "${PROJECT_SOURCE_DIR}/Desktop/qml"
                 COMMAND "$<$<CONFIG:Release>:${ISCC_EXECUTABLE}>"
-                    "/O${DEPLOY_PATH}/bin"
+                    "/O${PANGAEA_WINDOWS_OUTPUT_DIR}"
                     "${DEPLOY_PATH}/installer_script.iss"
                 COMMENT "Deploying Pangaea and creating the Windows installer"
                 VERBATIM
-            )
-        endif()
+            )        endif()
     endif()
 
     if(APPLE)
