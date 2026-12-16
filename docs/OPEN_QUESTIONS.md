@@ -13,7 +13,9 @@ This list tracks only decisions or implementation details that remain unresolved
 | Q-07 | Store submission automation | The current build task ends with a signed Android AAB and, for iOS, a signed Xcode Archive/export plus upload instructions. Automated upload/publication is explicitly out of scope. Any future request to automate store submission should define credentials, approval gates, and exact desired steps. | `docs/PLATFORM_SUPPORT.md`, `HANDOFF.md` |
 | Q-09 | Firmware revisions | Which firmware tags/branches and hardware revisions should be treated as release-validation baselines for each device family? Legacy firmware can be supplied by the owner when needed. | `AGENTS.md`, `docs/AI_CONTEXT.md` |
 
-| Q-10 | iOS Simulator SoX binary | The repository currently contains only `sox_lib/lib.ios/libsox.a`. Confirm its Mach-O platform (device vs Simulator) on macOS and decide whether to build/track a Simulator-specific static library or an XCFramework. Do not link the device archive into a Simulator target even if both use arm64. | `WavConverterLib/CMakeLists.txt`, `docs/IOS_BUILD.md`, `docs/PLATFORM_SUPPORT.md` |\n\n## Confirmed firmware source repositories
+| Q-10 | iOS Simulator SoX binary | The repository currently contains only `sox_lib/lib.ios/libsox.a`. Confirm its Mach-O platform (device vs Simulator) on macOS and decide whether to build/track a Simulator-specific static library or an XCFramework. Do not link the device archive into a Simulator target even if both use arm64. | `WavConverterLib/CMakeLists.txt`, `docs/IOS_BUILD.md`, `docs/PLATFORM_SUPPORT.md` |
+
+## Confirmed firmware source repositories
 
 - [CP100FX](https://github.com/DIME-TILL-DEATH/pangaea_cp100fx)
 - [CP16](https://github.com/DIME-TILL-DEATH/CP16)

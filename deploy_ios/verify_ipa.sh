@@ -24,12 +24,12 @@ fi
 
 shopt -s nullglob
 APP_BUNDLES=("$TMP_DIR"/Payload/*.app)
-if [[ \${#APP_BUNDLES[@]} -ne 1 || ! -d "\${APP_BUNDLES[0]}" ]]; then
+if [[ ${#APP_BUNDLES[@]} -ne 1 || ! -d "${APP_BUNDLES[0]}" ]]; then
     echo "Expected exactly one app bundle under Payload/." >&2
     exit 1
 fi
 
-APP_PATH="\${APP_BUNDLES[0]}"
+APP_PATH="${APP_BUNDLES[0]}"
 INFO_PLIST="$APP_PATH/Info.plist"
 if [[ ! -f "$INFO_PLIST" ]] || ! plutil -lint "$INFO_PLIST"; then
     echo "The exported app has no valid Info.plist." >&2
