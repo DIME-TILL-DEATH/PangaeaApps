@@ -4,8 +4,8 @@
 
 **Updated:** 2026-12-16  
 **Integration branch:** `dev`  
-**Active topic branch:** None  
-**Latest integration:** Android clean-checkout work squash-merged into `dev` as `953e6dbf3a5e62310ae7c6b79f3b1820a34faacf`
+**Active topic branch:** `feature/linux-clean-build`  
+**Base:** `dev` at `0b29f5ce2c29221bde446d802a8c6502744314ba`
 
 ## Current status
 
@@ -33,6 +33,10 @@ A CP100FX Mock-device startup failure was traced to `MouseArea.focusPolicy` bein
 A source-level search was also made for selected Qt APIs introduced after 6.7; no hits were found for `delegateModelAccess`, `safeAreaMargins`, `popupType`, `mutabilityGroup`, `font.variableAxes`, `Accessible.announce`, `accessibleIdentifier`, or `focusReason`. This is a targeted static check, not a complete qmllint or type-metadata validation.
 
 Owner runtime verification confirms the original CP100FX Mock failure is resolved and all five tested device families listed above work. The change is ready for squash merge into `dev`. The coding agent did not run a Qt build or `qmllint`; repeat runtime verification from a clean checkout of integrated `dev` after merge.
+
+## Current priority: Task 1.3 — Linux clean-checkout builds
+
+Linux Release packaging has been updated on `feature/linux-clean-build`: outputs are staged under the build directory, both desktop executables and their Qt/QML dependencies are deployed, and the existing tar.gz and Debian package formats are generated. The Debian package architecture is now derived from the build host instead of being declared `all`. See [Linux build and release](docs/LINUX_BUILD.md). These changes have not yet been built or runtime-validated on the designated Ubuntu 24.04 host. The current agent environment is Debian 13 without Qt 6.12.1 or cqtdeployer and cannot substitute for that acceptance run.
 
 ## Current priority: Task 1 — clean-checkout builds on all five platforms
 

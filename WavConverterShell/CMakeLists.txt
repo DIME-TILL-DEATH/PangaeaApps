@@ -22,7 +22,7 @@ elseif(APPLE)
        "${PROJECT_SOURCE_DIR}/icons/spirit.icns")
 
     set_source_files_properties(${PLATFORM_SPECIFIC_SOURCES} PROPERTIES MACOSX_PACKAGE_LOCATION "Resources")
-elseif(LINUX)
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     project(IrConverter VERSION 1.0.0 LANGUAGES CXX)
 endif()
 
@@ -81,11 +81,3 @@ if(APPLE)
     )
 endif()
 
-if(LINUX)
-    if(${CMAKE_BUILD_TYPE} STREQUAL "Release")
-        add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
-                COMMAND ${CMAKE_COMMAND} -E copy
-                "${CMAKE_BINARY_DIR}/WavConverterShell/IrConverter"
-                "${PROJECT_SOURCE_DIR}/../deploy_linux/app/bin/IrConverter")
-    endif()
-endif()

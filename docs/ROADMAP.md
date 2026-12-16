@@ -61,8 +61,10 @@ Task-wide completion requires all five platform sub-tasks to pass both configura
 
 ### 1.3 Linux
 
-**Build host:** Dedicated PC running Ubuntu 24.04  
+**Build host:** Dedicated PC running Ubuntu 24.04 x86_64  
 **Qt:** 6.12.1
+
+**Implementation baseline:** Linux Release packaging is isolated in the build directory, deploys both Pangaea and IrConverter against the selected Qt kit, and produces the existing tar.gz and Debian package formats. See [Linux build and release](LINUX_BUILD.md). This is source-level implementation only; clean-checkout build, runtime, and package acceptance on the designated Ubuntu host remain open.
 
 - [ ] Clean-checkout Debug build.
 - [ ] Launch and verify the Debug application on Ubuntu; confirm debugging is usable.

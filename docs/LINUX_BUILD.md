@@ -1,0 +1,126 @@
+# Linux build and release
+
+This guide describes the agreed clean-checkout build on Ubuntu 24.04 x86_64 with Qt 6.12.1. A successful configure or compile is not sufficient for platform acceptance; launch, packaging, installation, and artifact checks are required and must be recorded in [the roadmap](ROADMAP.md).
+
+## Build environment
+
+- Host: Ubuntu 24.04 x86_64.
+- Qt: 6.12.1, Desktop GCC 64-bit kit.
+- Compiler: the Ubuntu GCC toolchain.
+- CMake: 3.21.1 or newer.
+- Ninja, Git, tar, dpkg, and dpkg-deb.
+- CQtDeployer available as the `cqtdeployer` command.
+- Qt modules used by the project: Core, Gui, Qml, Quick, QuickControls2, Svg, Network, Positioning, Bluetooth, SerialPort, Concurrent, and LinguistTools. Install the matching Qt 6.12.1 desktop modules and QML runtime modules through the Qt Maintenance Tool.
+
+Install the build and packaging tools:
+
+```bash
+sudo apt update
+sudo apt install build-essential cmake ninja-build git pkg-config dpkg-dev tar snapd
+```
+
+Install CQtDeployer using its supported Ubuntu distribution method. For the Snap package:
+
+```bash
+sudo snap install cqtdeployer
+sudo snap connect cqtdeployer:process-control
+sudo snap connect cqtdeployer:removable-media
+sudo snap connect cqtdeployer:system-backup
+```
+
+CQtDeployer is a third-party deployment utility, not an official Qt tool. Its Snap confinement may prevent access to system libraries until the required interfaces are connected. See the [CQtDeployer documentation](https://wiki.qt.io/CQtDeployer).
+
+Install Qt 6.12.1 Desktop GCC 64-bit with the Qt Maintenance Tool. Adjust `QT_ROOT` below to the actual installation path; do not assume that the Qt installer used the default directory.
+
+## Clean Debug build
+
+Start with a fresh checkout of the working branch:
+
+```bash
+git clone https://github.com/DIME-TILL-DEATH/PangaeaApps.git
+cd PangaeaApps
+git checkout feature/linux-clean-build
+
+QT_ROOT="$HOME/Qt/6.12.1/gcc_64"
+test -x "$QT_ROOT/bin/qt-cmake"
+test -x "$QT_ROOT/bin/qmake"
+
+"$QT_ROOT/bin/qt-cmake" \
+    -S . -B build-linux-debug -GNinja \
+    -DCMAKE_BUILD_TYPE=Debug
+
+cmake --build build-linux-debug --parallel
+```
+
+Launch the Debug executable from the build tree:
+
+```bash
+./build-linux-debug/PangaeaFrontend/Pangaea-desktop
+```
+
+Verify that the UI starts and is usable for debugging on Ubuntu. Check the relevant device/USB access on the designated host; a successful compile alone does not satisfy Debug acceptance.
+
+## Clean Release build and packages
+
+Configure a separate clean Release tree. Release packaging is enabled by default and requires CQtDeployer, qmake from the selected Qt installation, `tar`, and `dpkg-deb`.
+
+```bash
+"$QT_ROOT/bin/qt-cmake" \
+    -S . -B build-linux-release -GNinja \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DPANGAEA_ENABLE_LINUX_RELEASE_PACKAGING:BOOL=ON
+
+cmake --build build-linux-release --parallel
+```
+
+The Release post-build step deploys both `Pangaea-desktop` and `IrConverter`, their Qt/QML dependencies, the converter library, and the Linux SoX library. It stages everything under `build-linux-release/linux-deploy`; the tracked `deploy_linux` directory is used only for static packaging assets and is not modified by the build.
+
+The build produces both existing distribution formats under `build-linux-release/packages/`:
+
+- `AMT_PANGAEA_DESK_APP_(LINUX)_(1.1.2612).tar.gz`
+- `AMT_PANGAEA_DESK_APP_(LINUX)_(1.1.2612).deb`
+
+The version in the filenames follows the current desktop project version. The Debian package architecture is read from `dpkg --print-architecture`; the package is not architecture-independent.
+
+To compile Release without creating distribution packages, configure with `-DPANGAEA_ENABLE_LINUX_RELEASE_PACKAGING:BOOL=OFF`. This is useful for local build diagnosis but does not satisfy Release packaging acceptance.
+
+## Artifact checks and installation
+
+Inspect both package formats before installation:
+
+```bash
+tar -tzf build-linux-release/packages/AMT_PANGAEA_DESK_APP_\(LINUX\)_\(1.1.2612\).tar.gz | head
+dpkg-deb --info build-linux-release/packages/AMT_PANGAEA_DESK_APP_\(LINUX\)_\(1.1.2612\).deb
+dpkg-deb --contents build-linux-release/packages/AMT_PANGAEA_DESK_APP_\(LINUX\)_\(1.1.2612\).deb
+```
+
+Install the Debian package and launch the installed application:
+
+```bash
+sudo apt install ./build-linux-release/packages/AMT_PANGAEA_DESK_APP_\(LINUX\)_\(1.1.2612\).deb
+```
+
+Verify that the desktop entry and application icon are installed, that the application launches from the desktop entry, and that IR conversion can start `IrConverter`. Also verify the tar.gz by extracting it to a temporary directory and launching its generated application launcher.
+
+For USB serial-port access, the existing package readme instructs users to join the `dialout` group:
+
+```bash
+sudo usermod -aG dialout "$USER"
+```
+
+A new login session is required for the group membership to take effect.
+
+## Acceptance record
+
+Record the following in [the roadmap](ROADMAP.md) and [the handoff](../HANDOFF.md) after the designated Ubuntu 24.04 run:
+
+- exact integrated/feature branch and commit SHA;
+- Ubuntu release and architecture;
+- Qt 6.12.1 kit path, GCC, CMake, and Ninja versions;
+- CQtDeployer version and Snap interface connections (if Snap is used);
+- exact configure/build commands and complete Debug/Release logs;
+- Debug launch and basic UI/device-debug usability result;
+- tar.gz contents and extraction/launch result;
+- Debian package metadata, architecture, contents, installation, desktop-entry launch, and IR converter launch result.
+
+Linux signing is not required. Do not mark the platform complete until both clean Debug and Release builds, runtime checks, both package formats, and installation/launch checks pass on the designated Ubuntu host. Supported end-user Linux distributions and minimum runtime dependencies remain a separate owner clarification in [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md).
