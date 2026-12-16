@@ -18,7 +18,7 @@ PangaeaApps is a Qt 6 / C++17 / QML application suite for macOS, Windows, Linux,
 - Desktop targets are macOS, Windows, and Linux; mobile targets are Android and iOS, distributed through Google Play and the App Store.
 - macOS 11 is currently required. Qt 6.7.3 compatibility is preferred on macOS when it can be maintained with small code differences.
 - Qt 6.12.1 is the current baseline on platforms other than macOS. Mobile Qt versions may be raised to meet store requirements.
-- Android supports ARM ABIs only; x86 Android devices are out of scope.
+- Android Google Play Release packages contain `armeabi-v7a` and `arm64-v8a`. Debug builds use only the ABI of the Qt Android Kit selected by the developer; x86/x86_64 kits may be used for local debugging.
 - Backend regression tests are required on all target platforms.
 - The `Connections thread` currently exists in `ThreadController` but is not used.
 - The Offline/Mock Device has a dedicated worker execution context only while a Mock device is connected. It must remain independent of the backend command-processing loop.

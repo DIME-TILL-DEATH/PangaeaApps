@@ -7,7 +7,30 @@ if(ANDROID)
 
     add_android_openssl_libraries(${PROJECT_NAME})
 
-    target_link_libraries(${PROJECT_NAME} PUBLIC omp)
+    if(NOT CMAKE_ANDROID_ARCH_ABI)
+        message(FATAL_ERROR "CMAKE_ANDROID_ARCH_ABI is not set for the Android build.")
+    endif()
+
+    set(PANGAEA_ANDROID_OPENMP_LIBRARY
+        "${CMAKE_CURRENT_SOURCE_DIR}/android_openmp_libs/${CMAKE_ANDROID_ARCH_ABI}/libomp.so")
+    set(PANGAEA_ANDROID_SOX_LIBRARY
+        "${CMAKE_CURRENT_SOURCE_DIR}/../../sox_lib/lib.android/${CMAKE_ANDROID_ARCH_ABI}/libsox.so")
+
+    foreach(_android_library IN ITEMS
+        "${PANGAEA_ANDROID_OPENMP_LIBRARY}"
+        "${PANGAEA_ANDROID_SOX_LIBRARY}")
+        if(NOT EXISTS "${_android_library}")
+            message(FATAL_ERROR
+                "Missing Android native dependency for ${CMAKE_ANDROID_ARCH_ABI}: ${_android_library}")
+        endif()
+    endforeach()
+
+    # Link the same ABI-specific OpenMP binary that is copied into the package.
+    add_library(PangaeaAndroidOpenMP SHARED IMPORTED GLOBAL)
+    set_target_properties(PangaeaAndroidOpenMP PROPERTIES
+        IMPORTED_LOCATION "${PANGAEA_ANDROID_OPENMP_LIBRARY}")
+
+    target_link_libraries(${PROJECT_NAME} PUBLIC PangaeaAndroidOpenMP)
 
     set_target_properties(${PROJECT_NAME} PROPERTIES
         QT_ANDROID_VERSION_NAME ${PROJECT_VERSION}
@@ -15,9 +38,9 @@ if(ANDROID)
         QT_ANDROID_PACKAGE_SOURCE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/android
     )
 
-    set_property(TARGET ${PROJECT_NAME} PROPERTY QT_ANDROID_EXTRA_LIBS
-       ${CMAKE_CURRENT_SOURCE_DIR}/android_openmp_libs/${CMAKE_ANDROID_ARCH_ABI}/libomp.so #needed for android sox lib
-       ${CMAKE_CURRENT_SOURCE_DIR}/../../sox_lib/lib.android/${CMAKE_ANDROID_ARCH_ABI}/libsox.so
+    set_property(TARGET ${PROJECT_NAME} APPEND PROPERTY QT_ANDROID_EXTRA_LIBS
+        "${PANGAEA_ANDROID_OPENMP_LIBRARY}"
+        "${PANGAEA_ANDROID_SOX_LIBRARY}"
     )
 
     file(GLOB_RECURSE ANDROID_FILES CONFIGURE_DEPENDS "android/*")
