@@ -48,7 +48,7 @@ Name: russian; MessagesFile: compiler:Languages\Russian.isl
 Name: desktopicon; Description: {cm:CreateDesktopIcon}; GroupDescription: {cm:AdditionalIcons}; Flags: unchecked
 
 [Files]
-Source: "@PANGAEA_WINDOWS_RELEASE_DIR@\\*"; DestDir: {app}; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "@PANGAEA_WINDOWS_RELEASE_DIR@\*"; DestDir: {app}; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "@PANGAEA_VC_REDIST_PATH@"; Flags: dontcopy
 
 [Icons]
