@@ -152,3 +152,44 @@ After the current clean-checkout build and release tasks for all platforms are c
 - [ ] Review Android toolchain warnings separately from project warnings: JDK restricted-native-access notices from `apksigner`/Gradle native-platform and Gradle's optional configuration-cache suggestion should only be acted on when the corresponding toolchain/plugin compatibility is confirmed.
 - [ ] Remove only items proven unused by source/reference inspection and clean Debug/Release configure/build checks on the affected platforms.
 - [ ] Keep the platform documentation and build instructions synchronized with the resulting CMake structure.
+### Follow-up: startup failure reported on an older Linux installation
+
+**Owner-reported user incident (2026-12-16):** One user running an older application version (`1.1.2609`) reported that the application aborts during startup. The report was collected from an installation under `/usr/local/Pangaea-desktop`. The user-visible log is recorded below verbatim apart from line wrapping.
+
+```text
+/usr/local/Pangaea-desktop$ ./Pangaea-desktop.sh
+qt.svg: Cannot open file '/usr/local/Pangaea-desktop/qrc:/Images/AMT.svg', because: No such file or directory
+"/home/vital/Документы/AMT/Pangaea-desktop/log.txt"
+App version:  "1.1.2609"
+Local settings file not found
+Manual connection allowed: false , port:  "COM3"
+Missing CAP_NET_ADMIN permission. Cannot determine whether a found address is of random or public type.
+Default ranslator loaded. Locale:  QLocale::system()/* Russian, Cyrillic, Russia */
+Error: QGLXContext: Failed to create dummy context
+Old translator removed
+Translator loaded. Language:  "ru_RU"
+startScanning recieve start scanning connection type: DeviceConnectionTypeEnum::BLE
+startScanning recieve start scanning connection type: DeviceConnectionTypeEnum::USB
+Start USB scanning
+State changed DeviceConnectionTypeEnum::USB :  Scanning
+Error: dbus reply error: [ "org.freedesktop.DBus.Error.UnknownMethod" ] "Не существует интерфейса “org.freedesktop.portal.Settings” на объекте по пути /org/freedesktop/portal/desktop"
+Error: dbus reply error: [ "org.freedesktop.DBus.Error.UnknownMethod" ] "Не существует интерфейса “org.freedesktop.portal.Settings” на объекте по пути /org/freedesktop/portal/desktop"
+State changed DeviceConnectionTypeEnum::BLE :  Scanning
+Error: QRhiGles2: Failed to create temporary context
+Error: QRhiGles2: Failed to create context
+Error: Failed to create RHI (backend 2)
+Fatal: Failed to initialize graphics backend for OpenGL.
+(:0, )
+
+Aborted
+```
+
+**Observed outcome:** startup terminates with `Fatal: Failed to initialize graphics backend for OpenGL`, followed by `Aborted`. The same log also contains an unresolved SVG resource path, missing `org.freedesktop.portal.Settings` interface, and a `CAP_NET_ADMIN` permission warning. Their relationship to the fatal graphics initialization failure has not been established.
+
+- [ ] Reproduce the startup failure on the affected user's Linux environment and record distribution/version, desktop session, GPU, driver, and OpenGL/EGL details.
+- [ ] Investigate why the SVG URL is being resolved as a filesystem path (`.../qrc:/Images/AMT.svg`) in the deployed application.
+- [ ] Diagnose the fatal Qt Quick graphics initialization failure (`QGLXContext` / `QRhiGles2`); establish whether it is caused by the graphics driver/context, runtime libraries, Qt deployment, or application configuration.
+- [ ] Determine whether the missing desktop portal interface and `CAP_NET_ADMIN` warning are independent non-fatal environment diagnostics or contribute to startup failure.
+- [ ] Verify the fix on the affected environment and on the current Linux Release package; document any minimum graphics/runtime requirements or fallback behavior.
+
+This incident is separate from the successful Ubuntu 24.04 / Qt 6.12.1 build and package-generation report above. Do not infer that the current package has the same failure until it is tested on the affected environment.
