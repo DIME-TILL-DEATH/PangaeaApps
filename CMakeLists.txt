@@ -17,6 +17,22 @@ endif()
 
 project(PangaeaApp LANGUAGES CXX)
 
+# Make Qt CMake policies explicit before any subdirectory creates QML modules.
+# Guard each policy to preserve compatibility with the Qt 6.7.3 macOS baseline.
+find_package(Qt6 REQUIRED COMPONENTS Core)
+if(QT_KNOWN_POLICY_QTP0001)
+    qt_policy(SET QTP0001 NEW)
+endif()
+if(QT_KNOWN_POLICY_QTP0004)
+    qt_policy(SET QTP0004 NEW)
+endif()
+
+# Imported Qt targets are directory-scoped. Find these at the root so they are
+# visible while Qt finalizes frontend targets that consume PangaeaBackend.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    find_package(Qt6 REQUIRED COMPONENTS Bluetooth SerialPort)
+endif()
+
 if(WIN32)
     option(PANGAEA_ENABLE_WINDOWS_RELEASE_PACKAGING
         "Deploy Windows Release dependencies and build the Inno Setup installer" ON

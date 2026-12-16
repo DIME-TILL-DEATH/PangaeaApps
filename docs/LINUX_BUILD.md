@@ -4,6 +4,8 @@ This guide describes the agreed clean-checkout build on Ubuntu 24.04 with Qt 6.1
 
 ## Build environment
 
+The root CMake configuration explicitly enables Qt policies QTP0001 and QTP0004 when supported by the selected Qt version. QTP0001 places QML module resources under the standard `:/qt/qml/` prefix; QTP0004 generates redirecting `qmldir` files for module subdirectories containing QML files. Linux also discovers the Bluetooth and SerialPort imported targets at the root CMake scope so they are visible during frontend dependency finalization.
+
 - Host: Ubuntu 24.04 x86_64.
 - Qt: 6.12.1, Desktop GCC kit matching the host architecture (the example path below uses the GCC 64-bit kit).
 - Compiler: the Ubuntu GCC toolchain.
@@ -72,6 +74,8 @@ Configure a separate clean Release tree. Release packaging is enabled by default
 
 cmake --build build-linux-release --parallel
 ```
+
+The Linux root configuration also makes the Qt Bluetooth and SerialPort imported targets visible to the frontend finalizer. These are required backend dependencies, not optional warnings to suppress.
 
 The Release post-build step deploys `Pangaea-desktop` and `IrConverter` in two CQtDeployer passes, following the current EgoApp Linux deployment pattern. The main application receives the `Pangaea-desktop.sh` launcher used by the desktop entry; the converter is deployed without creating a second launcher or shortcut. Both passes use the Qt 6.12.1 kit selected for the build. The converter library, Linux SoX library, and staged `libxcb-cursor.so.0` are included in the application library directory. It stages everything under `build-linux-release/linux-deploy`; the tracked `deploy_linux` directory is used only for static packaging assets and is not modified by the build.
 
