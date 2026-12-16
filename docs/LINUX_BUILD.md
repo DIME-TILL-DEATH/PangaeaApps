@@ -1,11 +1,11 @@
 # Linux build and release
 
-This guide describes the agreed clean-checkout build on Ubuntu 24.04 x86_64 with Qt 6.12.1. A successful configure or compile is not sufficient for platform acceptance; launch, packaging, installation, and artifact checks are required and must be recorded in [the roadmap](ROADMAP.md).
+This guide describes the agreed clean-checkout build on Ubuntu 24.04 with Qt 6.12.1. A successful configure or compile is not sufficient for platform acceptance; launch, packaging, installation, and artifact checks are required and must be recorded in [the roadmap](ROADMAP.md).
 
 ## Build environment
 
 - Host: Ubuntu 24.04 x86_64.
-- Qt: 6.12.1, Desktop GCC 64-bit kit.
+- Qt: 6.12.1, Desktop GCC kit matching the host architecture (the example path below uses the GCC 64-bit kit).
 - Compiler: the Ubuntu GCC toolchain.
 - CMake: 3.21.1 or newer.
 - Ninja, Git, tar, dpkg, and dpkg-deb.

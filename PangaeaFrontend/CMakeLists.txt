@@ -533,6 +533,7 @@ else()
                     -qmlDir
                     "${PROJECT_SOURCE_DIR}/Desktop/qml"
                     "${PROJECT_SOURCE_DIR}/../WavConverterShell"
+                    -runScript Pangaea-desktop.sh
                     -qmake "${QMAKE_EXECUTABLE}"
                 COMMAND "${TAR_EXECUTABLE}" -czf "${PANGAEA_LINUX_TARBALL}"
                     -C "${PANGAEA_LINUX_STAGING_ROOT}" app
@@ -545,7 +546,7 @@ else()
                 COMMAND "${CMAKE_COMMAND}" -E copy_if_different
                     "${CMAKE_BINARY_DIR}/linux-deploy-control/control"
                     "${PANGAEA_LINUX_DEB_ROOT}/DEBIAN/control"
-                COMMAND "${DPKG_DEB_EXECUTABLE}" --build --root-owner-group
+                COMMAND "${DPKG_DEB_EXECUTABLE}" --root-owner-group --build
                     "${PANGAEA_LINUX_DEB_ROOT}" "${PANGAEA_LINUX_DEB_PACKAGE}"
                 COMMENT "Deploying Pangaea and creating Linux tar.gz and Debian packages"
                 VERBATIM
