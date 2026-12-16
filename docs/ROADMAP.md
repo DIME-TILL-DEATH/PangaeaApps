@@ -118,13 +118,15 @@ The owner intends to perform the clean Android build on Ubuntu 24.04. Windows-sp
 **Build host:** The same Apple Silicon Mac used for macOS builds, with Xcode  
 **Qt:** 6.12.1
 
-- [ ] Clean-checkout Debug build.
-- [ ] Install/launch and verify the Debug application on a supported iOS device or the agreed Xcode run destination; confirm debugging is usable.
+- [ ] Clean-checkout Debug build from Qt Creator using the iOS Device kit and Xcode generator.
+- [ ] Install/launch and verify the Debug application on a physical iOS device from Qt Creator; confirm C++ debugging is usable.
+- [ ] Confirm the SoX binary's platform slice and decide whether to add a Simulator-specific library/XCFramework. Simulator support is not accepted while only the device archive is present.
 - [ ] Clean-checkout Release build.
 - [ ] Sign using the locally available Apple certificates and provisioning profiles.
 - [ ] Produce a signed Xcode Archive.
 - [ ] Export the signed distribution package in the form used by the current App Store Connect handoff (normally an IPA), and verify the export.
-- [x] Add a Markdown instruction file describing Qt Creator device development, Release archive/export, and manual upload to App Store Connect. Do not include credentials or provisioning secrets.\n- [ ] Verify the documented Qt Creator workflow on the designated Mac and record actual Qt Creator/Xcode/SDK versions.
+- [x] Add a Markdown instruction file describing Qt Creator device development, Release archive/export, and manual upload to App Store Connect. Do not include credentials or provisioning secrets.
+- [ ] Verify the documented Qt Creator workflow on the designated Mac and record actual Qt Creator/Xcode/SDK versions.
 - [ ] The agreed endpoint is the verified archive/export plus upload instructions; store upload/publication automation is out of scope.
 
 ### Completion record

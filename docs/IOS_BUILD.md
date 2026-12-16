@@ -93,7 +93,7 @@ Device and Simulator are different Apple platforms even when both use the `arm64
 - `lib.ios/libsox.a` for `iphoneos`;
 - `lib.ios-simulator/libsox.a` for `iphonesimulator`.
 
-Until a compatible Simulator library is added, a Simulator Kit is expected to stop at CMake configuration with a missing-library error. Do not link the device archive into Simulator or rely on CPU architecture checks alone. Simulator support requires a SoX binary built for the iOS Simulator (or a correctly constructed XCFramework) and separate build/run validation. See Q-08 in [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md).
+Until a compatible Simulator library is added, a Simulator Kit is expected to stop at CMake configuration with a missing-library error. Do not link the device archive into Simulator or rely on CPU architecture checks alone. Simulator support requires a SoX binary built for the iOS Simulator (or a correctly constructed XCFramework) and separate build/run validation. See Q-09 in [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md).
 
 For now, use a physical iPhone/iPad for iOS Debug acceptance. Desktop Qt kits remain useful for rapid UI iteration but do not replace device testing.
 

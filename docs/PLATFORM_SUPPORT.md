@@ -30,7 +30,7 @@ The desktop platforms are macOS, Windows, and Linux. Android and iOS are additio
 | Windows | `WIN32` desktop configuration; Release staging writes to `<build-dir>/bin/release`; Inno Setup writes the installer to `deploy_windows/artifacts`; x64 installer embeds the tracked redistributable from `deploy_windows/resources` | Windows 10 version 1809 is the agreed build host, not yet the declared minimum end-user OS. Windows Release packaging requires the tracked x64 VC++ Redistributable in `deploy_windows/resources` and Inno Setup. |
 | Linux | `CMAKE_SYSTEM_NAME=Linux` desktop configuration; Release stages dependencies and Debian assembly under the build directory, then writes tar.gz and Debian packages to `deploy_linux/artifacts` using cqtdeployer | Owner reports successful Debug and Release builds and generation of both package formats on Ubuntu 24.04 / Qt 6.12.1. Only QML type-metadata warnings remain at configure time; runtime and package installation checks are open. Supported end-user distributions/versions and architecture policy remain to be confirmed. |
 | Android | Target SDK 36; minimum SDK 28; Debug uses the selected Qt Kit ABI; Release explicitly packages `armeabi-v7a` + `arm64-v8a`; ABI-specific OpenMP/SoX libraries; pinned KDAB Android OpenSSL source | Owner confirms ARM-only Google Play Release policy. Debug build is owner-reported successful; Honor Magic 8 Pro UI/insets/touch behavior needs investigation. Release AAB and signature remain unverified. |
-| iOS | iOS-specific sources, custom Info.plist, launch screen and asset catalog; static SoX device library; Xcode generator required; deployment target defaults to 17.0 | Official minimum iOS/device policy remains unconfirmed. No Simulator-specific SoX library is checked in; see [iOS build guide](IOS_BUILD.md) and Q-08. |
+| iOS | iOS-specific sources, custom Info.plist, launch screen and asset catalog; static SoX device library; Xcode generator required; deployment target defaults to 17.0 | Official minimum iOS/device policy remains unconfirmed. No Simulator-specific SoX library is checked in; see [iOS build guide](IOS_BUILD.md) and Q-09. |
 
 ## Build-system baseline
 
@@ -76,7 +76,9 @@ The owner reports successful Debug and Release builds from Qt Creator on Windows
 
 ### iOS
 
-The application is distributed through the App Store. The current release process includes manual packaging/handoff to Xcode. Investigate which signing/archive/export steps can be automated safely and which require Xcode or App Store Connect interaction. Do not assume the entire store release can be driven by CMake.
+Qt Creator is the primary IDE for CMake configuration, Debug/Release builds, deployment, and C++ debugging. Apple's Xcode toolchain and iOS SDK remain mandatory; Qt Creator invokes Xcode tooling for device deployment. The CMake configuration requires the Xcode generator and selects the device SoX archive for the `iphoneos` SDK. A separate Simulator archive is not present, so Simulator builds are not currently an accepted path. The current deployment target default is iOS 17.0, but the official minimum supported iOS version and device range remain unconfirmed.
+
+The Release handoff uses a signed Xcode Archive and exported IPA, verified by `deploy_ios/verify_ipa.sh`, followed by manual App Store Connect upload. See [iOS build and release](IOS_BUILD.md) for Qt Creator setup, device debugging, archive/export, and current Simulator limitations. Store upload/publication remains manual.
 
 ### Reproducible macOS configure/build commands
 
