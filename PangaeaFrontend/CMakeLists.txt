@@ -198,6 +198,9 @@ if(ANDROID OR IOS)
     endif()
 
     if(IOS)
+        set(PANGAEA_IOS_DEVELOPMENT_TEAM "" CACHE STRING
+            "Apple Developer Team ID used for local iOS code signing")
+
         set_target_properties(${PROJECT_NAME} PROPERTIES
             MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
             MACOSX_BUNDLE_SHORT_VERSION_STRING "${MOBILE_VERSION_MAJOR}.${MOBILE_VERSION_MINOR}"
@@ -205,9 +208,17 @@ if(ANDROID OR IOS)
             QT_IOS_LAUNCH_SCREEN "${CMAKE_CURRENT_SOURCE_DIR}/Mobile/ios/LaunchScreen.storyboard"
             XCODE_ATTRIBUTE_ASSETCATALOG_COMPILER_APPICON_NAME AppIcon
             XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "com.amtelectronics.pangaea"
+            XCODE_ATTRIBUTE_CODE_SIGN_STYLE "Automatic"
             MACOSX_BUNDLE TRUE
             WIN32_EXECUTABLE TRUE
         )
+
+        # Signing identities and provisioning profiles stay in the local
+        # Xcode account/keychain. The Team ID is a non-secret local setting.
+        if(PANGAEA_IOS_DEVELOPMENT_TEAM)
+            set_property(TARGET ${PROJECT_NAME} PROPERTY
+                XCODE_ATTRIBUTE_DEVELOPMENT_TEAM "${PANGAEA_IOS_DEVELOPMENT_TEAM}")
+        endif()
 
         set(asset_catalog_path "Mobile/ios/Assets.xcassets")
 
