@@ -4,7 +4,7 @@ This roadmap tracks agreed implementation work. Completion requires recorded evi
 
 ## Task 1 — Reproducible clean-checkout builds on all target platforms
 
-**Status:** In progress — Windows, Linux, Android, and iOS; macOS acceptance complete on the feature branch  
+**Status:** In progress — Linux, Android, and iOS acceptance remain; macOS and Windows acceptance are owner-confirmed on their feature branches. Integration into `dev` and post-integration validation remain required.  
 
 **Integration target:** `dev`  
 **Release source:** `main`  
