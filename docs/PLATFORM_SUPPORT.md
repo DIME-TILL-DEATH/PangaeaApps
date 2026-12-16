@@ -62,7 +62,7 @@ See [Windows build and release](WINDOWS_BUILD.md) for prerequisites, clean-check
 
 ### Linux
 
-The Linux Release path stages the application under the build directory, deploys both `Pangaea-desktop` and `IrConverter` with the selected Qt kit through cqtdeployer, and creates the existing tar.gz and Debian package formats. The Debian package architecture is taken from `dpkg --print-architecture`; the package is no longer incorrectly marked `Architecture: all`. The build guide documents the Ubuntu 24.04 / Qt 6.12.1 procedure. This is implementation/configuration evidence only: clean-checkout Debug/Release, launch, installation, and artifact validation on the designated Ubuntu host remain open. Supported end-user distributions and architecture policy are still not established.
+The Linux Release path stages the application under the build directory, deploys both `Pangaea-desktop` and `IrConverter` with the selected Qt kit through cqtdeployer, and creates the existing tar.gz and Debian package formats. The Debian package architecture is mapped from `CMAKE_SYSTEM_PROCESSOR` (`x86_64` to `amd64`, `aarch64` to `arm64`); unsupported processor names fail configuration, and the package is no longer incorrectly marked `Architecture: all`. The build guide documents the Ubuntu 24.04 / Qt 6.12.1 procedure. This is implementation/configuration evidence only: clean-checkout Debug/Release, launch, installation, and artifact validation on the designated Ubuntu host remain open. Supported end-user distributions and architecture policy are still not established.
 
 ### Android
 

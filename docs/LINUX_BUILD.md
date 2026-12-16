@@ -73,14 +73,14 @@ Configure a separate clean Release tree. Release packaging is enabled by default
 cmake --build build-linux-release --parallel
 ```
 
-The Release post-build step deploys both `Pangaea-desktop` and `IrConverter`, their Qt/QML dependencies, the converter library, and the Linux SoX library. It stages everything under `build-linux-release/linux-deploy`; the tracked `deploy_linux` directory is used only for static packaging assets and is not modified by the build.
+The Release post-build step deploys `Pangaea-desktop` and `IrConverter` in two CQtDeployer passes, following the current EgoApp Linux deployment pattern. The main application receives the `Pangaea-desktop.sh` launcher used by the desktop entry; the converter is deployed without creating a second launcher or shortcut. Both passes use the Qt 6.12.1 kit selected for the build. The converter library, Linux SoX library, and staged `libxcb-cursor.so.0` are included in the application library directory. It stages everything under `build-linux-release/linux-deploy`; the tracked `deploy_linux` directory is used only for static packaging assets and is not modified by the build.
 
 The build produces both existing distribution formats under `build-linux-release/packages/`:
 
 - `AMT_PANGAEA_DESK_APP_(LINUX)_(1.1.2612).tar.gz`
 - `AMT_PANGAEA_DESK_APP_(LINUX)_(1.1.2612).deb`
 
-The version in the filenames follows the current desktop project version. The Debian package architecture is read from `dpkg --print-architecture`; the package is not architecture-independent.
+The version in the filenames follows the current desktop project version. The Debian package architecture is derived from `CMAKE_SYSTEM_PROCESSOR`: `x86_64` maps to `amd64`, and `aarch64` maps to `arm64`. Other processor architectures fail configuration rather than receiving a misleading package label. This reflects the current packaging implementation, not a declaration of the product's complete Linux support policy.
 
 To compile Release without creating distribution packages, configure with `-DPANGAEA_ENABLE_LINUX_RELEASE_PACKAGING:BOOL=OFF`. This is useful for local build diagnosis but does not satisfy Release packaging acceptance.
 

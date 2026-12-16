@@ -457,7 +457,6 @@ else()
 
         if(PANGAEA_ENABLE_LINUX_RELEASE_PACKAGING AND CMAKE_BUILD_TYPE STREQUAL "Release")
             find_program(CQTDEPLOYER_EXECUTABLE NAMES cqtdeployer REQUIRED)
-            find_program(DPKG_EXECUTABLE NAMES dpkg REQUIRED)
             find_program(DPKG_DEB_EXECUTABLE NAMES dpkg-deb REQUIRED)
             find_program(TAR_EXECUTABLE NAMES tar REQUIRED)
             find_program(QMAKE_EXECUTABLE
@@ -466,18 +465,16 @@ else()
                 REQUIRED
             )
 
-            execute_process(
-                COMMAND "${DPKG_EXECUTABLE}" --print-architecture
-                RESULT_VARIABLE PANGAEA_DPKG_ARCH_RESULT
-                OUTPUT_VARIABLE PANGAEA_DEB_ARCHITECTURE
-                OUTPUT_STRIP_TRAILING_WHITESPACE
-                ERROR_VARIABLE PANGAEA_DPKG_ARCH_ERROR
-            )
-            if(NOT PANGAEA_DPKG_ARCH_RESULT EQUAL 0 OR PANGAEA_DEB_ARCHITECTURE STREQUAL "")
+            string(TOLOWER "${CMAKE_SYSTEM_PROCESSOR}" _PANGAEA_LINUX_PROCESSOR)
+            if(_PANGAEA_LINUX_PROCESSOR MATCHES "^(x86_64|amd64|x64)$")
+                set(PANGAEA_DEB_ARCHITECTURE "amd64")
+            elseif(_PANGAEA_LINUX_PROCESSOR MATCHES "^(aarch64|arm64)$")
+                set(PANGAEA_DEB_ARCHITECTURE "arm64")
+            else()
                 message(FATAL_ERROR
-                    "Unable to determine the Debian package architecture: ${PANGAEA_DPKG_ARCH_ERROR}")
+                    "Unsupported Linux package architecture '${CMAKE_SYSTEM_PROCESSOR}'. "
+                    "The current deployment supports x86_64 and ARM64 only.")
             endif()
-
             if(NOT TARGET IrConverter)
                 message(FATAL_ERROR "The Linux Release package requires the IrConverter target.")
             endif()
@@ -525,16 +522,20 @@ else()
                     "${PROJECT_SOURCE_DIR}/../deploy_linux/libxcb-cursor.so.0"
                     "${PANGAEA_LINUX_APP_ROOT}/lib/libxcb-cursor.so.0"
                 COMMAND "${CQTDEPLOYER_EXECUTABLE}"
-                    -bin
-                    "${PANGAEA_LINUX_APP_ROOT}/bin/Pangaea-desktop"
-                    "${PANGAEA_LINUX_APP_ROOT}/bin/IrConverter"
+                    -bin "${PANGAEA_LINUX_APP_ROOT}/bin/Pangaea-desktop"
                     -targetDir "${PANGAEA_LINUX_APP_ROOT}"
                     -libDir "${PANGAEA_LINUX_APP_ROOT}/lib"
-                    -qmlDir
-                    "${PROJECT_SOURCE_DIR}/Desktop/qml"
-                    "${PROJECT_SOURCE_DIR}/../WavConverterShell"
-                    -runScript Pangaea-desktop.sh
+                    -qmlDir "${PROJECT_SOURCE_DIR}/Desktop/qml"
                     -qmake "${QMAKE_EXECUTABLE}"
+                    -runScript Pangaea-desktop.sh
+                COMMAND "${CQTDEPLOYER_EXECUTABLE}"
+                    -bin "${PANGAEA_LINUX_APP_ROOT}/bin/IrConverter"
+                    -targetDir "${PANGAEA_LINUX_APP_ROOT}"
+                    -libDir "${PANGAEA_LINUX_APP_ROOT}/lib"
+                    -qmlDir "${PROJECT_SOURCE_DIR}/../WavConverterShell"
+                    -qmake "${QMAKE_EXECUTABLE}"
+                    -disableRunScript IrConverter
+                    -disableShortCut IrConverter
                 COMMAND "${TAR_EXECUTABLE}" -czf "${PANGAEA_LINUX_TARBALL}"
                     -C "${PANGAEA_LINUX_STAGING_ROOT}" app
                 COMMAND "${CMAKE_COMMAND}" -E copy_directory
