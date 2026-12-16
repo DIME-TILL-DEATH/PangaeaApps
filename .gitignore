@@ -8,6 +8,10 @@ deploy_android/*
 deploy_linux/debian_deploy/*
 deploy_linux/app/*
 
+# Legacy Windows staging files from the previous deploy_windows/release layout.
+deploy_windows/release/*
+deploy_windows/installer_script.iss
+
 # Local Windows build prerequisite (kept outside the disposable build/bin output).
 resources/vc_redist.x64.exe
 deploy_mac/dmg_content/*
