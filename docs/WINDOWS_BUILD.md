@@ -37,10 +37,11 @@ Launch `build-debug/PangaeaFrontend/Pangaea-desktop.exe` (adjust only if the sel
 Make sure the VC++ redistributable is available before configuring. For example:
 
 ```powershell
-Copy-Item "C:/path/to/vc_redist.x64.exe" "resources/vc_redist.x64.exe"
+# The committed installer resource must exist at:
+# deploy_windows/resources/vc_redist.x64.exe
 ```
 
-The generated application payload is kept under `build/bin/release`; the final installer is written to `deploy_windows/bin`. To discard only the generated application payload without touching tracked installer resources or CMake's intermediate build files, remove the staging directory before rebuilding:
+The generated application payload is kept under `build/bin/release`; the generated installer script is in `build/bin/installer_script.iss`, and the final installer is written to `deploy_windows/bin`. To discard only the generated application payload without touching tracked installer resources or CMake's intermediate build files, remove the staging directory before rebuilding:
 
 ```powershell
 Remove-Item -Recurse -Force "build/bin/release" -ErrorAction SilentlyContinue
@@ -73,7 +74,7 @@ The Release build stages these files in `build/bin/release`:
 - `IrConverter.exe` and its Qt/QML runtime dependencies.
 - `WavConverterLib.dll`.
 - Application documentation.
-- The x64 VC++ redistributable is read directly from `resources/vc_redist.x64.exe` and embedded as an Inno Setup temporary file; it is not copied into `build/bin/release`.
+- The x64 VC++ redistributable is read directly from `deploy_windows/resources/vc_redist.x64.exe` and embedded as an Inno Setup temporary file; it is not copied into `build/bin/release`.
 
 The build runs `windeployqt` for both executables and invokes Inno Setup to create the installer under `deploy_windows/bin`. The installer checks the installed VC++ runtime and installs the bundled redistributable only when the required runtime is missing. It does not install a second copy when a sufficiently recent runtime is already present.
 
