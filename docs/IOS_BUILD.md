@@ -180,4 +180,4 @@ Record in [the roadmap](ROADMAP.md) and [the engineering handoff](../HANDOFF.md)
 - whether Simulator support was added and validated or remains unavailable;
 - remaining manual signing/export steps.
 
-Do not mark iOS complete until Debug device usability and the signed Release archive/export have been checked on the designated Mac.
+Owner-reported completion on 2026-12-17: CMake configuration, Debug build, local signing, physical-iPhone deployment and launch, Release compilation, Xcode Archive, and App Store IPA export have succeeded on the designated Apple Silicon Mac with Qt 6.12.1, Xcode 27.2 (27B52), and iOS SDK 27.2. The exported IPA has not yet been independently checked with `verify_ipa.sh`; that check is intentionally deferred by the owner. App Store Connect upload/processing has not been performed. A clean-checkout build from integrated `dev` is also still required. Do not treat export alone as proof that the IPA passes verification or App Store validation.

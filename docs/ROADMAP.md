@@ -4,7 +4,7 @@ This roadmap tracks agreed implementation work. Completion requires recorded evi
 
 ## Task 1 — Reproducible clean-checkout builds on all target platforms
 
-**Status:** In progress — Linux, Android, and iOS acceptance remain; macOS and Windows acceptance are owner-confirmed on their feature branches. Integration into `dev` and post-integration validation remain required.  
+**Status:** In progress — Linux and Android acceptance remain; macOS and Windows acceptance are owner-confirmed on their feature branches. iOS feature-branch Debug/device and Release/archive/export checks are owner-confirmed; clean-checkout validation from integrated `dev` and independent IPA verification remain open. Integration into `dev` and post-integration validation remain required.  
 
 **Integration target:** `dev`  
 **Release source:** `main`  
@@ -126,13 +126,14 @@ The owner intends to perform the clean Android build on Ubuntu 24.04. Windows-sp
 - [x] Feature-branch Release compilation completed successfully in Qt Creator (owner-reported, 2026-12-17).
 - [ ] Clean-checkout Release build from the integrated `dev` branch.
 - [ ] Sign using the locally available Apple certificates and provisioning profiles for distribution.
-- [ ] Produce a signed Xcode Archive.
-- [ ] Export the signed App Store IPA with `deploy_ios/export_ipa.sh` and verify it with `deploy_ios/verify_ipa.sh`.
+- [x] Produce a signed Xcode Archive (owner-reported successful on the designated Mac, 2026-12-17).
+- [x] Export the signed App Store IPA with `deploy_ios/export_ipa.sh` (owner-reported successful on the designated Mac, 2026-12-17).
+- [ ] Independently verify the exported IPA with `deploy_ios/verify_ipa.sh` (owner intentionally deferred this check).
 - [x] Add a Markdown instruction file describing Qt Creator device development, Release archive/export, and manual upload to App Store Connect. Do not include credentials or provisioning secrets.
-- [ ] Verify Archive/export on the designated Mac and record actual Qt Creator/Xcode/SDK versions and artifact details.
+- [x] Archive/export completed on the designated Mac; toolchain versions recorded below. Independent IPA verification and recording its output remain pending.
 - [ ] The agreed endpoint is the verified archive/export plus upload instructions; store upload/publication automation is out of scope.
 
-**Owner-reported toolchain:** Qt 6.12.1, Xcode 27.2 (build 27B52), iOS SDK 27.2. The owner confirmed successful CMake configuration, Debug device launch, and Release compilation on the feature branch. This does not yet satisfy clean-checkout or distribution-artifact acceptance.## Follow-up: device communication and state regression checks after binary-data hardening
+**Owner-reported toolchain and result (2026-12-17):** Qt 6.12.1, Xcode 27.2 (build 27B52), iOS SDK 27.2. CMake configuration, Debug build, local signing, physical-iPhone deployment and launch, Release compilation, signed Xcode Archive, and App Store IPA export succeeded on the feature branch. Independent IPA verification is intentionally deferred; App Store Connect upload/processing has not been performed. This does not yet satisfy clean-checkout acceptance from integrated `dev`.## Follow-up: device communication and state regression checks after binary-data hardening
 
 **Scope:** Validate connected hardware and the Offline/Mock Device behavior affected by the recent state/preset payload validation changes. Preset-file import/export testing is intentionally excluded: no known-good archive of older preset files is available for reliable compatibility comparison.
 
