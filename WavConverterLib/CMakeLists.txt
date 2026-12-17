@@ -59,10 +59,28 @@ endif()
 
 if(APPLE)
     if(IOS)
+        # Device and Simulator binaries are different Apple platforms even when
+        # both use arm64. Never link the device archive into a Simulator build.
+        string(TOLOWER "${CMAKE_OSX_SYSROOT}" _PANGAEA_IOS_SDK)
+        if(_PANGAEA_IOS_SDK MATCHES "iphonesimulator")
+            set(PANGAEA_IOS_SOX_LIBRARY
+                "${CMAKE_CURRENT_SOURCE_DIR}/../sox_lib/lib.ios-simulator/libsox.a")
+        elseif(_PANGAEA_IOS_SDK MATCHES "iphoneos")
+            set(PANGAEA_IOS_SOX_LIBRARY
+                "${CMAKE_CURRENT_SOURCE_DIR}/../sox_lib/lib.ios/libsox.a")
+        else()
+            message(FATAL_ERROR
+                "Unsupported or unset iOS SDK '${CMAKE_OSX_SYSROOT}'. "
+                "Select iphoneos or iphonesimulator in the Qt Creator iOS Kit.")
+        endif()
+        # The legacy SoX archive is linked while the converter stack is being
+        # phased out. Do not inspect or validate it during CMake configuration:
+        # Qt's iOS toolchain may expose host/target architecture values that do
+        # not describe the final Xcode device build. The linker remains the
+        # authoritative check for whether the archive can be used.
         target_link_libraries(converter-lib PUBLIC
             Qt6::Core
-
-            ${CMAKE_CURRENT_SOURCE_DIR}/../sox_lib/lib.ios/libsox.a
+            "${PANGAEA_IOS_SOX_LIBRARY}"
         )
     else()
         find_library(COREAUDIO CoreAudio)

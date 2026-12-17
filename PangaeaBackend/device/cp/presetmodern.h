@@ -43,7 +43,7 @@ private:
     AbstractDevice* m_ownerDevice;
     QString m_presetName;
 
-    void writePresetChunk(QByteArray& fileData, QString& chunkName, const QByteArray &chunkData);
+    bool writePresetChunk(QByteArray& fileData, QString& chunkName, const QByteArray &chunkData);
     QByteArray readPresetChunck(const QByteArray& fileData, QString& chunkName);
 
 

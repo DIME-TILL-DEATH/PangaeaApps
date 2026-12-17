@@ -2,10 +2,10 @@
 
 > Owner platform and engineering constraints are recorded in `AGENTS.md` and `docs/`. This file describes the current work status and next action.
 
-**Updated:** 2026-12-16  
+**Updated:** 2026-12-17  
 **Integration branch:** `dev`  
-**Active topic branch:** `feature/linux-clean-build`  
-**Base:** `dev` at `0b29f5ce2c29221bde446d802a8c6502744314ba`
+**Active topic branch:** `feature/ios-clean-build` (pending squash merge into `dev`)  
+**Base:** `dev` at `1f13175540d5528cdef5733d60a7b5db48d60e71`
 
 ## Current status
 
@@ -34,7 +34,21 @@ A source-level search was also made for selected Qt APIs introduced after 6.7; n
 
 Owner runtime verification confirms the original CP100FX Mock failure is resolved and all five tested device families listed above work. The change is ready for squash merge into `dev`. The coding agent did not run a Qt build or `qmllint`; repeat runtime verification from a clean checkout of integrated `dev` after merge.
 
-## Current priority: Task 1.3 — Linux clean-checkout builds
+## Completed on feature branch: Task 1.5 — iOS build, device launch, and App Store export
+
+Work is active on `feature/ios-clean-build`, based on `dev` at `1f13175540d5528cdef5733d60a7b5db48d60e71`. The branch contains the iOS CMake configuration, custom Info.plist, IPA verification/export scripts, and Qt Creator/Xcode build guide.
+
+Owner-reported validation on the designated Apple Silicon Mac (2026-12-17): with Qt 6.12.1, Xcode 27.2 (build 27B52), and iOS SDK 27.2, CMake configuration succeeds; Debug builds, signs through the local Keychain, deploys to a physical iPhone, and launches successfully; Release compilation succeeds in Qt Creator; a signed Xcode Archive is created and the App Store IPA is exported. These results validate the deployment-target propagation fix and the current feature-branch release flow. Independent IPA verification with `deploy_ios/verify_ipa.sh` is intentionally deferred by the owner; App Store Connect upload/processing has not been performed. A clean-checkout build from integrated `dev` has not yet been performed.
+
+Qt Creator is the intended daily IDE for editing, configuring, building, deploying, and debugging. Xcode remains mandatory as the Apple toolchain and is needed for one-time account/device setup and release archive/export operations. The current legacy converter stack still links a platform-specific SoX archive, but iOS CMake configuration no longer inspects its existence or architecture. iOS Task 1 acceptance targets a physical device; Simulator support is deferred, and no separate SoX Simulator archive will be prepared. After all five platform build tasks are complete, Task 2 in the roadmap replaces SoX and the standalone converter components with an in-app Qt-based converter. The iOS deployment target is inherited from the selected Qt iOS toolchain rather than pinned by the project. Root CMake distinguishes iOS before `project()` using the selected `CMAKE_OSX_SYSROOT`, then propagates the Qt-provided deployment target to generated Xcode targets after the toolchain initializes.
+
+The Release handoff is an Xcode Archive followed by `deploy_ios/export_ipa.sh`, which exports and verifies exactly one App Store IPA using a temporary ExportOptions plist. The separate `deploy_ios/verify_ipa.sh` remains available for checking an existing IPA. Team ID is supplied locally; signing assets stay in Keychain/Xcode.
+
+The warning-cleanup pass also addresses the project-owned Release diagnostics from the supplied log. Container indexing now uses `qsizetype`, transfer counters remain 64-bit end-to-end, and fixed-width serialized fields are range-checked before conversion. Preset/state hex payloads and Mock preset-file reads are length-validated before `memcpy`; decoded HEX length is checked at the Mock CP16 Modern call site, and the fixed 32-byte UTF-8 preset-name field is bounded by bytes before copying. No serialized structure layout or byte order was intentionally changed. The first owner-side Release rebuild exposed a declaration/definition mismatch for `PresetLegacy::writePresetChunk`; the header declaration has been corrected in the follow-up commit. Rebuild Debug/Release again before treating this pass as compile-validated. Raw binary-format compatibility and device/preset regression checks remain pending.
+
+See [iOS build and release](docs/IOS_BUILD.md). Next action after squash merge: repeat clean-checkout Debug/Release validation from integrated `dev`. The owner will independently verify the exported IPA later; App Store Connect upload remains a manual step.
+
+## Previous priority: Task 1.3 — Linux clean-checkout builds
 
 Owner-reported Linux validation on Ubuntu 24.04 with Qt 6.12.1: Debug and Release builds both complete successfully. Release CQtDeployer deployment completes, and both existing package outputs are generated in the expected `deploy_linux/artifacts/` directory. Disposable deployment and Debian staging remain under the build directory. After the latest CMake changes, the earlier QTP0001/QTP0004 and missing `Qt6::Bluetooth` / `Qt6::SerialPort` configure warnings are no longer reported; only QML type-metadata (`.qmltypes`) warnings remain. These warnings have not yet been diagnosed and should be tracked separately from the successful build/deployment result.
 

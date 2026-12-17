@@ -1,5 +1,8 @@
 #include "filebrowsermodel.h"
 
+#include <algorithm>
+#include <limits>
+
 FileBrowserModel::FileBrowserModel(QObject *parent)
     : QAbstractListModel{parent}
 {
@@ -12,7 +15,7 @@ FileBrowserModel::FileBrowserModel(QObject *parent)
 int FileBrowserModel::rowCount(const QModelIndex &parent) const
 {
     Q_UNUSED(parent)
-    return m_fsObjectsList.size();
+    return static_cast<int>(std::min<qsizetype>(m_fsObjectsList.size(), std::numeric_limits<int>::max()));
 }
 
 QHash<int, QByteArray> FileBrowserModel::roleNames() const
@@ -32,7 +35,7 @@ void FileBrowserModel::updateFsObjectsList(const QList<FsObject> &newList)
 
 QVariant FileBrowserModel::data(const QModelIndex &index, int role) const
 {
-    if(!index.isValid() || index.row() > rowCount(index))
+    if(!index.isValid() || index.row() < 0 || index.row() >= rowCount(index))
     {
         return {};
     }

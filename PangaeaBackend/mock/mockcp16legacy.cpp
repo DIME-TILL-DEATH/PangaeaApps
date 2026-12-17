@@ -81,7 +81,12 @@ MockCP16Legacy::MockCP16Legacy(QMutex *mutex, QByteArray *uartBuffer, QObject *p
     if(systemFile.open(QIODevice::ReadOnly))
     {
         QByteArray readedData = systemFile.read(sizeof(system_parameters_cp_t));
-        memcpy(&sysParameters, readedData.data(), sizeof(system_parameters_cp_t));
+        if (readedData.size() != static_cast<qsizetype>(sizeof(system_parameters_cp_t))) {
+            qWarning() << "Mock system settings file has an invalid size:" << readedData.size();
+            systemFile.close();
+            return;
+        }
+        memcpy(&sysParameters, readedData.constData(), sizeof(system_parameters_cp_t));
         m_outputMode = sysParameters.output_mode;
         systemFile.close();
     }
@@ -199,7 +204,10 @@ void MockCP16Legacy::initFolders()
             QFile presetFile(presetPath + "/preset.pan");
             if(!presetFile.exists())
             {
-                presetFile.open(QIODevice::WriteOnly);
+                if (!presetFile.open(QIODevice::WriteOnly)) {
+                    qWarning() << "Unable to create default preset:" << presetFile.fileName();
+                    continue;
+                }
 
                 preset_data_cplegacy_t defaultData;
                 memset(&defaultData, 0, sizeof(preset_data_cplegacy_t));
@@ -259,8 +267,12 @@ bool MockCP16Legacy::loadPresetData(quint8 prBank, quint8 prPreset, preset_data_
     if(presetFile.open(QIODevice::ReadOnly))
     {
         QByteArray readedData = presetFile.read(sizeof(preset_data_cplegacy_t));
-        memcpy(presetData, readedData.data(), sizeof(preset_data_cplegacy_t));
         presetFile.close();
+        if (readedData.size() != static_cast<qsizetype>(sizeof(preset_data_cplegacy_t))) {
+            qWarning() << "Mock preset file has an invalid size:" << readedData.size();
+            return false;
+        }
+        memcpy(presetData, readedData.constData(), sizeof(preset_data_cplegacy_t));
         return true;
     }
     else return false;
@@ -337,16 +349,20 @@ void MockCP16Legacy::getStateCommHandler(const QString &command, const QByteArra
     else
     {
         QList<QByteArray> dataList = data.split('\r');
-        if(dataList.size()>0)
-        {
-            qDebug() << "Mock device, set state arguments:" << dataList.at(1);
-            quint8 rawArr[sizeof(preset_data_cplegacy_t)];
-            for(int i = 0; i < dataList.at(0).size(); i += 2)
-            {
-                QString chByte = QString(dataList.at(0).at(i)) + QString(dataList.at(0).at(i+1));
-                rawArr[i/2] = chByte.toInt(nullptr, 16);
+        if (!dataList.isEmpty()) {
+            const QByteArray encodedData = dataList.at(0);
+            const qsizetype expectedHexSize = sizeof(preset_data_cplegacy_t) * 2;
+            if (encodedData.size() != expectedHexSize) {
+                qWarning() << "MOCK DEVICE: preset state payload has an invalid size:"
+                           << encodedData.size() << "expected:" << expectedHexSize;
+            } else {
+                const QByteArray rawData = QByteArray::fromHex(encodedData);
+                if (rawData.size() == static_cast<qsizetype>(sizeof(preset_data_cplegacy_t))) {
+                    memcpy(&currentPresetData, rawData.constData(), sizeof(preset_data_cplegacy_t));
+                } else {
+                    qWarning() << "MOCK DEVICE: decoded preset state has an invalid size:" << rawData.size();
+                }
             }
-            memcpy(&currentPresetData, rawArr, sizeof(preset_data_cplegacy_t));
         }
         emit answerReady("gs 1\rgsEND\n");
     }
@@ -436,7 +452,7 @@ void MockCP16Legacy::ccCommHandler(const QString &command, const QByteArray &arg
         if(!filesInDir.empty())
         {
             QString irName = filesInDir.first().fileName();
-            int irSize = filesInDir.first().size();
+            qint64 irSize = filesInDir.first().size();
 
             qDebug() << "Files in dir:" << filesInDir;
             qDebug() << " Mock device: " << "cc, file name, size" << irName << irSize;

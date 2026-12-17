@@ -11,6 +11,12 @@ This document is a deliberately high-level map of the current source tree. It is
 - `tests/Backend/` — backend Qt Test targets and test sources; root integration is currently disabled by commented-out CMake lines.
 - `deploy_windows/`, `deploy_mac/`, `deploy_linux/` — packaging inputs and deployment assets.
 
+## Planned converter replacement
+
+After the five-platform clean-checkout build task is complete, the agreed direction is to replace the external/legacy WAV/IR conversion stack with an application-owned Qt-based converter class and a dedicated window inside Pangaea. The intended cleanup includes the SoX dependency, `WavConverterLib`, `WavConverterShell`, and the standalone `IrConverter` target plus their deployment/package references.
+
+This is planned work, not the current architecture. Until Task 2 in [the roadmap](ROADMAP.md) is implemented, the source tree and platform build flows still contain the legacy converter components. The detailed Qt API, format coverage, threading, and error-handling design remain to be established during that task.
+
 ## Startup and major objects
 
 The inspected `PangaeaFrontend/main.cpp` currently:

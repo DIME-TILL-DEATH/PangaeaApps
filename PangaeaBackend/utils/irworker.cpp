@@ -3,6 +3,9 @@
 #include <QDir>
 #include <QStandardPaths>
 
+#include <cstring>
+#include <limits>
+
 #include <QSettings>
 
 #include "resampler.h"
@@ -16,9 +19,14 @@ IRWorker::IRWorker()
 QByteArray IRWorker::decode(QByteArray *data, quint8 lenSample, quint8 chanalCount)
 {
     QByteArray ret;
-    quint16 lenWav = data->length();
+    if (data == nullptr || lenSample == 0 || chanalCount == 0) {
+        qWarning() << Q_FUNC_INFO << "Invalid sample buffer or format";
+        return ret;
+    }
 
-    for(quint16 i=0; i<lenWav; i+=(lenSample*chanalCount))
+    const qsizetype lenWav = data->size();
+
+    for(qsizetype i = 0; i < lenWav; i += (lenSample * chanalCount))
     {
         ret.append(decodeSample(data->mid(i,lenSample), lenSample));
     }
@@ -30,8 +38,7 @@ QByteArray IRWorker::decodeSample(QByteArray data, quint8 lenSample)
     QByteArray ret;
     if(data.length()<lenSample)
     {
-        quint8 i = 0;
-        for(i=0; i<data.length(); i++)
+        for(qsizetype i = 0; i < data.size(); ++i)
         {
             ret.append(data.at(i));
         }
@@ -66,20 +73,21 @@ QByteArray IRWorker::decodeSample(QByteArray data, quint8 lenSample)
 
 stWavHeader IRWorker::getFormatWav(QString filePath)
 {
-    QFile *file = new QFile(filePath);
-    if(file->open(QIODevice::ReadOnly))
-    {
-        QByteArray baWav;
-        baWav = file->read(44+32000);
-        stWavHeader *wavHeader = reinterpret_cast<stWavHeader*>(baWav.data());
-        return *wavHeader;
-    }
-    else
-    {
-        qWarning() << Q_FUNC_INFO << "Can't open file: " << filePath;
-        return stWavHeader{0};
+    QFile file(filePath);
+    if (!file.open(QIODevice::ReadOnly)) {
+        qWarning() << Q_FUNC_INFO << "Can't open file:" << filePath;
+        return {};
     }
 
+    const QByteArray headerData = file.read(sizeof(stWavHeader));
+    if (headerData.size() != static_cast<qsizetype>(sizeof(stWavHeader))) {
+        qWarning() << Q_FUNC_INFO << "WAV header is truncated:" << filePath;
+        return {};
+    }
+
+    stWavHeader wavHeader{};
+    std::memcpy(&wavHeader, headerData.constData(), sizeof(wavHeader));
+    return wavHeader;
 }
 
 QString IRWorker::convertWav(const QString &srcPath)
@@ -141,34 +149,52 @@ const QByteArray &IRWorker::formFileData()
     m_fileData.append(QByteArray::fromRawData("\x03\x00", 2));          //blockAlign
     m_fileData.append(QByteArray::fromRawData("\x18\x00", 2));          //bitsPerSample
     m_fileData.append(QString("data").toUtf8());                        //subchunk2Id
-    m_fileData.append(IRWorker::intToBa(fileData.length()));                      //subchunk2Size
+    m_fileData.append(IRWorker::intToBa(static_cast<quint32>(fileData.size())));                      //subchunk2Size
 
     m_fileData.append(fileData);
-    m_fileData.replace(4, 4, intToBa(m_fileData.length()-8));
+    m_fileData.replace(4, 4, intToBa(static_cast<quint32>(m_fileData.size() - 8)));
 
     return m_fileData;
 }
 
 void IRWorker::decodeWav(QString filePath)
 {
-    QFile *file = new QFile(filePath);
-    if(!file->open(QIODevice::ReadOnly)) qWarning() << Q_FUNC_INFO << "Can't open file: " << filePath;
+    QFile file(filePath);
+    if (!file.open(QIODevice::ReadOnly)) {
+        qWarning() << Q_FUNC_INFO << "Can't open file:" << filePath;
+        return;
+    }
 
-    QByteArray baWav;
+    QByteArray baWav = file.read(44 + 32000);
+    if (baWav.size() < static_cast<qsizetype>(sizeof(stWavHeader))) {
+        qWarning() << Q_FUNC_INFO << "WAV header is truncated:" << filePath;
+        return;
+    }
 
-    baWav = file->read(44+32000);
+    stWavHeader wavHeader{};
+    std::memcpy(&wavHeader, baWav.constData(), sizeof(wavHeader));
 
-    stWavHeader *wavHeader = reinterpret_cast<stWavHeader*>(baWav.data());
-    quint8 bitPerSample = wavHeader->bitsPerSample;
-    quint8 numChannels = wavHeader->numChannels;
+    const quint16 bitPerSample = wavHeader.bitsPerSample;
+    const quint16 channelCount = wavHeader.numChannels;
+    const quint16 sampleBytesValue = bitPerSample / 8;
+    const qsizetype dataMarkerPos = baWav.indexOf("data");
+    if (dataMarkerPos < 0 || dataMarkerPos + 8 > baWav.size()
+        || channelCount == 0 || channelCount > std::numeric_limits<quint8>::max()
+        || bitPerSample % 8 != 0 || sampleBytesValue == 0 || sampleBytesValue > 4) {
+        qWarning() << Q_FUNC_INFO << "Invalid or unsupported WAV data format:" << filePath;
+        return;
+    }
 
-    baWav.remove(0, baWav.indexOf("data")+8);
+    const quint8 numChannels = static_cast<quint8>(channelCount);
+    const quint8 sampleBytes = static_cast<quint8>(sampleBytesValue);
+
+    baWav.remove(0, dataMarkerPos + 8);
 
     qDebug() << "numChannels" << numChannels;
     qDebug() << "bitPerSample" << bitPerSample;
 
     m_decodedWavIr.clear();
-    m_decodedWavIr.append(IRWorker::decode(&baWav, bitPerSample/8, numChannels));
+    m_decodedWavIr.append(IRWorker::decode(&baWav, sampleBytes, numChannels));
 }
 
 const QByteArray &IRWorker::decodedWavIr() const
@@ -199,10 +225,10 @@ QByteArray IRWorker::flatIr()
     fileData.append(QByteArray::fromRawData("\x03\x00", 2));          //blockAlign
     fileData.append(QByteArray::fromRawData("\x18\x00", 2));          //bitsPerSample
     fileData.append(QString("data").toUtf8());                        //subchunk2Id
-    fileData.append(IRWorker::intToBa(fileData.length()));                      //subchunk2Size
+    fileData.append(IRWorker::intToBa(static_cast<quint32>(fileData.size())));                      //subchunk2Size
 
     fileData.append(baflatIr);
-    fileData.replace(4, 4, intToBa(fileData.length()-8));
+    fileData.replace(4, 4, intToBa(static_cast<quint32>(fileData.size() - 8)));
 
     return fileData;
 }

@@ -45,7 +45,7 @@ QList<QByteArray> Parser::parseNewData(const QByteArray &newData)
 
     QList<QByteArray> recievedCommands;
 
-    int lineSepPos;
+    qsizetype lineSepPos;
     do
     {
         QString commSeparator;
@@ -58,7 +58,7 @@ QList<QByteArray> Parser::parseNewData(const QByteArray &newData)
         QByteArray readedLine = m_buffer.left(lineSepPos);
         m_buffer.remove(0, lineSepPos + commSeparator.size());
 
-        int commSepPosition = readedLine.indexOf("\r");
+        qsizetype commSepPosition = readedLine.indexOf("\r");
 
         QString command;
         QString commandAndArgs;
@@ -69,7 +69,7 @@ QList<QByteArray> Parser::parseNewData(const QByteArray &newData)
             commandAndArgs = readedLine.left(commSepPosition);
             data = readedLine.right(readedLine.size() - commSepPosition - 1);
 
-            int argSepPos = commandAndArgs.indexOf(" ");
+            qsizetype argSepPos = commandAndArgs.indexOf(" ");
             if(argSepPos>-1)
             {
                 command = readedLine.left(argSepPos);
@@ -82,7 +82,7 @@ QList<QByteArray> Parser::parseNewData(const QByteArray &newData)
         }
         else
         {
-            int argSepPos = readedLine.indexOf(" ");
+            qsizetype argSepPos = readedLine.indexOf(" ");
             if(argSepPos>-1)
             {
                 command = readedLine.left(argSepPos);

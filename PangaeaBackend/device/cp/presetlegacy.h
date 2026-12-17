@@ -45,7 +45,7 @@ public:
     void setWaveData(const QByteArray &newWaveData);
     void clearWavData();
 
-    quint32 wavSize() const {return m_waveData.size();};
+    qsizetype wavSize() const {return m_waveData.size();};
 
     QString presetName() const override {return "";};
     void setPresetName(const QString &newPresetName) override {};
@@ -59,7 +59,7 @@ private:
     QByteArray m_rawData;
     QByteArray m_waveData;
 
-    void writePresetChunk(QByteArray& fileData, QString& chunkName, const QByteArray &chunkData);
+    bool writePresetChunk(QByteArray& fileData, QString& chunkName, const QByteArray &chunkData);
     QByteArray readPresetChunck(const QByteArray& fileData, QString& chunkName);
 };
 

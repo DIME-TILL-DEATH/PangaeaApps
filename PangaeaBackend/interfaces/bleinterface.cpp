@@ -285,7 +285,7 @@ void BleInterface::addDevice(const QBluetoothDeviceInfo &device)
 {
     QString address;
 
-#ifdef Q_OS_MAC
+#ifdef Q_OS_MACOS
     address = device.deviceUuid().toString();
 #else
     address = device.address().toString();
@@ -312,7 +312,7 @@ void BleInterface::updateBLEDevicesList()
   {
       QString uniqueName;
       QString strAddress;
-#ifdef Q_OS_MAC
+#ifdef Q_OS_MACOS
       strAddress = currentDevice.deviceUuid().toString();
 #else
      strAddress = currentDevice.address().toString();
@@ -411,7 +411,7 @@ void BleInterface::slStartConnect(QString address)
 
     emit sgConnectionStarted();
 
-#ifdef Q_OS_MAC
+#ifdef Q_OS_MACOS
     m_currentDeviceAddress = deviceToConnect->deviceUuid().toString();
 #else
     m_currentDeviceAddress = deviceToConnect->address().toString();
@@ -658,7 +658,7 @@ const QBluetoothDeviceInfo *BleInterface::getDeviceByAddress(const QString &addr
     for(int i=0; i< m_deviceDiscoveryAgent->discoveredDevices().size(); i++)
     {
         QString devAddress;
-#ifdef Q_OS_MAC
+#ifdef Q_OS_MACOS
         devAddress = m_deviceDiscoveryAgent->discoveredDevices().at(i).deviceUuid().toString();
 #else
         devAddress = m_deviceDiscoveryAgent->discoveredDevices().at(i).address().toString();

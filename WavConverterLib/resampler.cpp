@@ -3,6 +3,7 @@
 #include <QFileInfo>
 #include <QDebug>
 #include <QtMath>
+#include <limits>
 
 #include "sox.h"
 #include "resampler.h"
@@ -119,7 +120,7 @@ bool Resampler::convertFile(QString inputFilePath, QString outputFilePath)
         QByteArray headerData  = "data";
 
         fileData = file.read(1024);
-        int headerDataPos = fileData.indexOf(headerData);
+        qsizetype headerDataPos = fileData.indexOf(headerData);
         if (headerDataPos>0)
         {
             QByteArray header;
@@ -133,7 +134,17 @@ bool Resampler::convertFile(QString inputFilePath, QString outputFilePath)
 
             qDebug() << "Result data size:" << data.size() << "Max data size:" << m_wavOutputFormat.maxFileSize;
 
-            header = WavUtils::getHeader(m_wavOutputFormat.channels, m_wavOutputFormat.sampleRate, m_wavOutputFormat.bitsPerSample, data.size());
+            // The RIFF size field is 32-bit. The read limit is normally small,
+            // but readAll() is also used when maxFileSize <= the header size.
+            if (static_cast<quint64>(data.size()) > static_cast<quint64>(std::numeric_limits<quint32>::max()) - 36) {
+                qWarning() << "Converted WAV data exceeds the RIFF size limit:" << data.size();
+                file.close();
+                QDir().remove(outTempFile);
+                return false;
+            }
+
+            const quint32 dataSize = static_cast<quint32>(data.size());
+            header = WavUtils::getHeader(m_wavOutputFormat.channels, m_wavOutputFormat.sampleRate, m_wavOutputFormat.bitsPerSample, dataSize);
 
             QFile sFile(outputFilePath);
             if (sFile.open(QIODevice::WriteOnly))

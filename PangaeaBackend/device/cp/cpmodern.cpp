@@ -471,7 +471,7 @@ void CPModern::uploadIrData(const QString& irName, const QString& dstPath, const
     m_rawIrData = irData;
     QByteArray command = QString("ir start_upload\r").toUtf8() + irName.toUtf8() + "\r" + dstPath.toUtf8() + "\n";
 
-    qint32 symbolsToSend = command.size() + m_rawIrData.size() + 20 * (m_rawIrData.size() / uploadBlockSize + 1); // header: ir part_upload\r*\n = 16
+    qint64 symbolsToSend = command.size() + m_rawIrData.size() + 20 * (m_rawIrData.size() / uploadBlockSize + 1); // header: ir part_upload\r*\n = 16
     qint32 symbolsToRecieve = 0;
 
     emit sgSendWithoutConfirmation(command, symbolsToSend, symbolsToRecieve);
@@ -566,7 +566,7 @@ void CPModern::uploadFirmware(const QByteArray &firmware)
     {
         m_rawFirmwareData = firmware;
 
-        qint32 symbolsToSend = m_rawFirmwareData.size() + 4 * m_rawFirmwareData.size() / uploadBlockSize + 2; // 128\n = 4 * (parts num and 0\n = 2
+        qint64 symbolsToSend = m_rawFirmwareData.size() + 4 * m_rawFirmwareData.size() / uploadBlockSize + 2; // 128\n = 4 * (parts num and 0\n = 2
         qint32 symbolsToRecieve = m_symbolsToRecieve = 0; //QString("REQUEST_NEXT_CHUNK\n").size() * m_rawFirmwareData.size() / fwUploadBlockSize; // REQUEST_CHUNK_SIZE\n = 18
 
         qDebug() << Q_FUNC_INFO << symbolsToSend;
@@ -773,34 +773,22 @@ void CPModern::pnameCommHandler(const QString &command, const QByteArray &argume
 
 void CPModern::stateCommHandler(const QString &command, const QByteArray &arguments, const QByteArray &data)
 {
-    if(data.size() < sizeof(preset_data_cpmodern_t)*2) return;
-
-    QByteArray baPresetData = data;
-
-    quint8 count=0;
-    quint8 nomByte=0;
-    QString curByte;
-
-    quint8 dataBuffer[sizeof(preset_data_cpmodern_t)*2];
-
-    foreach(QChar val, baPresetData) //quint8
-    {
-        if((nomByte&1)==0)
-        {
-            curByte.clear();
-            curByte.append(val);
-        }
-        else
-        {
-            curByte.append(val);
-            dataBuffer[count] = curByte.toInt(nullptr, 16);
-            count++;
-        }
-        nomByte++;
+    constexpr qsizetype expectedHexSize = sizeof(preset_data_cpmodern_t) * 2;
+    if (data.size() != expectedHexSize) {
+        qWarning() << Q_FUNC_INFO << "Invalid preset state payload size:" << data.size()
+                   << "expected:" << expectedHexSize;
+        return;
     }
 
-    preset_data_cpmodern_t presetData;
-    memcpy(&presetData, dataBuffer, sizeof(preset_data_cpmodern_t));
+    const QByteArray rawData = QByteArray::fromHex(data);
+    if (rawData.size() != static_cast<qsizetype>(sizeof(preset_data_cpmodern_t))) {
+        qWarning() << Q_FUNC_INFO << "Invalid decoded preset state size:" << rawData.size();
+        return;
+    }
+
+    const QByteArray baPresetData = data;
+    preset_data_cpmodern_t presetData{};
+    memcpy(&presetData, rawData.constData(), sizeof(presetData));
 
     MV->setValue(presetData.volume);
     ER->setValues(presetData);

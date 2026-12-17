@@ -24,7 +24,7 @@ The product targets macOS, Windows, Linux, Android, and iOS. The current desktop
 - **iOS:** App Store distribution.
 - **Qt:** 6.12.1 is the current baseline except for the macOS compatibility target above. Mobile Qt versions may be raised to meet store requirements.
 
-The product aims to run on older devices where reasonable, without excessive complexity or compromises to maintainability. See [Platform support](docs/PLATFORM_SUPPORT.md) for details and validation status. Clean-checkout build and packaging instructions are available for [Windows](docs/WINDOWS_BUILD.md) and [Linux](docs/LINUX_BUILD.md).
+The product aims to run on older devices where reasonable, without excessive complexity or compromises to maintainability. See [Platform support](docs/PLATFORM_SUPPORT.md) for details and validation status. Clean-checkout build and packaging instructions are available for [Windows](docs/WINDOWS_BUILD.md), [Linux](docs/LINUX_BUILD.md), [Android](docs/ANDROID_BUILD.md), and [iOS](docs/IOS_BUILD.md).
 
 ## Build baseline visible in source
 

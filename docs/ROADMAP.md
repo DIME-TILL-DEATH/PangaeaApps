@@ -4,7 +4,7 @@ This roadmap tracks agreed implementation work. Completion requires recorded evi
 
 ## Task 1 — Reproducible clean-checkout builds on all target platforms
 
-**Status:** In progress — Linux, Android, and iOS acceptance remain; macOS and Windows acceptance are owner-confirmed on their feature branches. Integration into `dev` and post-integration validation remain required.  
+**Status:** In progress — Linux and Android acceptance remain; macOS and Windows acceptance are owner-confirmed on their feature branches. iOS feature-branch Debug/device and Release/archive/export checks are owner-confirmed; clean-checkout validation from integrated `dev` and independent IPA verification remain open. Integration into `dev` and post-integration validation remain required.  
 
 **Integration target:** `dev`  
 **Release source:** `main`  
@@ -116,16 +116,35 @@ The owner intends to perform the clean Android build on Ubuntu 24.04. Windows-sp
 ### 1.5 iOS
 
 **Build host:** The same Apple Silicon Mac used for macOS builds, with Xcode  
-**Qt:** 6.12.1
+**Qt:** 6.12.1  
+**Minimum iOS deployment target:** inherited from the selected Qt 6.12.1 iOS toolchain; the project does not pin a separate minimum.
 
-- [ ] Clean-checkout Debug build.
-- [ ] Install/launch and verify the Debug application on a supported iOS device or the agreed Xcode run destination; confirm debugging is usable.
-- [ ] Clean-checkout Release build.
-- [ ] Sign using the locally available Apple certificates and provisioning profiles.
-- [ ] Produce a signed Xcode Archive.
-- [ ] Export the signed distribution package in the form used by the current App Store Connect handoff (normally an IPA), and verify the export.
-- [ ] Add a Markdown instruction file describing the manual upload of the archive/exported package to App Store Connect. Do not include credentials or provisioning secrets.
+- [ ] Clean-checkout Debug build from Qt Creator using the iOS Device kit and Xcode generator.
+- [x] Feature-branch Debug build, local signing, physical-device deployment, and launch succeeded (owner-reported, 2026-12-17).
+- [ ] Confirm C++ debugging and the required mobile workflows on the physical device.
+- [ ] Simulator build/run validation is deferred; do not add a separate SoX Simulator archive for the legacy converter. Reassess Simulator support after the post-build converter replacement task.
+- [x] Feature-branch Release compilation completed successfully in Qt Creator (owner-reported, 2026-12-17).
+- [ ] Clean-checkout Release build from the integrated `dev` branch.
+- [ ] Sign using the locally available Apple certificates and provisioning profiles for distribution.
+- [x] Produce a signed Xcode Archive (owner-reported successful on the designated Mac, 2026-12-17).
+- [x] Export the signed App Store IPA with `deploy_ios/export_ipa.sh` (owner-reported successful on the designated Mac, 2026-12-17).
+- [ ] Independently verify the exported IPA with `deploy_ios/verify_ipa.sh` (owner intentionally deferred this check).
+- [x] Add a Markdown instruction file describing Qt Creator device development, Release archive/export, and manual upload to App Store Connect. Do not include credentials or provisioning secrets.
+- [x] Archive/export completed on the designated Mac; toolchain versions recorded below. Independent IPA verification and recording its output remain pending.
 - [ ] The agreed endpoint is the verified archive/export plus upload instructions; store upload/publication automation is out of scope.
+
+**Owner-reported toolchain and result (2026-12-17):** Qt 6.12.1, Xcode 27.2 (build 27B52), iOS SDK 27.2. CMake configuration, Debug build, local signing, physical-iPhone deployment and launch, Release compilation, signed Xcode Archive, and App Store IPA export succeeded on the feature branch. Independent IPA verification is intentionally deferred; App Store Connect upload/processing has not been performed. This does not yet satisfy clean-checkout acceptance from integrated `dev`.## Follow-up: device communication and state regression checks after binary-data hardening
+
+**Scope:** Validate connected hardware and the Offline/Mock Device behavior affected by the recent state/preset payload validation changes. Preset-file import/export testing is intentionally excluded: no known-good archive of older preset files is available for reliable compatibility comparison.
+
+- [ ] **CP16 Legacy (physical device):** connect and read the current device state; change several parameters and confirm the device receives and applies the changes; save state if supported by the existing workflow; switch between device presets using the device's normal controls and confirm state updates remain correct.
+- [ ] **CP16 Modern (physical device):** connect and read the current device state; change parameters and confirm the device applies them; verify module order and reverb configuration are read and updated correctly; switch presets using the device's normal controls and confirm the displayed/applied state remains consistent.
+- [ ] **CP16 Legacy Mock:** connect the Mock device; verify initial state loading, parameter changes, state updates, and preset switching through the existing application workflow. Disconnect and reconnect the Mock device and confirm communication resumes correctly.
+- [ ] **CP16 Modern Mock:** repeat the state/parameter checks, including module order and reverb configuration; disconnect and reconnect and confirm state handling remains correct.
+- [ ] For each physical device and Mock scenario, check application/device logs for malformed-payload warnings, failed state decoding, unexpected resets, or communication errors. Confirm that valid device responses are accepted and that invalid payloads are rejected without overwriting the current state with zero-initialized data.
+- [ ] Record the tested hardware/firmware (where known), application build/commit, exact operations performed, observed results, and relevant log excerpts. Do not mark the checks complete based on successful connection alone.
+
+**Acceptance:** The listed physical-device and Mock workflows complete without regressions, and state values remain correct across reads, parameter changes, and preset switching. This follow-up does not claim compatibility with historical preset files; that remains unverified because no known-good legacy files are available.
 
 ### Completion record
 
@@ -141,9 +160,32 @@ For each platform, record in the relevant documentation:
 
 Do not mark a platform complete based only on a successful compile. Do not claim a package is signed, notarized, installable, or distributable until that property has been checked on the produced artifact.
 
+## Task 2 — Replace the legacy audio converter stack with an in-app Qt converter
+
+**Status:** Planned — starts only after Task 1 (clean-checkout Debug/Release builds for all five platforms) is complete and validated on the integrated `dev` branch.
+
+**Goal:** Remove the external/legacy audio-conversion application and its native SoX dependency. Implement conversion inside Pangaea through an application-owned converter class and a dedicated window integrated into the existing application UI.
+
+This is an agreed direction for future work, not the current architecture. The exact Qt APIs, supported audio/IR formats, conversion capabilities, threading model, progress reporting, cancellation, error handling, and UI interaction must be designed and verified when this task begins. Do not assume that a particular Qt module or codec covers every existing format until it has been checked against the current converter behavior.
+
+### Scope
+
+- [ ] Inventory the existing WAV/IR conversion behavior, supported input/output formats, conversion parameters, error cases, and all call sites. Record behavior that must be preserved before removing the old implementation.
+- [ ] Inspect available Qt APIs and platform codec support for the required formats. Confirm any format gaps and decide whether they can be handled without reintroducing a standalone converter dependency.
+- [ ] Design and implement an application-owned converter class with a testable API. Keep potentially long-running conversion work off the UI thread and provide safe progress, cancellation, and error reporting.
+- [ ] Add a dedicated conversion window to the Pangaea application and integrate its entry point into the appropriate desktop/mobile UI without creating a separate converter application.
+- [ ] Add automated tests for conversion correctness, supported formats, invalid/corrupt input, output failures, cancellation, and relevant boundary cases. Use representative fixtures and compare output behavior with the legacy converter where applicable.
+- [ ] Migrate every existing WAV/IR conversion workflow to the in-app converter and verify that no user-facing path still launches or depends on the standalone converter.
+- [ ] Remove the SoX source/binaries and dependency wiring, `WavConverterLib`, `WavConverterShell`, the `IrConverter` executable/target, and obsolete converter-specific deployment, packaging, resource, and documentation references after their responsibilities have been migrated.
+- [ ] Remove obsolete CMake options, platform-specific SoX libraries, scripts, and generated/package staging rules. Confirm that no target platform still references the retired components.
+- [ ] Rebuild and run Debug/Release on macOS, Windows, Linux, Android, and iOS from clean checkouts. Include physical-device validation for mobile and reassess iOS/Android Simulator/emulator support against the new implementation.
+- [ ] Update architecture, platform, build, and user documentation; remove stale references to the retired converter stack.
+
+**Completion criteria:** Pangaea performs the required conversions through its own in-app window on all supported target platforms; conversion tests pass; no build or runtime package depends on SoX or the retired converter projects/executable; all five platform Debug/Release workflows still pass from clean checkouts.
+
 ### Final build-system maintenance
 
-After the current clean-checkout build and release tasks for all platforms are complete:
+After Task 1 and the planned converter replacement in Task 2 are complete:
 
 - [ ] Audit root and platform CMake files for unused, stale, duplicated, or unnecessarily global variables and cache entries.
 - [ ] Consolidate platform tool discovery (`find_program`, `find_package`) into clear platform-scoped sections; each required tool should be discovered once and reused.
