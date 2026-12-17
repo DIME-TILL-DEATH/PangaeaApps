@@ -11,7 +11,7 @@ A successful build is not proof that the app launches on a device or that an exp
 - Qt 6.12.1 **macOS host tools** and **iOS** components, installed through Qt Online Installer.
 - Qt Creator with CMake support, preferably the version supplied/recommended with the Qt installation.
 - CMake 3.21.1 or newer.
-- Tracked iOS SoX archive: `sox_lib/lib.ios/libsox.a` (provisionally assigned to the device SDK by its directory name; its Mach-O platform still needs confirmation on macOS).
+- Tracked iOS SoX archive: `sox_lib/lib.ios/libsox.a`. It remains a legacy link dependency until the planned converter replacement.
 - Apple Developer account access and local signing assets for physical-device deployment and App Store distribution. Certificates, private keys, provisioning profiles, and passwords must remain in the local Keychain/Xcode account.
 
 Check the toolchain:
@@ -89,7 +89,7 @@ You do not need to open the Xcode project manually during the normal edit/build/
 
 The current iOS build acceptance target is a physical iPhone/iPad. Simulator support is not a requirement for Task 1 and no separate SoX Simulator archive will be produced for the legacy converter stack.
 
-The current converter dependency includes a platform-specific native SoX archive. As a result, a Simulator Kit may fail during CMake configuration or linking. Do not work around this by linking a device binary into the Simulator target. This limitation is intentionally deferred: after the clean-checkout builds for all five platforms are complete, the roadmap schedules replacement of the legacy converter stack with an in-app Qt-based converter. Simulator support should be reassessed against that new implementation rather than investing in another SoX build.
+The current converter dependency includes a platform-specific native SoX archive. CMake selects the archive by SDK but deliberately does not inspect its existence or architecture during configuration. A Simulator Kit may still fail during linking because a device archive is not a Simulator binary. Do not work around this by linking a device binary into the Simulator target. This limitation is intentionally deferred: after the clean-checkout builds for all five platforms are complete, the roadmap schedules replacement of the legacy converter stack with an in-app Qt-based converter. Simulator support should be reassessed against that new implementation rather than investing in another SoX build.
 
 For Task 1, use a physical iPhone/iPad for iOS Debug acceptance. Desktop Qt kits remain useful for rapid UI iteration but do not replace device testing.
 

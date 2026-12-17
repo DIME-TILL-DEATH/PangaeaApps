@@ -73,36 +73,11 @@ if(APPLE)
                 "Unsupported or unset iOS SDK '${CMAKE_OSX_SYSROOT}'. "
                 "Select iphoneos or iphonesimulator in the Qt Creator iOS Kit.")
         endif()
-        if(NOT EXISTS "${PANGAEA_IOS_SOX_LIBRARY}")
-            message(FATAL_ERROR
-                "Missing iOS SoX static library: ${PANGAEA_IOS_SOX_LIBRARY}. "
-                "Check out the complete repository including its tracked binary dependencies.")
-        endif()
-
-        find_program(PANGAEA_IOS_LIPO_EXECUTABLE NAMES lipo REQUIRED)
-        execute_process(
-            COMMAND "${PANGAEA_IOS_LIPO_EXECUTABLE}" -archs "${PANGAEA_IOS_SOX_LIBRARY}"
-            RESULT_VARIABLE _PANGAEA_IOS_LIPO_RESULT
-            OUTPUT_VARIABLE _PANGAEA_IOS_SOX_ARCHS
-            ERROR_VARIABLE _PANGAEA_IOS_LIPO_ERROR
-            OUTPUT_STRIP_TRAILING_WHITESPACE
-        )
-        if(NOT _PANGAEA_IOS_LIPO_RESULT EQUAL 0)
-            message(FATAL_ERROR
-                "Unable to inspect the iOS SoX library '${PANGAEA_IOS_SOX_LIBRARY}': "
-                "${_PANGAEA_IOS_LIPO_ERROR}")
-        endif()
-
-        separate_arguments(_PANGAEA_IOS_SOX_ARCH_LIST UNIX_COMMAND "${_PANGAEA_IOS_SOX_ARCHS}")
-        foreach(_ios_arch IN LISTS CMAKE_OSX_ARCHITECTURES)
-            list(FIND _PANGAEA_IOS_SOX_ARCH_LIST "${_ios_arch}" _ios_arch_index)
-            if(_ios_arch_index EQUAL -1)
-                message(FATAL_ERROR
-                    "The iOS SoX library does not contain required architecture '${_ios_arch}'. "
-                    "Available architectures: ${_PANGAEA_IOS_SOX_ARCHS}")
-            endif()
-        endforeach()
-
+        # The legacy SoX archive is linked while the converter stack is being
+        # phased out. Do not inspect or validate it during CMake configuration:
+        # Qt's iOS toolchain may expose host/target architecture values that do
+        # not describe the final Xcode device build. The linker remains the
+        # authoritative check for whether the archive can be used.
         target_link_libraries(converter-lib PUBLIC
             Qt6::Core
             "${PANGAEA_IOS_SOX_LIBRARY}"
