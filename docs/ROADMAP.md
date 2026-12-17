@@ -132,7 +132,20 @@ The owner intends to perform the clean Android build on Ubuntu 24.04. Windows-sp
 - [ ] Verify Archive/export on the designated Mac and record actual Qt Creator/Xcode/SDK versions and artifact details.
 - [ ] The agreed endpoint is the verified archive/export plus upload instructions; store upload/publication automation is out of scope.
 
-**Owner-reported toolchain:** Qt 6.12.1, Xcode 27.2 (build 27B52), iOS SDK 27.2. The owner confirmed successful CMake configuration, Debug device launch, and Release compilation on the feature branch. This does not yet satisfy clean-checkout or distribution-artifact acceptance.### Completion record
+**Owner-reported toolchain:** Qt 6.12.1, Xcode 27.2 (build 27B52), iOS SDK 27.2. The owner confirmed successful CMake configuration, Debug device launch, and Release compilation on the feature branch. This does not yet satisfy clean-checkout or distribution-artifact acceptance.## Follow-up: device communication and state regression checks after binary-data hardening
+
+**Scope:** Validate connected hardware and the Offline/Mock Device behavior affected by the recent state/preset payload validation changes. Preset-file import/export testing is intentionally excluded: no known-good archive of older preset files is available for reliable compatibility comparison.
+
+- [ ] **CP16 Legacy (physical device):** connect and read the current device state; change several parameters and confirm the device receives and applies the changes; save state if supported by the existing workflow; switch between device presets using the device's normal controls and confirm state updates remain correct.
+- [ ] **CP16 Modern (physical device):** connect and read the current device state; change parameters and confirm the device applies them; verify module order and reverb configuration are read and updated correctly; switch presets using the device's normal controls and confirm the displayed/applied state remains consistent.
+- [ ] **CP16 Legacy Mock:** connect the Mock device; verify initial state loading, parameter changes, state updates, and preset switching through the existing application workflow. Disconnect and reconnect the Mock device and confirm communication resumes correctly.
+- [ ] **CP16 Modern Mock:** repeat the state/parameter checks, including module order and reverb configuration; disconnect and reconnect and confirm state handling remains correct.
+- [ ] For each physical device and Mock scenario, check application/device logs for malformed-payload warnings, failed state decoding, unexpected resets, or communication errors. Confirm that valid device responses are accepted and that invalid payloads are rejected without overwriting the current state with zero-initialized data.
+- [ ] Record the tested hardware/firmware (where known), application build/commit, exact operations performed, observed results, and relevant log excerpts. Do not mark the checks complete based on successful connection alone.
+
+**Acceptance:** The listed physical-device and Mock workflows complete without regressions, and state values remain correct across reads, parameter changes, and preset switching. This follow-up does not claim compatibility with historical preset files; that remains unverified because no known-good legacy files are available.
+
+### Completion record
 
 For each platform, record in the relevant documentation:
 
