@@ -4,7 +4,7 @@ This roadmap tracks agreed implementation work. Completion requires recorded evi
 
 ## Task 1 — Reproducible clean-checkout builds on all target platforms
 
-**Status:** In progress — Linux and Android acceptance remain; macOS and Windows acceptance are owner-confirmed on their feature branches. iOS feature-branch Debug/device and Release/archive/export checks are owner-confirmed; clean-checkout validation from integrated `dev` and independent IPA verification remain open. Integration into `dev` and post-integration validation remain required.  
+**Status:** In progress — Linux and Android acceptance remain; macOS and Windows acceptance are owner-confirmed on their feature branches. iOS feature-branch Debug/device and Release/archive/export checks are owner-confirmed; clean-checkout validation from integrated `dev` and independent IPA verification remain open. iOS changes are squash-merged into `dev` via PR #6 (`cda3fdcbd1462295f0daaf098930fc717adbc1a6`); post-integration clean-checkout validation remains required.  
 
 **Integration target:** `dev`  
 **Release source:** `main`  

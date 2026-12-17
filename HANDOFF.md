@@ -4,8 +4,8 @@
 
 **Updated:** 2026-12-17  
 **Integration branch:** `dev`  
-**Active topic branch:** `feature/ios-clean-build` (pending squash merge into `dev`)  
-**Base:** `dev` at `1f13175540d5528cdef5733d60a7b5db48d60e71`
+**Active topic branch:** none  
+**Latest integration:** iOS clean-build/release support merged by squash PR [#6](https://github.com/DIME-TILL-DEATH/PangaeaApps/pull/6) as `cda3fdcbd1462295f0daaf098930fc717adbc1a6`.
 
 ## Current status
 
@@ -34,9 +34,9 @@ A source-level search was also made for selected Qt APIs introduced after 6.7; n
 
 Owner runtime verification confirms the original CP100FX Mock failure is resolved and all five tested device families listed above work. The change is ready for squash merge into `dev`. The coding agent did not run a Qt build or `qmllint`; repeat runtime verification from a clean checkout of integrated `dev` after merge.
 
-## Completed on feature branch: Task 1.5 — iOS build, device launch, and App Store export
+## Integrated into dev: Task 1.5 — iOS build, device launch, and App Store export
 
-Work is active on `feature/ios-clean-build`, based on `dev` at `1f13175540d5528cdef5733d60a7b5db48d60e71`. The branch contains the iOS CMake configuration, custom Info.plist, IPA verification/export scripts, and Qt Creator/Xcode build guide.
+The `feature/ios-clean-build` work was squash-merged through PR [#6](https://github.com/DIME-TILL-DEATH/PangaeaApps/pull/6). Integrated `dev` commit: `cda3fdcbd1462295f0daaf098930fc717adbc1a6`. The change contains the iOS CMake configuration, custom Info.plist, IPA verification/export scripts, and Qt Creator/Xcode build guide.
 
 Owner-reported validation on the designated Apple Silicon Mac (2026-12-17): with Qt 6.12.1, Xcode 27.2 (build 27B52), and iOS SDK 27.2, CMake configuration succeeds; Debug builds, signs through the local Keychain, deploys to a physical iPhone, and launches successfully; Release compilation succeeds in Qt Creator; a signed Xcode Archive is created and the App Store IPA is exported. These results validate the deployment-target propagation fix and the current feature-branch release flow. Independent IPA verification with `deploy_ios/verify_ipa.sh` is intentionally deferred by the owner; App Store Connect upload/processing has not been performed. A clean-checkout build from integrated `dev` has not yet been performed.
 
@@ -46,7 +46,7 @@ The Release handoff is an Xcode Archive followed by `deploy_ios/export_ipa.sh`, 
 
 The warning-cleanup pass also addresses the project-owned Release diagnostics from the supplied log. Container indexing now uses `qsizetype`, transfer counters remain 64-bit end-to-end, and fixed-width serialized fields are range-checked before conversion. Preset/state hex payloads and Mock preset-file reads are length-validated before `memcpy`; decoded HEX length is checked at the Mock CP16 Modern call site, and the fixed 32-byte UTF-8 preset-name field is bounded by bytes before copying. No serialized structure layout or byte order was intentionally changed. The first owner-side Release rebuild exposed a declaration/definition mismatch for `PresetLegacy::writePresetChunk`; the header declaration has been corrected in the follow-up commit. Rebuild Debug/Release again before treating this pass as compile-validated. Raw binary-format compatibility and device/preset regression checks remain pending.
 
-See [iOS build and release](docs/IOS_BUILD.md). Next action after squash merge: repeat clean-checkout Debug/Release validation from integrated `dev`. The owner will independently verify the exported IPA later; App Store Connect upload remains a manual step.
+See [iOS build and release](docs/IOS_BUILD.md). Next action: repeat clean-checkout Debug/Release validation from integrated `dev`. The owner will independently verify the exported IPA later; App Store Connect upload remains a manual step.
 
 ## Previous priority: Task 1.3 — Linux clean-checkout builds
 
