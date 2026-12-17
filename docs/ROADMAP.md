@@ -4,13 +4,13 @@ This roadmap tracks agreed implementation work. Completion requires recorded evi
 
 ## Task 1 — Reproducible clean-checkout builds on all target platforms
 
-**Status:** In progress — Linux and Android acceptance remain; macOS and Windows acceptance are owner-confirmed on their feature branches. iOS feature-branch Debug/device and Release/archive/export checks are owner-confirmed; clean-checkout validation from integrated `dev` and independent IPA verification remain open. iOS changes are squash-merged into `dev` via PR #6 (`cda3fdcbd1462295f0daaf098930fc717adbc1a6`); post-integration clean-checkout validation remains required.  
+**Status:** Deferred until Task 2 is complete. Earlier platform build results remain historical evidence, but final clean-checkout acceptance will be repeated only after the legacy converter projects and SoX dependency have been removed from the build and deployment graph. This prevents old converter binaries/libraries from contaminating the verification that retired dependencies are absent. iOS changes are squash-merged into `dev` via PR #6 (`cda3fdcbd1462295f0daaf098930fc717adbc1a6`); post-converter clean-checkout validation remains required.
 
 **Integration target:** `dev`  
 **Release source:** `main`  
 **Scope:** macOS, Windows, Linux, Android, and iOS
 
-The goal is to make Debug and Release builds reproducible from a clean checkout on each designated build host, with the Release output signed and packaged as specified below. Each platform is handled in its own short-lived working branch created from `dev`. Once its acceptance criteria pass, merge that platform branch into `dev`, then repeat the relevant clean-checkout build and validation from the integrated `dev` branch. The task is not complete until the integrated `dev` branch builds successfully on all five platforms.
+The goal remains to make Debug and Release builds reproducible from a clean checkout on each designated build host, with the Release output signed and packaged as specified below. Execution is deliberately postponed until Task 2 removes the legacy converter stack. Then each platform is handled in its own short-lived working branch created from `dev`; after acceptance, merge into `dev` and repeat validation from a fresh integrated checkout. Do not use the historical pre-Task-2 builds as final acceptance evidence.
 
 ### Common workflow and acceptance criteria
 
@@ -162,15 +162,49 @@ Do not mark a platform complete based only on a successful compile. Do not claim
 
 ## Task 2 — Replace the legacy audio converter stack with an in-app Qt converter
 
-**Status:** Planned — starts only after Task 1 (clean-checkout Debug/Release builds for all five platforms) is complete and validated on the integrated `dev` branch.
+**Status:** Active — this is the current priority and must be completed before restarting Task 1 platform clean-checkout acceptance.
 
 **Goal:** Remove the external/legacy audio-conversion application and its native SoX dependency. Implement conversion inside Pangaea through an application-owned converter class and a dedicated window integrated into the existing application UI.
 
-This is an agreed direction for future work, not the current architecture. The exact Qt APIs, supported audio/IR formats, conversion capabilities, threading model, progress reporting, cancellation, error handling, and UI interaction must be designed and verified when this task begins. Do not assume that a particular Qt module or codec covers every existing format until it has been checked against the current converter behavior.
+This is the agreed current work direction; the legacy implementation remains in the source tree until its replacement has been validated. The exact Qt APIs, supported audio/IR formats, conversion capabilities, threading model, progress reporting, cancellation, error handling, and UI interaction must be designed and verified. Do not assume that a particular Qt module or codec covers every existing format until it has been checked against the inventoried behavior.
+
+### Verified legacy implementation inventory (source review on `dev`)
+
+This inventory is source-observed, not a claim that every behavior is desirable or must be preserved unchanged. Any intentional behavior change must be called out and agreed rather than silently lost.
+
+#### Components and execution paths
+
+- `WavConverterLib/` builds the `converter-lib` library (shared on Windows/macOS/Linux/Android; static on iOS). It contains `Resampler`, SoX integration, and WAV header utilities. The root `CMakeLists.txt` unconditionally adds this project.
+- `WavConverterShell/` builds the desktop-only `IrConverter` executable (Windows, macOS, Linux). It owns a separate Qt Quick/QML application and is launched by `UiCore::runIrConvertor()` from both the desktop start layout and main menu. Android/iOS do not build this shell, but still link the conversion library because the in-app IR upload path uses it.
+- `PangaeaBackend/utils/irworker.cpp` uses `Resampler` from `IRWorker::convertWav()`; `UiCore::convertAndUploadIr()` invokes this path before device upload. This path is distinct from the desktop batch-converter window and must remain functional on mobile as well as desktop.
+- `PangaeaFrontend/CMakeLists.txt`, root `CMakeLists.txt`, `PangaeaBackend/CMakeLists.txt`, and `PangaeaFrontend/Mobile/CMakeLists.txt` contain converter include/link, packaging, or SoX references. The desktop release flows also stage/deploy the helper; Linux packages copy the converter executable/library and SoX runtime files, Windows stages both executables and the converter DLL, and macOS bundles/signs the helper executable. Android adds the ABI-specific SoX library to `QT_ANDROID_EXTRA_LIBS`. iOS links the device SoX static archive; Simulator currently has a separate legacy archive path.
+- Additional references exist in `deploy_windows/template_script.iss`, macOS standalone package metadata/entitlements/signing checks, translations, and converter QML/resources. Search all repository paths, not only the CMake files, before deletion.
+
+#### Current conversion behavior
+
+- `Resampler` defaults to mono, 48,000 Hz, signed 24-bit PCM, and a maximum output file size of 30,000 bytes.
+- SoX opens the input, then the effect chain applies sample-rate conversion when the rate differs by more than 1 Hz, channel conversion when channel counts differ, and writes the output. The current public interface does not explicitly constrain accepted input extensions/codecs; actual support is determined by the bundled SoX build/plugins and must be measured with fixtures.
+- The batch UI selects multiple WAV files, selects an existing destination directory, and supports filename prefix/suffix (default `_` for each). The QML currently defaults to 48 kHz, mono, 24-bit, and 30,000 bytes. Advanced output controls are hidden by the current `lightVer: true` setting, but the values are still passed to the core.
+- The UI remembers source/destination folders, prefix/suffix, max size, sample rate, channel count, bit depth, and window geometry through `QtCore.Settings`. It displays per-file completion count and a final converted/not-converted summary.
+- The batch worker uses `QtConcurrent::run`, processes files sequentially, and emits a success signal only when `Resampler::convertFile` returns true. It does not currently emit progress for each failed file beyond the final count, does not expose cancellation, and has no robust single-operation guard.
+- `IRWorker::convertWav()` copies the source into a fixed `tmp.wav` in the converted-IR folder, calls a default-constructed `Resampler`, removes the temporary copy, and returns the output path without checking the conversion result. This creates a potential collision for concurrent calls and must be replaced with unique temporary storage and explicit error propagation.
+- `Resampler::convertFile()` currently uses static SoX input/output pointers, writes through a temporary WAV, locates the first literal `data` marker within the first 1,024 bytes, truncates sample data according to `maxFileSize - 44`, and writes a new PCM WAV header. It returns `true` even when some later output-file operations fail; error paths and SoX return values are not consistently propagated. The static pointers and fixed temporary naming also need concurrency review.
+- The desktop UI exposes only WAV in its file picker filter. Do not interpret that picker filter as proof that SoX accepts only WAV, or infer a broader supported format matrix without testing.
+- The batch converter creates its default converted-IR folder under the user's Documents location (macOS uses a hard-coded Documents path); the device-upload conversion uses platform-specific Documents/GenericData locations. Cleanup currently removes the entire converted-IR folder in `UiCore` destruction on some platform paths; preserve or deliberately redesign file lifecycle and user-data expectations.
+
+#### Required follow-up inventory before implementation/removal
+
+- [ ] Inspect the complete `WavConverterShell/main.qml`, resource collection, translations, Windows installer script, macOS signing/entitlements/package metadata, and all deployment scripts; record every user-visible setting and external artifact.
+- [ ] Build a representative fixture matrix and empirically establish accepted input formats/codecs, sample encodings, channel counts, sample rates, malformed/truncated input behavior, and exact output semantics on each relevant platform. Include the SoX plugin/format configuration actually shipped.
+- [ ] Record expected output byte layout, WAV chunk handling (including non-44-byte headers), PCM signedness/endianness, resampling/channel-mix behavior, clipping/rounding, and maximum-size truncation semantics. Existing assumptions about the 44-byte header and literal `data` search must not become accidental requirements.
+- [ ] Trace every QML/UI entry point and every backend upload path, including `UiCore::convertAndUploadIr()`, direct `IRWorker::convertWav()` callers, and tests. Confirm when conversion is automatic versus user-triggered.
+- [ ] Determine whether the legacy `maxFileSize` limit is a strict total-file-size limit (including WAV header) and whether output truncation must align to complete sample frames.
+- [ ] Confirm destination collision/overwrite policy, duplicate source handling, prefix/suffix edge cases, permissions, storage paths, and cleanup behavior.
+- [ ] Check the actual SoX build/license notices and all tracked binary artifacts before removal; preserve required third-party notices if any source/license material remains.
 
 ### Scope
 
-- [ ] Inventory the existing WAV/IR conversion behavior, supported input/output formats, conversion parameters, error cases, and all call sites. Record behavior that must be preserved before removing the old implementation.
+- [ ] Complete the required follow-up inventory above and attach fixture-based evidence for supported input/output formats, conversion parameters, error cases, and every call site before removing the old implementation.
 - [ ] Inspect available Qt APIs and platform codec support for the required formats. Confirm any format gaps and decide whether they can be handled without reintroducing a standalone converter dependency.
 - [ ] Design and implement an application-owned converter class with a testable API. Keep potentially long-running conversion work off the UI thread and provide safe progress, cancellation, and error reporting.
 - [ ] Add a dedicated conversion window to the Pangaea application and integrate its entry point into the appropriate desktop/mobile UI without creating a separate converter application.
@@ -178,10 +212,10 @@ This is an agreed direction for future work, not the current architecture. The e
 - [ ] Migrate every existing WAV/IR conversion workflow to the in-app converter and verify that no user-facing path still launches or depends on the standalone converter.
 - [ ] Remove the SoX source/binaries and dependency wiring, `WavConverterLib`, `WavConverterShell`, the `IrConverter` executable/target, and obsolete converter-specific deployment, packaging, resource, and documentation references after their responsibilities have been migrated.
 - [ ] Remove obsolete CMake options, platform-specific SoX libraries, scripts, and generated/package staging rules. Confirm that no target platform still references the retired components.
-- [ ] Rebuild and run Debug/Release on macOS, Windows, Linux, Android, and iOS from clean checkouts. Include physical-device validation for mobile and reassess iOS/Android Simulator/emulator support against the new implementation.
+- [ ] Remove stale converter/SoX references from platform build guides and packaging docs, then rebuild and run focused Debug/Release checks on every affected target as part of this task. Full clean-checkout acceptance on all five platforms remains Task 1 and happens after this task is merged into `dev`. Include physical-device validation for mobile and reassess iOS/Android Simulator/emulator support against the new implementation.
 - [ ] Update architecture, platform, build, and user documentation; remove stale references to the retired converter stack.
 
-**Completion criteria:** Pangaea performs the required conversions through its own in-app window on all supported target platforms; conversion tests pass; no build or runtime package depends on SoX or the retired converter projects/executable; all five platform Debug/Release workflows still pass from clean checkouts.
+**Completion criteria:** Pangaea performs the required user-facing and automatic IR conversions through application-owned Qt code on all supported target platforms; conversion tests pass; no build graph, executable, package, installer, app bundle, or runtime dependency contains/references SoX or the retired converter projects/executable; the repository-wide reference audit is clean apart from explicitly retained historical documentation. After merge to `dev`, restart Task 1 and complete its five-platform clean-checkout Debug/Release acceptance.
 
 ### Final build-system maintenance
 
