@@ -69,10 +69,10 @@ Task-wide completion requires all five platform sub-tasks to pass both configura
 - [x] Debug build completed successfully (owner-reported on Ubuntu 24.04 with Qt 6.12.1).
 - [ ] Launch and verify the Debug application on Ubuntu; confirm debugging is usable.
 - [x] Release build, CQtDeployer deployment, and generation of both existing package formats completed successfully (owner-reported).
-- [x] Generate the EgoApp-equivalent Linux deployment outputs: both Pangaea and IrConverter are deployed, and both tar.gz and Debian package formats are produced.
+- [x] Historical pre-Task-2 build generated the Pangaea and IrConverter deployments in both tar.gz and Debian package formats. This is not the desired post-Task-2 package content; final clean-checkout acceptance must verify that no standalone converter or SoX files remain.
 - [x] No cryptographic signing step is required.
 - [ ] Inspect package contents and metadata; extract and launch the tar.gz; install the Debian package and verify desktop-entry launch.
-- [ ] Verify that IR conversion can start and use the deployed `IrConverter`.
+- [ ] After Task 2, verify in-app IR conversion from the Linux package; no standalone `IrConverter` executable should be present.
 - [ ] Diagnose the remaining QML type-metadata (`.qmltypes`) warnings, or establish that they are benign Qt Creator/QML Language Server diagnostics.
 - [ ] Document exact host/tool versions, commands, and runtime/package verification evidence.
 
@@ -122,7 +122,7 @@ The owner intends to perform the clean Android build on Ubuntu 24.04. Windows-sp
 - [ ] Clean-checkout Debug build from Qt Creator using the iOS Device kit and Xcode generator.
 - [x] Feature-branch Debug build, local signing, physical-device deployment, and launch succeeded (owner-reported, 2026-12-17).
 - [ ] Confirm C++ debugging and the required mobile workflows on the physical device.
-- [ ] Simulator build/run validation is deferred; do not add a separate SoX Simulator archive for the legacy converter. Reassess Simulator support after the post-build converter replacement task.
+- [ ] Simulator build/run validation is deferred until Task 2 removes the platform-specific SoX archive dependency; reassess Simulator support against the in-app converter.
 - [x] Feature-branch Release compilation completed successfully in Qt Creator (owner-reported, 2026-12-17).
 - [ ] Clean-checkout Release build from the integrated `dev` branch.
 - [ ] Sign using the locally available Apple certificates and provisioning profiles for distribution.
@@ -176,8 +176,8 @@ This inventory is source-observed, not a claim that every behavior is desirable 
 
 - `WavConverterLib/` builds the `converter-lib` library (shared on Windows/macOS/Linux/Android; static on iOS). It contains `Resampler`, SoX integration, and WAV header utilities. The root `CMakeLists.txt` unconditionally adds this project.
 - `WavConverterShell/` builds the desktop-only `IrConverter` executable (Windows, macOS, Linux). It owns a separate Qt Quick/QML application and is launched by `UiCore::runIrConvertor()` from both the desktop start layout and main menu. Android/iOS do not build this shell, but still link the conversion library because the in-app IR upload path uses it.
-- `PangaeaBackend/utils/irworker.cpp` uses `Resampler` from `IRWorker::convertWav()`; `UiCore::convertAndUploadIr()` invokes this path before device upload. This path is distinct from the desktop batch-converter window and must remain functional on mobile as well as desktop.
-- `PangaeaFrontend/CMakeLists.txt`, root `CMakeLists.txt`, `PangaeaBackend/CMakeLists.txt`, and `PangaeaFrontend/Mobile/CMakeLists.txt` contain converter include/link, packaging, or SoX references. The desktop release flows also stage/deploy the helper; Linux packages copy the converter executable/library and SoX runtime files, Windows stages both executables and the converter DLL, and macOS bundles/signs the helper executable. Android adds the ABI-specific SoX library to `QT_ANDROID_EXTRA_LIBS`. iOS links the device SoX static archive; Simulator currently has a separate legacy archive path.
+- `PangaeaBackend/utils/irworker.cpp` uses `Resampler` from `IRWorker::convertWav()`. It is reached from `UiCore::uploadIr()` when the persisted `auto_convert_wav` setting is enabled and the input is not already mono/48 kHz/24-bit; `UiCore::convertAndUploadIr()` also calls it directly. Device-side paths in `CPModern` and `Cp100fx` independently call `IRWorker::convertWav()` when the selected WAV header does not match that target format. This path is distinct from the desktop batch-converter window and must remain functional on mobile as well as desktop.
+- `PangaeaFrontend/CMakeLists.txt`, root `CMakeLists.txt`, `PangaeaBackend/CMakeLists.txt`, and `PangaeaFrontend/Mobile/CMakeLists.txt` contain converter include/link, packaging, or SoX references. `PangaeaFrontend` links `converter-lib`; `PangaeaBackend` exposes the legacy converter include directory; several backend test target CMake files also link `converter-lib`. The desktop release flows stage/deploy the helper: Linux copies the converter executable/library and SoX runtime files, Windows stages both executables and the converter DLL, and macOS bundles/signs the helper executable. Android adds the ABI-specific SoX library to `QT_ANDROID_EXTRA_LIBS` (alongside OpenMP, whose independent use must be checked). iOS links the device SoX static archive; Simulator currently has a separate legacy archive path.
 - Additional references exist in `deploy_windows/template_script.iss`, macOS standalone package metadata/entitlements/signing checks, translations, and converter QML/resources. Search all repository paths, not only the CMake files, before deletion.
 
 #### Current conversion behavior
@@ -197,7 +197,7 @@ This inventory is source-observed, not a claim that every behavior is desirable 
 - [ ] Inspect the complete `WavConverterShell/main.qml`, resource collection, translations, Windows installer script, macOS signing/entitlements/package metadata, and all deployment scripts; record every user-visible setting and external artifact.
 - [ ] Build a representative fixture matrix and empirically establish accepted input formats/codecs, sample encodings, channel counts, sample rates, malformed/truncated input behavior, and exact output semantics on each relevant platform. Include the SoX plugin/format configuration actually shipped.
 - [ ] Record expected output byte layout, WAV chunk handling (including non-44-byte headers), PCM signedness/endianness, resampling/channel-mix behavior, clipping/rounding, and maximum-size truncation semantics. Existing assumptions about the 44-byte header and literal `data` search must not become accidental requirements.
-- [ ] Trace every QML/UI entry point and every backend upload path, including `UiCore::convertAndUploadIr()`, direct `IRWorker::convertWav()` callers, and tests. Confirm when conversion is automatic versus user-triggered.
+- [ ] Trace every QML/UI entry point (`StartLayout.qml`, `MainMenu.qml`), persisted setting (`auto_convert_wav`), and backend/device upload path (`UiCore::uploadIr()`, `UiCore::convertAndUploadIr()`, `CPModern`, `Cp100fx`, and Mock/device test paths). Confirm when conversion is automatic versus user-triggered and whether each path can run concurrently.
 - [ ] Determine whether the legacy `maxFileSize` limit is a strict total-file-size limit (including WAV header) and whether output truncation must align to complete sample frames.
 - [ ] Confirm destination collision/overwrite policy, duplicate source handling, prefix/suffix edge cases, permissions, storage paths, and cleanup behavior.
 - [ ] Check the actual SoX build/license notices and all tracked binary artifacts before removal; preserve required third-party notices if any source/license material remains.
