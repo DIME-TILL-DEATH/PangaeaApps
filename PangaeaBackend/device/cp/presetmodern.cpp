@@ -86,7 +86,8 @@ bool PresetModern::exportData(const QString& pathToExport, const QByteArray& wav
         fileData.append(presetVersion);
 
         save_data_cpmodern_t saveData{0};
-        QByteArray baPresetName = m_presetName.left(32).toUtf8();
+        QByteArray baPresetName = m_presetName.toUtf8();
+        baPresetName.truncate(static_cast<qsizetype>(sizeof(saveData.name)));
         memcpy(&saveData.name, baPresetName.data(), baPresetName.size());
         memcpy(&saveData.parametersData, &presetData, sizeof(preset_data_cpmodern_t));
 

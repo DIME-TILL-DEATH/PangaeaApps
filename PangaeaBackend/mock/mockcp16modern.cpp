@@ -435,9 +435,10 @@ void MockCP16Modern::stateCommHandler(const QString &command, const QByteArray &
     if(arguments == "set")
     {
         const qsizetype expectedHexSize = sizeof(preset_data_cpmodern_t) * 2;
-        if (data.size() != expectedHexSize) {
-            qWarning() << Q_FUNC_INFO << "Invalid preset state payload size:" << data.size()
-                       << "expected:" << expectedHexSize;
+        const QByteArray decodedData = QByteArray::fromHex(data);
+        if (data.size() != expectedHexSize
+            || decodedData.size() != static_cast<qsizetype>(sizeof(preset_data_cpmodern_t))) {
+            qWarning() << Q_FUNC_INFO << "Invalid preset state payload size or encoding:" << data.size();
         } else {
             currentPresetData = PresetModern::charsToPresetData(data);
         }
