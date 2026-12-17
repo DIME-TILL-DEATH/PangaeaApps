@@ -71,8 +71,8 @@ cmake -S . -B build -G Ninja `
 The Release build stages these files in `build/bin/release`:
 
 - `Pangaea-desktop.exe` and its Qt/QML runtime dependencies.
-- `IrConverter.exe` and its Qt/QML runtime dependencies.
-- `WavConverterLib.dll`.
+- `IrConverter.exe` and its Qt/QML runtime dependencies (legacy pre-Task-2 payload; scheduled for removal).
+- `WavConverterLib.dll` (legacy pre-Task-2 payload; scheduled for removal).
 - Application documentation.
 - The x64 VC++ redistributable is read directly from `deploy_windows/resources/vc_redist.x64.exe` and embedded as an Inno Setup temporary file; it is not copied into `build/bin/release`.
 
