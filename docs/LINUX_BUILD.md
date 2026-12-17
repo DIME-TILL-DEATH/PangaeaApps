@@ -79,7 +79,7 @@ cmake --build build-linux-release --parallel
 
 The Linux root configuration also makes the Qt Bluetooth and SerialPort imported targets visible to the frontend finalizer. These are required backend dependencies, not optional warnings to suppress.
 
-The Release post-build step deploys `Pangaea-desktop` and `IrConverter` in two CQtDeployer passes, following the current EgoApp Linux deployment pattern. CQtDeployer generates the main application's `Pangaea-desktop.sh` launcher by default; do not pass `-runScript Pangaea-desktop.sh`, because `-runScript` selects a custom script source file rather than the generated launcher's name. The converter is deployed without creating a second launcher or shortcut. Both passes use the Qt 6.12.1 kit selected for the build. The converter library, Linux SoX library, and staged `libxcb-cursor.so.0` are included in the application library directory.
+The current pre-Task-2 Release post-build step deploys `Pangaea-desktop` and `IrConverter` in two CQtDeployer passes, following the current EgoApp Linux deployment pattern. Task 2 removes the standalone converter, converter library, and SoX runtime files; the final package must contain none of them. CQtDeployer generates the main application's `Pangaea-desktop.sh` launcher by default; do not pass `-runScript Pangaea-desktop.sh`, because `-runScript` selects a custom script source file rather than the generated launcher's name. The converter is deployed without creating a second launcher or shortcut. Both passes use the Qt 6.12.1 kit selected for the build. The converter library, Linux SoX library, and staged `libxcb-cursor.so.0` are included in the application library directory.
 
 All disposable staging remains under the selected build directory: `linux-deploy/` contains the deployed application and Debian package assembly, while `linux-deploy-control/` contains the configured Debian control file. Only the two final distributables are written to the source-side `deploy_linux/artifacts/` directory. This keeps `deploy_linux` limited to tracked deployment resources plus the dedicated final-artifact folder. The artifacts directory is created automatically by the Release build.
 
@@ -108,7 +108,7 @@ Install the Debian package and launch the installed application:
 sudo apt install ./deploy_linux/artifacts/AMT_PANGAEA_DESK_APP_\(LINUX\)_\(1.1.2612\).deb
 ```
 
-Verify that the desktop entry and application icon are installed, that the application launches from the desktop entry, and that IR conversion can start `IrConverter`. Also verify the tar.gz by extracting it to a temporary directory and launching its generated application launcher.
+For historical pre-Task-2 builds, the converter launch check used `IrConverter`. After Task 2, verify in-app conversion from the installed package and explicitly inspect that no `IrConverter`, converter library, or SoX files are packaged. Also verify the tar.gz by extracting it to a temporary directory and launching its generated application launcher.
 
 For USB serial-port access, the existing package readme instructs users to join the `dialout` group:
 
