@@ -113,7 +113,12 @@ MockCP16Modern::MockCP16Modern(QMutex *mutex, QByteArray *uartBuffer, QObject *p
     if(systemFile.open(QIODevice::ReadOnly))
     {
         QByteArray readedData = systemFile.read(sizeof(system_parameters_cp_t));
-        memcpy(&sysParameters, readedData.data(), sizeof(system_parameters_cp_t));
+        if (readedData.size() != static_cast<qsizetype>(sizeof(system_parameters_cp_t))) {
+            qWarning() << "MOCK DEVICE: system settings file has an invalid size:" << readedData.size();
+            systemFile.close();
+            return;
+        }
+        memcpy(&sysParameters, readedData.constData(), sizeof(system_parameters_cp_t));
         m_outputMode = sysParameters.output_mode;
         systemFile.close();
     }
@@ -236,8 +241,12 @@ void MockCP16Modern::initFolders()
         if(systemFile.open(QIODevice::ReadOnly))
         {
             QByteArray baFileData = systemFile.readAll();
-            memcpy(&m_systemParameters, baFileData.data(), sizeof(system_parameters_cp_t));
             systemFile.close();
+            if (baFileData.size() != static_cast<qsizetype>(sizeof(system_parameters_cp_t))) {
+                qWarning() << "MOCK DEVICE: system settings file has an invalid size:" << baFileData.size();
+            } else {
+                memcpy(&m_systemParameters, baFileData.constData(), sizeof(system_parameters_cp_t));
+            }
         }
     }
 
@@ -254,7 +263,10 @@ void MockCP16Modern::initFolders()
             QFile presetFile(presetPath + "/preset.pan");
             if(!presetFile.exists())
             {
-                presetFile.open(QIODevice::WriteOnly);
+                if (!presetFile.open(QIODevice::WriteOnly)) {
+                    qWarning() << "Unable to create default preset:" << presetFile.fileName();
+                    continue;
+                }
 
                 preset_data_cplegacy_t defaultData;
                 memset(&defaultData, 0, sizeof(preset_data_cplegacy_t));
@@ -311,21 +323,30 @@ bool MockCP16Modern::loadPresetData(quint8 prBank, quint8 prPreset, save_data_cp
     if(presetFile.open(QIODevice::ReadOnly))
     {
         QByteArray readedData = presetFile.read(sizeof(save_data_cpmodern_t));
-        memcpy(presetSavedData, readedData.data(), sizeof(save_data_cpmodern_t));
         presetFile.close();
+        if (readedData.size() != static_cast<qsizetype>(sizeof(save_data_cpmodern_t))) {
+            qWarning() << "MOCK DEVICE: modern preset file has an invalid size:" << readedData.size();
+            return false;
+        }
+        memcpy(presetSavedData, readedData.constData(), sizeof(save_data_cpmodern_t));
         return true;
     }
     else
     {
-        QFile presetFile(dirPath + "/preset.pan");
-        if(presetFile.open(QIODevice::ReadOnly))
+        QFile legacyPresetFile(dirPath + "/preset.pan");
+        if(legacyPresetFile.open(QIODevice::ReadOnly))
         {
-            preset_data_cplegacy_t legacydata;
-            QByteArray readedData = presetFile.read(sizeof(preset_data_cplegacy_t));
-            memcpy(&legacydata, readedData.data(), sizeof(preset_data_cplegacy_t));
-            presetFile.close();
-            memset(presetSavedData->name, 0, 64);
-            presetSavedData->parametersData = HardwarePresetCPModern::convertLegacyToModern(legacydata);
+            QByteArray readedData = legacyPresetFile.read(sizeof(preset_data_cplegacy_t));
+            legacyPresetFile.close();
+            if (readedData.size() != static_cast<qsizetype>(sizeof(preset_data_cplegacy_t))) {
+                qWarning() << "MOCK DEVICE: legacy preset file has an invalid size:" << readedData.size();
+                return false;
+            }
+
+            preset_data_cplegacy_t legacyData{};
+            memcpy(&legacyData, readedData.constData(), sizeof(legacyData));
+            memset(presetSavedData->name, 0, sizeof(presetSavedData->name));
+            presetSavedData->parametersData = HardwarePresetCPModern::convertLegacyToModern(legacyData);
             return true;
         }
         else
@@ -413,7 +434,13 @@ void MockCP16Modern::stateCommHandler(const QString &command, const QByteArray &
 
     if(arguments == "set")
     {
-        currentPresetData = PresetModern::charsToPresetData(data);
+        const qsizetype expectedHexSize = sizeof(preset_data_cpmodern_t) * 2;
+        if (data.size() != expectedHexSize) {
+            qWarning() << Q_FUNC_INFO << "Invalid preset state payload size:" << data.size()
+                       << "expected:" << expectedHexSize;
+        } else {
+            currentPresetData = PresetModern::charsToPresetData(data);
+        }
         answer += " set\r\n";
     }
     else
@@ -637,9 +664,15 @@ void MockCP16Modern::mconfigCommHandler(const QString &command, const QByteArray
     {
         if(argsList.first() == "set")
         {
-            memset(currentPresetData.modules_order, 0, MAX_PROCESSING_STAGES);
-            QByteArray listData = QByteArray::fromHex(data);
-            memcpy(currentPresetData.modules_order, listData.data(), listData.size());
+            const qsizetype expectedHexSize = sizeof(currentPresetData.modules_order) * 2;
+            const QByteArray listData = QByteArray::fromHex(data);
+            if (data.size() != expectedHexSize
+                || listData.size() != static_cast<qsizetype>(sizeof(currentPresetData.modules_order))) {
+                qWarning() << "MOCK DEVICE: invalid module order payload size:" << data.size();
+            } else {
+                memset(currentPresetData.modules_order, 0, sizeof(currentPresetData.modules_order));
+                memcpy(currentPresetData.modules_order, listData.constData(), sizeof(currentPresetData.modules_order));
+            }
         }
     }
 
@@ -662,9 +695,15 @@ void MockCP16Modern::rvconfigCommHandler(const QString &command, const QByteArra
     {
         if(argsList.first() == "set")
         {
-            memset(currentPresetData.reverb_config, 0, 2);
-            QByteArray listData = QByteArray::fromHex(data);
-            memcpy(currentPresetData.reverb_config, listData.data(), listData.size());
+            const qsizetype expectedHexSize = sizeof(currentPresetData.reverb_config) * 2;
+            const QByteArray listData = QByteArray::fromHex(data);
+            if (data.size() != expectedHexSize
+                || listData.size() != static_cast<qsizetype>(sizeof(currentPresetData.reverb_config))) {
+                qWarning() << "MOCK DEVICE: invalid reverb configuration payload size:" << data.size();
+            } else {
+                memset(currentPresetData.reverb_config, 0, sizeof(currentPresetData.reverb_config));
+                memcpy(currentPresetData.reverb_config, listData.constData(), sizeof(currentPresetData.reverb_config));
+            }
         }
     }
 
@@ -729,7 +768,11 @@ void MockCP16Modern::getPresetListCommHandler(const QString &command, const QByt
                 enabled.setNum(presetData.parametersData.cab_sim_on);
                 enabled.prepend("0");
 
-                presetName = presetData.name;
+                const QByteArray presetNameData(presetData.name,
+                                                static_cast<qsizetype>(sizeof(presetData.name)));
+                const qsizetype nameEnd = presetNameData.indexOf('\0');
+                presetName = QString::fromUtf8(presetNameData.constData(),
+                                               nameEnd < 0 ? presetNameData.size() : nameEnd);
             }
 
             answer += enabled + "|";
@@ -742,10 +785,12 @@ void MockCP16Modern::getPresetListCommHandler(const QString &command, const QByt
 
 void MockCP16Modern::savePresetCommHandler(const QString &command, const QByteArray &arguments, const QByteArray &data)
 {
-    save_data_cpmodern_t saveData;
+    save_data_cpmodern_t saveData{};
     QByteArray bytesName = currentPresetName.toUtf8();
 
-    memcpy(&saveData.name, bytesName.data(), 64);
+    memset(&saveData.name, 0, sizeof(saveData.name));
+    memcpy(&saveData.name, bytesName.constData(),
+           static_cast<size_t>(qMin<qsizetype>(bytesName.size(), sizeof(saveData.name))));
     saveData.parametersData = currentPresetData;
 
     savePresetData(m_bank, m_preset, &saveData);
@@ -833,7 +878,10 @@ void MockCP16Modern::changePreset(quint8 bank, quint8 preset)
 
     save_data_cpmodern_t saveData{0};
     loadPresetData(m_bank, m_preset, &saveData);
-    currentPresetName = QString(saveData.name);
+    const QByteArray presetNameData(saveData.name, static_cast<qsizetype>(sizeof(saveData.name)));
+    const qsizetype nameEnd = presetNameData.indexOf('\0');
+    currentPresetName = QString::fromUtf8(presetNameData.constData(),
+                                          nameEnd < 0 ? presetNameData.size() : nameEnd);
     memcpy(&currentPresetData, &saveData.parametersData, sizeof(preset_data_cpmodern_t));
 }
 

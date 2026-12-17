@@ -30,11 +30,6 @@
 	</array>
 	<key>CFBundleIdentifier</key>
 	<string>com.amtelectronics.pangaea</string>
-	<key>UIDeviceFamily</key>
-	<array>
-		<integer>1</integer>
-		<integer>2</integer>
-	</array>
 	<key>CFBundleDisplayName</key>
 	<string>Pangaea-mobile</string>
 	<key>LSRequiresIPhoneOS</key>

@@ -45,7 +45,7 @@ public:
     void setWaveData(const QByteArray &newWaveData);
     void clearWavData();
 
-    quint32 wavSize() const {return m_waveData.size();};
+    qsizetype wavSize() const {return m_waveData.size();};
 
     QString presetName() const override {return "";};
     void setPresetName(const QString &newPresetName) override {};

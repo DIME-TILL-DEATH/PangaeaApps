@@ -117,20 +117,22 @@ The owner intends to perform the clean Android build on Ubuntu 24.04. Windows-sp
 
 **Build host:** The same Apple Silicon Mac used for macOS builds, with Xcode  
 **Qt:** 6.12.1  
-**Minimum iOS deployment target:** inherited from the selected Qt 6.12.1 iOS toolchain; the project does not pin a separate minimum. Actual device compatibility and runtime acceptance remain to be verified.
+**Minimum iOS deployment target:** inherited from the selected Qt 6.12.1 iOS toolchain; the project does not pin a separate minimum.
 
 - [ ] Clean-checkout Debug build from Qt Creator using the iOS Device kit and Xcode generator.
-- [ ] Install/launch and verify the Debug application on a physical iOS device from Qt Creator; confirm C++ debugging is usable.
+- [x] Feature-branch Debug build, local signing, physical-device deployment, and launch succeeded (owner-reported, 2026-12-17).
+- [ ] Confirm C++ debugging and the required mobile workflows on the physical device.
 - [ ] Simulator build/run validation is deferred; do not add a separate SoX Simulator archive for the legacy converter. Reassess Simulator support after the post-build converter replacement task.
-- [ ] Clean-checkout Release build.
-- [ ] Sign using the locally available Apple certificates and provisioning profiles.
+- [x] Feature-branch Release compilation completed successfully in Qt Creator (owner-reported, 2026-12-17).
+- [ ] Clean-checkout Release build from the integrated `dev` branch.
+- [ ] Sign using the locally available Apple certificates and provisioning profiles for distribution.
 - [ ] Produce a signed Xcode Archive.
-- [ ] Export the signed distribution package in the form used by the current App Store Connect handoff (normally an IPA), and verify the export.
+- [ ] Export the signed App Store IPA with `deploy_ios/export_ipa.sh` and verify it with `deploy_ios/verify_ipa.sh`.
 - [x] Add a Markdown instruction file describing Qt Creator device development, Release archive/export, and manual upload to App Store Connect. Do not include credentials or provisioning secrets.
-- [ ] Verify the documented Qt Creator workflow on the designated Mac and record actual Qt Creator/Xcode/SDK versions.
+- [ ] Verify Archive/export on the designated Mac and record actual Qt Creator/Xcode/SDK versions and artifact details.
 - [ ] The agreed endpoint is the verified archive/export plus upload instructions; store upload/publication automation is out of scope.
 
-### Completion record
+**Owner-reported toolchain:** Qt 6.12.1, Xcode 27.2 (build 27B52), iOS SDK 27.2. The owner confirmed successful CMake configuration, Debug device launch, and Release compilation on the feature branch. This does not yet satisfy clean-checkout or distribution-artifact acceptance.### Completion record
 
 For each platform, record in the relevant documentation:
 

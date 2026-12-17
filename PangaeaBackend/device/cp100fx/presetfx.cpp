@@ -1,5 +1,7 @@
 #include "presetfx.h"
 
+#include <QDebug>
+
 PresetFx::PresetFx(AbstractDevice *ownerDevice)
     : m_ownerDevice{ownerDevice}
 {
@@ -32,14 +34,21 @@ PresetAbstract& PresetFx::operator=(const PresetAbstract& preset)
 
 modules_data_fx_t PresetFx::charsToPresetData(const QByteArray &ba)
 {
-    modules_data_fx_t presetData;
-    quint8 rawArr[sizeof(modules_data_fx_t)];
-    for(int i = 0; i < ba.size(); i += 2)
-    {
-        QString chByte = QString(ba.at(i)) + QString(ba.at(i+1));
-        rawArr[i/2] = chByte.toInt(nullptr, 16);
+    modules_data_fx_t presetData{};
+    constexpr qsizetype expectedHexSize = sizeof(modules_data_fx_t) * 2;
+    if (ba.size() != expectedHexSize) {
+        qWarning() << Q_FUNC_INFO << "Invalid preset data length:" << ba.size()
+                   << "expected:" << expectedHexSize;
+        return presetData;
     }
-    memcpy(&presetData, rawArr, sizeof(modules_data_fx_t));
+
+    const QByteArray rawData = QByteArray::fromHex(ba);
+    if (rawData.size() != static_cast<qsizetype>(sizeof(presetData))) {
+        qWarning() << Q_FUNC_INFO << "Invalid decoded preset data length:" << rawData.size();
+        return presetData;
+    }
+
+    memcpy(&presetData, rawData.constData(), sizeof(presetData));
     return presetData;
 }
 

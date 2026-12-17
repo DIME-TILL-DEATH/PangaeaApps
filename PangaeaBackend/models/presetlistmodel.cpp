@@ -1,4 +1,6 @@
 #include <QDebug>
+#include <algorithm>
+#include <limits>
 
 #include "presetlistmodel.h"
 #include "presetfx.h"
@@ -34,12 +36,13 @@ QHash<int, QByteArray> PresetListModel::roleNames() const
 int PresetListModel::rowCount(const QModelIndex &parent) const
 {
     Q_UNUSED(parent)
-    return m_presetList->size();
+    if (!m_presetList) return 0;
+    return static_cast<int>(std::min<qsizetype>(m_presetList->size(), std::numeric_limits<int>::max()));
 }
 
 QVariant PresetListModel::data(const QModelIndex &index, int role) const
 {
-    if(!index.isValid() || index.row() > rowCount(index))
+    if(!index.isValid() || index.row() < 0 || index.row() >= rowCount(index) || !m_presetList)
     {
         return {};
     }

@@ -1,5 +1,8 @@
 #include "deviceslistmodel.h"
 
+#include <algorithm>
+#include <limits>
+
 DevicesListModel::DevicesListModel(QObject *parent)
     : QAbstractListModel{parent}
 {
@@ -9,7 +12,7 @@ DevicesListModel::DevicesListModel(QObject *parent)
 int DevicesListModel::rowCount(const QModelIndex &parent) const
 {
     Q_UNUSED(parent)
-    return m_devicesList.size();
+    return static_cast<int>(std::min<qsizetype>(m_devicesList.size(), std::numeric_limits<int>::max()));
 }
 
 QHash<int, QByteArray> DevicesListModel::roleNames() const
@@ -21,7 +24,7 @@ QHash<int, QByteArray> DevicesListModel::roleNames() const
 
 QVariant DevicesListModel::data(const QModelIndex &index, int role) const
 {
-    if(!index.isValid() || index.row() > rowCount(index))
+    if(!index.isValid() || index.row() < 0 || index.row() >= rowCount(index))
     {
         return {};
     }
@@ -84,18 +87,25 @@ void DevicesListModel::removeMissingDevices(DeviceConnectionType connectionType,
 
 void DevicesListModel::appendDevice(DeviceDescription &device)
 {
-    beginInsertRows(QModelIndex(), m_devicesList.size(), m_devicesList.size());
+    if (m_devicesList.size() >= std::numeric_limits<int>::max()) {
+        qWarning() << Q_FUNC_INFO << "Device list exceeds the model row limit";
+        return;
+    }
+
+    const int row = static_cast<int>(m_devicesList.size());
+    beginInsertRows(QModelIndex(), row, row);
     m_devicesList.append(device);
     endInsertRows();
 }
 
 void DevicesListModel::removeDevice(DeviceDescription &device)
 {
-    qint16 index = m_devicesList.indexOf(device);
+    const qsizetype index = m_devicesList.indexOf(device);
 
-    if(index == -1) return;
+    if (index < 0 || index >= std::numeric_limits<int>::max()) return;
 
-    beginRemoveRows(QModelIndex(), index, index);
+    const int row = static_cast<int>(index);
+    beginRemoveRows(QModelIndex(), row, row);
     m_devicesList.removeOne(device);
     endRemoveRows();
 }

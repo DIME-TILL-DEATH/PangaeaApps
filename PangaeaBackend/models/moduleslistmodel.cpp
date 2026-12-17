@@ -1,5 +1,8 @@
 #include "moduleslistmodel.h"
 
+#include <algorithm>
+#include <limits>
+
 ModulesListModel::ModulesListModel(QObject *parent)
     : QAbstractListModel{parent}
 {
@@ -23,15 +26,25 @@ QHash<int, QByteArray> ModulesListModel::roleNames() const
 
 void ModulesListModel::appendModule(AbstractModule *newModule)
 {
+    if (!m_moduleList || m_moduleList->size() > std::numeric_limits<int>::max()) {
+        qWarning() << Q_FUNC_INFO << "Module list exceeds the model row limit";
+        return;
+    }
+
     int pos = 0;
-    if(!m_moduleList->isEmpty()) pos = m_moduleList->size()-1;
+    if(!m_moduleList->isEmpty()) pos = static_cast<int>(m_moduleList->size() - 1);
 
     insertModule(newModule, pos);
 }
 
 void ModulesListModel::insertModule(AbstractModule *newModule, int position)
 {
-    if(newModule == nullptr) return;
+    if (newModule == nullptr || !m_moduleList
+        || position < 0 || position > m_moduleList->size()
+        || m_moduleList->size() >= std::numeric_limits<int>::max()) {
+        qWarning() << Q_FUNC_INFO << "Invalid module insertion position:" << position;
+        return;
+    }
 
     beginInsertRows(QModelIndex(), position, position);
     newModule->setUsed(true);
@@ -45,7 +58,7 @@ void ModulesListModel::insertModule(AbstractModule *newModule, int position)
 
 void ModulesListModel::removeModule(int position)
 {
-    if(position >= m_moduleList->size())
+    if(position < 0 || !m_moduleList || position >= m_moduleList->size())
     {
         qWarning() << Q_FUNC_INFO << "Position is more than size:" << position << m_moduleList->size();
         return;
@@ -88,13 +101,13 @@ void ModulesListModel::moveModule(int from, int to)
 int ModulesListModel::rowCount(const QModelIndex &parent) const
 {
     Q_UNUSED(parent)
-    if(m_moduleList) return m_moduleList->size();
+    if(m_moduleList) return static_cast<int>(std::min<qsizetype>(m_moduleList->size(), std::numeric_limits<int>::max()));
     else return 0;
 }
 
 QVariant ModulesListModel::data(const QModelIndex &index, int role) const
 {
-    if(!index.isValid() || index.row() > rowCount(index))
+    if(!index.isValid() || index.row() < 0 || index.row() >= rowCount(index) || !m_moduleList)
     {
         return {};
     }

@@ -126,49 +126,37 @@ open build/ios-device-release/Pangaea-mobile.xcarchive
 
 Opening Organizer is an occasional release-validation step, not part of everyday Qt Creator work.
 
+## Build warning triage
+
+The original Debug/Release log included project-owned narrowing warnings around Qt container sizes and transfer counters, ignored file-open results, and the deprecated `Q_OS_MAC` macro. The source changes use `qsizetype` for container offsets/sizes, 64-bit transfer accounting, checked conversion at fixed-width file-format boundaries, explicit file-open handling, and `Q_OS_MACOS` for the existing macOS-only BLE path.
+
+Raw preset/state payloads are now length-checked before decoding or copying into fixed-size structures. The serialized field widths and byte order are preserved; oversized or truncated chunks are rejected rather than silently truncated or copied past a destination buffer.
+
+The previous log also contained `libtool: no symbols` diagnostics for generated Qt/QML/MOC objects and Xcode Run Script dependency-analysis notes. These are not C++ source warnings; they are intentionally not suppressed or modified blindly. Recheck a fresh build log after these changes, because Qt/Xcode-generated diagnostics can vary by build configuration.
+
 ## Export and verify the App Store IPA
 
-Create a local ExportOptions file inside the ignored build directory. Replace the Team ID:
+After creating the signed Xcode Archive, export the App Store distribution IPA with the repository script. It generates a temporary ExportOptions plist, invokes `xcodebuild -exportArchive`, requires exactly one IPA in the output directory, and runs `verify_ipa.sh` automatically.
+
+Pass the Team ID used by the local Xcode account (it is not a secret). You can set it in the environment or pass it as the third argument:
 
 ```bash
-cat > build/ios-device-release/ExportOptions.plist <<EOF
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-    <key>method</key>
-    <string>app-store-connect</string>
-    <key>destination</key>
-    <string>export</string>
-    <key>signingStyle</key>
-    <string>automatic</string>
-    <key>teamID</key>
-    <string>YOUR_TEAM_ID</string>
-    <key>stripSwiftSymbols</key>
-    <true/>
-    <key>uploadSymbols</key>
-    <true/>
-</dict>
-</plist>
-EOF
-
-xcodebuild \
-    -exportArchive \
-    -archivePath "$PWD/build/ios-device-release/Pangaea-mobile.xcarchive" \
-    -exportOptionsPlist "$PWD/build/ios-device-release/ExportOptions.plist" \
-    -exportPath "$PWD/build/ios-device-release/export" \
-    -allowProvisioningUpdates
-
-find build/ios-device-release/export -maxdepth 1 -name '*.ipa' -print
+PANGAEA_IOS_DEVELOPMENT_TEAM=YOUR_TEAM_ID \
+    bash deploy_ios/export_ipa.sh \
+    "$PWD/build/ios-device-release/Pangaea-mobile.xcarchive" \
+    "$PWD/build/ios-device-release/export"
 ```
 
-Verify the exported artifact (adjust the filename if Xcode chose another):
+Alternatively:
 
 ```bash
-bash deploy_ios/verify_ipa.sh build/ios-device-release/export/Pangaea-mobile.ipa
+bash deploy_ios/export_ipa.sh \
+    "$PWD/build/ios-device-release/Pangaea-mobile.xcarchive" \
+    "$PWD/build/ios-device-release/export" \
+    YOUR_TEAM_ID
 ```
 
-The verifier checks IPA structure, bundle identifier, executable, arm64 device architecture, and code signature. It does not submit the app or guarantee App Store review acceptance.
+The exported IPA is left in the selected export directory. The verifier checks IPA structure, bundle identifier, executable, arm64 device architecture, and code signature. It does not submit the app or guarantee App Store review acceptance. Signing certificates, private keys, provisioning profiles, and passwords remain in the local Keychain/Xcode account; no credentials are written to the repository.
 
 ## Manual App Store Connect upload
 

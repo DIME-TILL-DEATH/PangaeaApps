@@ -51,7 +51,7 @@ public slots:
     void slCommandsRecieved(QList<QByteArray> recievedAnswer);
 
     void pushCommandToQueue(QByteArray command, bool finalize = true);
-    void sendWithoutConfirmation(QByteArray data, qint32 dataSizeToSend = -1, qint32 dataSizeTorecieve = -1);
+    void sendWithoutConfirmation(QByteArray data, qint64 dataSizeToSend = -1, qint64 dataSizeTorecieve = -1);
     void processCommands();
 
     void uploadFirmware(Firmware* newFirmware);
@@ -70,10 +70,10 @@ private:
     QList<QByteArray> commandsSended;
     quint16 commandCount;
 
-    qint32 symbolsToSend{0};
-    qint32 symbolsSended{0};
-    qint32 symbolsToRecieve{0};
-    qint32 symbolsRecieved{0};
+    qint64 symbolsToSend{0};
+    qint64 symbolsSended{0};
+    qint64 symbolsToRecieve{0};
+    qint64 symbolsRecieved{0};
 
     void calculateSendVolume();
     void updateProgressBar();

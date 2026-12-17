@@ -154,7 +154,7 @@ void Core::pushCommandToQueue(QByteArray command, bool finalize)
     calculateSendVolume();
 }
 
-void Core::sendWithoutConfirmation(QByteArray data, qint32 dataSizeToSend, qint32 dataSizeToRecieve)
+void Core::sendWithoutConfirmation(QByteArray data, qint64 dataSizeToSend, qint64 dataSizeToRecieve)
 {
     if(dataSizeToSend > -1) symbolsToSend = dataSizeToSend;
 

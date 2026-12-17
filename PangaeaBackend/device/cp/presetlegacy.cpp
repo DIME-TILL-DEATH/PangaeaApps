@@ -1,5 +1,6 @@
 #include <QDebug>
 #include <QStandardPaths>
+#include <limits>
 
 #include "presetlegacy.h"
 
@@ -43,7 +44,7 @@ bool PresetLegacy::importData(QString filePath)
         QByteArray fileData = presetFile.readAll();
         presetFile.close();
 
-        qint32 pos;
+        qsizetype pos;
         pos = fileData.indexOf(QString("PANGAEA_PRESET").toUtf8());
 
         if(pos == -1)
@@ -53,12 +54,28 @@ bool PresetLegacy::importData(QString filePath)
         }
 
         pos = fileData.indexOf(presetHeaderId.versionId.toUtf8());
-        quint8 importedPresetVersion = fileData.at(pos+presetHeaderId.versionId.size());
+        if (pos < 0 || pos + presetHeaderId.versionId.size() >= fileData.size()) {
+            qWarning() << "Preset version field is missing or truncated";
+            return false;
+        }
+        quint8 importedPresetVersion = fileData.at(pos + presetHeaderId.versionId.size());
         if(importedPresetVersion == presetVersion)
         {
-            m_rawData = readPresetChunck(fileData, presetHeaderId.dataId);
-            m_irName = readPresetChunck(fileData, presetHeaderId.irNameId);
-            m_waveData = readPresetChunck(fileData, presetHeaderId.irDataId);
+            const QByteArray rawData = readPresetChunck(fileData, presetHeaderId.dataId);
+            if (rawData.size() != static_cast<qsizetype>(sizeof(preset_data_cplegacy_t) * 2)) {
+                qWarning() << "Legacy preset data chunk has an invalid size:" << rawData.size();
+                return false;
+            }
+            const QByteArray decodedRawData = QByteArray::fromHex(rawData);
+            if (decodedRawData.size() != static_cast<qsizetype>(sizeof(preset_data_cplegacy_t))) {
+                qWarning() << "Legacy preset data chunk contains invalid hexadecimal data";
+                return false;
+            }
+            const QByteArray irName = readPresetChunck(fileData, presetHeaderId.irNameId);
+            const QByteArray waveData = readPresetChunck(fileData, presetHeaderId.irDataId);
+            m_rawData = rawData;
+            m_irName = irName;
+            m_waveData = waveData;
             return true;
         }
         else
@@ -76,29 +93,41 @@ bool PresetLegacy::importData(QString filePath)
 
 QByteArray PresetLegacy::readPresetChunck(const QByteArray &fileData, QString &chunkName)
 {
-    qint32 pos = 0;
-
-    QByteArray baChunkIdSize = QString(chunkName + "_SIZE").toUtf8();
-    pos = fileData.indexOf(baChunkIdSize);
-
-    if(pos == -1)
-    {
-        qDebug() << "Chunk size of '" << chunkName << "' not found!";
-        return QByteArray();
+    const QByteArray sizeMarker = (chunkName + "_SIZE").toUtf8();
+    const qsizetype sizeMarkerPos = fileData.indexOf(sizeMarker);
+    if (sizeMarkerPos < 0) {
+        qWarning() << "Chunk size of '" << chunkName << "' not found!";
+        return {};
     }
-    pos += baChunkIdSize.size();
 
-    quint32 chunkSize = fileData.mid(pos, sizeof(quint32)).toHex().toInt(nullptr, 16);
-
-    QByteArray baChunkId = QString(chunkName + "_CHUNK").toUtf8();
-    pos = fileData.indexOf(baChunkId);
-    if(pos == -1)
-    {
-        qDebug() << "Chunk '" << chunkName << "' not found!";
-        return QByteArray();
+    const qsizetype sizeFieldPos = sizeMarkerPos + sizeMarker.size();
+    if (sizeFieldPos > fileData.size() - static_cast<qsizetype>(sizeof(quint32))) {
+        qWarning() << "Chunk size field is truncated:" << chunkName;
+        return {};
     }
-    pos += baChunkId.size();
-    return fileData.mid(pos, chunkSize);
+
+    bool sizeOk = false;
+    const quint32 chunkSize = fileData.mid(sizeFieldPos, sizeof(quint32)).toHex().toUInt(&sizeOk, 16);
+    if (!sizeOk) {
+        qWarning() << "Invalid chunk size field:" << chunkName;
+        return {};
+    }
+
+    const QByteArray chunkMarker = (chunkName + "_CHUNK").toUtf8();
+    const qsizetype chunkMarkerPos = fileData.indexOf(chunkMarker, sizeFieldPos + sizeof(quint32));
+    if (chunkMarkerPos < 0) {
+        qWarning() << "Chunk '" << chunkName << "' not found!";
+        return {};
+    }
+
+    const qsizetype chunkDataPos = chunkMarkerPos + chunkMarker.size();
+    if (chunkDataPos > fileData.size()
+        || static_cast<quint64>(chunkSize) > static_cast<quint64>(fileData.size() - chunkDataPos)) {
+        qWarning() << "Chunk data is truncated:" << chunkName;
+        return {};
+    }
+
+    return fileData.mid(chunkDataPos, static_cast<qsizetype>(chunkSize));
 }
 
 bool PresetLegacy::exportData()
@@ -117,10 +146,13 @@ bool PresetLegacy::exportData()
         fileData.append(presetHeaderId.versionId.toUtf8());
         fileData.append(presetVersion);
 
-        writePresetChunk(fileData, presetHeaderId.dataId, m_rawData);
         QByteArray baIrName = m_irName.toUtf8();
-        writePresetChunk(fileData, presetHeaderId.irNameId, baIrName);
-        writePresetChunk(fileData, presetHeaderId.irDataId, m_waveData);
+        if (!writePresetChunk(fileData, presetHeaderId.dataId, m_rawData)
+            || !writePresetChunk(fileData, presetHeaderId.irNameId, baIrName)
+            || !writePresetChunk(fileData, presetHeaderId.irDataId, m_waveData)) {
+            qWarning() << "Preset export contains a chunk larger than the file format supports";
+            return false;
+        }
 
         presetFile.write(fileData);
         presetFile.close();
@@ -133,20 +165,25 @@ bool PresetLegacy::exportData()
     }
 }
 
-void PresetLegacy::writePresetChunk(QByteArray &fileData, QString &chunkName, const QByteArray &chunkData)
+bool PresetLegacy::writePresetChunk(QByteArray &fileData, QString &chunkName, const QByteArray &chunkData)
 {
+    if (static_cast<quint64>(chunkData.size()) > std::numeric_limits<quint32>::max()) {
+        return false;
+    }
+
     QByteArray baChunkIdSize = QString(chunkName + "_SIZE").toUtf8();
     QByteArray baChunkId = QString(chunkName + "_CHUNK").toUtf8();
 
     fileData.append(baChunkIdSize);
 
-    quint32 chunkSize = chunkData.size();
+    const quint32 chunkSize = static_cast<quint32>(chunkData.size());
     QByteArray baChunkSize(reinterpret_cast<const char*>(&chunkSize), sizeof(quint32));
     std::reverse(baChunkSize.begin(), baChunkSize.end());
     fileData.append(baChunkSize);
 
     fileData.append(baChunkId);
     fileData.append(chunkData);
+    return true;
 }
 
 quint8 PresetLegacy::calcPresetFlatIndex(DeviceType deviceType, quint8 bankNumber, quint8 presetNumber)

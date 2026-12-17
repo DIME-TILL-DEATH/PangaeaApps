@@ -283,7 +283,7 @@ void Cp100fx::previewIr(QUrl srcFilePath, quint8 cabNum)
 
     QByteArray command = QByteArray("ir ") + QByteArray::number(cabNum) + " preview_start\r\n";
 
-    qint32 symbolsToSend = command.size() + m_previewIrData.size() + 20 * (m_previewIrData.size() / uploadBlockSize + 1); // header: ir part_upload\r*\n = 16
+    qint64 symbolsToSend = command.size() + m_previewIrData.size() + 20 * (m_previewIrData.size() / uploadBlockSize + 1); // header: ir part_upload\r*\n = 16
     qint32 symbolsToRecieve = 0;
 
     emit sgSendWithoutConfirmation(command, symbolsToSend, symbolsToRecieve);
@@ -418,7 +418,7 @@ void Cp100fx::uploadIrData(const QString& irName, const QByteArray& irData)
     m_rawIrData = irData;
     QByteArray command = QString("upload start\r").toUtf8() + irName.toUtf8() + "\n";
 
-    qint32 symbolsToSend = command.size() + m_rawIrData.size() + 20 * (m_rawIrData.size() / uploadBlockSize + 1); // header: ir part_upload\r*\n = 16
+    qint64 symbolsToSend = command.size() + m_rawIrData.size() + 20 * (m_rawIrData.size() / uploadBlockSize + 1); // header: ir part_upload\r*\n = 16
     qint32 symbolsToRecieve = 0;
 
     emit sgSendWithoutConfirmation(command, symbolsToSend, symbolsToRecieve);
@@ -859,34 +859,21 @@ void Cp100fx::pcommentCommHandler(const QString &command, const QByteArray &argu
 
 void Cp100fx::sysSettingsCommHandler(const QString &command, const QByteArray &arguments, const QByteArray &data)
 {
-    if(data.size() < sizeof(TSystemSettingsFx)*2) return;
-
-    QByteArray baPresetData = data;
-
-    quint16 count=0;
-    quint16 nomByte=0;
-    QString curByte;
-
-    quint8 dataBuffer[sizeof(TSystemSettingsFx)*2];
-
-    foreach(QChar val, baPresetData) //quint8
-    {
-        if((nomByte&1)==0)
-        {
-            curByte.clear();
-            curByte.append(val);
-        }
-        else
-        {
-            curByte.append(val);
-            dataBuffer[count] = curByte.toInt(nullptr, 16);
-            count++;
-        }
-        nomByte++;
+    constexpr qsizetype expectedHexSize = sizeof(TSystemSettingsFx) * 2;
+    if (data.size() != expectedHexSize) {
+        qWarning() << Q_FUNC_INFO << "Invalid system settings payload size:" << data.size()
+                   << "expected:" << expectedHexSize;
+        return;
     }
 
-    TSystemSettingsFx sysSettings;
-    memcpy(&sysSettings, dataBuffer, sizeof(TSystemSettingsFx));
+    const QByteArray rawData = QByteArray::fromHex(data);
+    if (rawData.size() != static_cast<qsizetype>(sizeof(TSystemSettingsFx))) {
+        qWarning() << Q_FUNC_INFO << "Invalid decoded system settings size:" << rawData.size();
+        return;
+    }
+
+    TSystemSettingsFx sysSettings{};
+    memcpy(&sysSettings, rawData.constData(), sizeof(sysSettings));
 
     m_systemSettings.setSettings(sysSettings);
 
@@ -909,34 +896,22 @@ void Cp100fx::getPresetCommHandler(const QString &command, const QByteArray &arg
 
 void Cp100fx::stateCommHandler(const QString &command, const QByteArray &arguments, const QByteArray &data)
 {
-    if(data.size() < sizeof(modules_data_fx_t)*2) return;
-
-    QByteArray baPresetData = data;
-
-    quint16 count=0;
-    quint16 nomByte=0;
-    QString curByte;
-
-    quint8 dataBuffer[sizeof(modules_data_fx_t)*2];
-
-    foreach(QChar val, baPresetData) //quint8
-    {
-        if((nomByte&1)==0)
-        {
-            curByte.clear();
-            curByte.append(val);
-        }
-        else
-        {
-            curByte.append(val);
-            dataBuffer[count] = curByte.toInt(nullptr, 16);
-            count++;
-        }
-        nomByte++;
+    constexpr qsizetype expectedHexSize = sizeof(modules_data_fx_t) * 2;
+    if (data.size() != expectedHexSize) {
+        qWarning() << Q_FUNC_INFO << "Invalid preset state payload size:" << data.size()
+                   << "expected:" << expectedHexSize;
+        return;
     }
 
-    modules_data_fx_t presetData;
-    memcpy(&presetData, dataBuffer, sizeof(modules_data_fx_t));
+    const QByteArray rawData = QByteArray::fromHex(data);
+    if (rawData.size() != static_cast<qsizetype>(sizeof(modules_data_fx_t))) {
+        qWarning() << Q_FUNC_INFO << "Invalid decoded preset state size:" << rawData.size();
+        return;
+    }
+
+    const QByteArray baPresetData = data;
+    modules_data_fx_t presetData{};
+    memcpy(&presetData, rawData.constData(), sizeof(presetData));
 
     emit deviceUpdatingValues();
 
@@ -1016,34 +991,21 @@ void Cp100fx::stateCommHandler(const QString &command, const QByteArray &argumen
 
 void Cp100fx::cntrlsCommHandler(const QString &command, const QByteArray &arguments, const QByteArray &data)
 {
-    if(data.size() < sizeof(controller_fx_t) * ControllersCount * 2) return;
-
-    QByteArray baPresetData = data;
-
-    quint16 count=0;
-    quint16 nomByte=0;
-    QString curByte;
-
-    quint8 dataBuffer[sizeof(controller_fx_t) * ControllersCount * 2];
-
-    foreach(QChar val, baPresetData) //quint8
-    {
-        if((nomByte&1)==0)
-        {
-            curByte.clear();
-            curByte.append(val);
-        }
-        else
-        {
-            curByte.append(val);
-            dataBuffer[count] = curByte.toInt(nullptr, 16);
-            count++;
-        }
-        nomByte++;
+    constexpr qsizetype expectedHexSize = sizeof(controller_fx_t) * ControllersCount * 2;
+    if (data.size() != expectedHexSize) {
+        qWarning() << Q_FUNC_INFO << "Invalid controller payload size:" << data.size()
+                   << "expected:" << expectedHexSize;
+        return;
     }
 
-    controller_fx_t cntrlsData[32];
-    memcpy(&cntrlsData, dataBuffer, sizeof(controller_fx_t) * ControllersCount);
+    const QByteArray rawData = QByteArray::fromHex(data);
+    if (rawData.size() != static_cast<qsizetype>(sizeof(controller_fx_t) * ControllersCount)) {
+        qWarning() << Q_FUNC_INFO << "Invalid decoded controller payload size:" << rawData.size();
+        return;
+    }
+
+    controller_fx_t cntrlsData[ControllersCount]{};
+    memcpy(cntrlsData, rawData.constData(), sizeof(cntrlsData));
 
     for(int i=0; i < ControllersCount; i++)
     {
