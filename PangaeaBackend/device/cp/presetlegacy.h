@@ -59,7 +59,7 @@ private:
     QByteArray m_rawData;
     QByteArray m_waveData;
 
-    void writePresetChunk(QByteArray& fileData, QString& chunkName, const QByteArray &chunkData);
+    bool writePresetChunk(QByteArray& fileData, QString& chunkName, const QByteArray &chunkData);
     QByteArray readPresetChunck(const QByteArray& fileData, QString& chunkName);
 };
 
