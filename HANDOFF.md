@@ -4,7 +4,7 @@
 
 **Updated:** 2026-12-17  
 **Integration branch:** `dev`  
-**Active topic branch:** none  
+**Active topic branch:** `refactor/in-app-audio-converter`  
 **Latest integration:** iOS clean-build/release support merged by squash PR [#6](https://github.com/DIME-TILL-DEATH/PangaeaApps/pull/6) as `cda3fdcbd1462295f0daaf098930fc717adbc1a6`.
 
 ## Current status
@@ -22,7 +22,7 @@
 - Owner-reported macOS validation (2026-12-16): Debug build and launch, Release build, universal architecture and macOS 11 checks, both signed package types, signing verification, notarization (`Accepted`), stapling, package/Gatekeeper checks, installation, runtime verification, and final icon presence all passed. See [macOS build and release](docs/macOS_BUILD.md).
 - Qt 6.7.3 CP100FX Mock startup compatibility fix is functionally validated by the owner: CP100FX, CP100FX-S, CP16 Legacy, CP16 Modern, and LA3 interfaces/modules work. The original `MouseArea.focusPolicy` error and cascading type-load failures are absent from the supplied log. See [Qt/QML compatibility](docs/QML_QT_COMPATIBILITY.md).
 - Separate residual runtime log issues are explicitly deferred until the currently agreed tasks are completed: `ParameterDial.qml` reports `ReferenceError: module is not defined`; Qt Quick Layouts reports recursive rearrangement; CP16 Legacy reports out-of-range pen width; CP16 Modern reports missing-font/fallback messages; macOS text-services messages also remain. These are not included in the Qt 6.7.3 import fix and require separate investigation.
-- Remaining Task 1 platform acceptance: Linux, Android, and iOS. macOS and Windows acceptance are owner-confirmed on their feature branches; the Windows output-layout follow-up needs a focused Release/installer recheck. Each platform still requires the documented clean-checkout validation from integrated `dev` after squash merge.
+- Task 1 platform acceptance is intentionally paused. Historical owner-reported platform results remain useful evidence, but final clean-checkout validation across all five platforms will be repeated only after Task 2 removes the legacy converter projects and SoX dependency.
 - Windows Task 1.2 clean Debug/Release builds and installer acceptance have been owner-confirmed successful on the designated Windows 10 version 1809 PC with Qt 6.12.1. The follow-up output-layout change stages application files under the selected build directory's `bin/release`, writes the installer to `deploy_windows/artifacts`, and embeds the tracked `deploy_windows/resources/vc_redist.x64.exe` directly without copying it into the disposable staging area. The new path layout still requires one owner-side Release/installer recheck. No Windows signing is required.
 - Android Task 1.4: Debug uses the selected Qt Android Kit ABI; Release packages `armeabi-v7a` and `arm64-v8a`. ABI-specific OpenMP/SoX checks and linking are in place; Android OpenSSL is pinned to `b71f1470962019bd89534a2919f5925f93bc5779`; Gradle/AGP are 9.5.1/9.2.1. Added `docs/ANDROID_BUILD.md` and `deploy_android/verify_aab.sh`. The owner reports successful Debug and Release builds from Qt Creator on Windows and has inspected the generated AAB, confirming native libraries for both required ABIs. AAB signature verification and clean-checkout Debug/Release validation on the designated Ubuntu 24.04 host remain open. Honor Magic 8 Pro UI layout and touch coordinates are incorrect; edge-to-edge/insets investigation remains open.
 
@@ -54,11 +54,11 @@ Owner-reported Linux validation on Ubuntu 24.04 with Qt 6.12.1: Debug and Releas
 
 Linux acceptance is not yet complete: Debug application launch/usability, archive contents and extraction/launch, Debian metadata and installation, desktop-entry launch, and IR Converter runtime behavior still need owner verification. The successful Release build confirms package generation, not package installation or runtime correctness. See [Linux build and release](docs/LINUX_BUILD.md).
 
-## Current priority: Task 1 — clean-checkout builds on all five platforms
+## Current priority: Task 2 — replace the legacy converter stack
 
-See [docs/ROADMAP.md](docs/ROADMAP.md) for the complete task breakdown and acceptance criteria.
+The agreed sequence is Task 2 first (in-app Qt converter, removal of SoX and obsolete converter targets/deployment), then Task 1 (fresh clean-checkout Debug/Release validation on all five platforms). The earlier platform results are historical and are not final acceptance evidence for the post-removal build graph. See [docs/ROADMAP.md](docs/ROADMAP.md) for the detailed checklist and source inventory.
 
-The agreed workflow is to work on each platform in its own short-lived branch created from `dev`. After the platform passes its Debug and Release acceptance checks, merge it into `dev` and repeat the validation from a fresh checkout of the integrated `dev`. The overall task is complete only when this is true for all five platforms.
+Once Task 2 is merged, work on each platform in its own short-lived branch created from `dev`. After Debug and Release acceptance, merge into `dev` and repeat validation from a fresh integrated checkout. The overall Task 1 is complete only when this is true for all five platforms.
 
 | Platform | Build environment | Qt | Required Release result |
 |---|---|---:|---|
@@ -77,6 +77,12 @@ Debug means compile, launch, and verify that the application is usable for debug
 - Android's agreed endpoint is the verified signed AAB, ready for the existing manual release process.
 - iOS's agreed endpoint is the verified signed archive/export and a Markdown guide for the manual App Store Connect upload.
 - Signing credentials, certificates' private keys, provisioning secrets, and tokens must remain local and must never be committed.
+
+## Initial legacy converter inventory (2026-12-17)
+
+Source review on integrated `dev` confirms two separate user flows: (1) the desktop-only standalone `IrConverter` batch UI launched from the desktop start layout and main menu, and (2) automatic WAV-to-IR conversion used by `IRWorker::convertWav()` before device upload on desktop and mobile. Both currently depend on `WavConverterLib`/`Resampler` and SoX; replacing only the standalone UI would therefore leave SoX in mobile and backend builds.
+
+The current `Resampler` default is mono/48 kHz/signed 24-bit with a 30,000-byte output cap. SoX performs rate/channel conversion; the code then writes a PCM WAV header and truncates sample data. The batch UI's visible controls include multi-file WAV selection, destination, prefix/suffix, progress/final counts; additional format controls are currently hidden by `lightVer: true`, though persisted and passed to the core. The legacy implementation has correctness risks requiring explicit regression coverage: static SoX file pointers, fixed temporary filenames, weak propagation of SoX/output errors, and `IRWorker::convertWav()` ignoring the conversion result. Full behavior and codec support still require fixture-based testing. The complete inventory and checklist are in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Other known refactoring work
 
