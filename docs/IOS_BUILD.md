@@ -87,15 +87,11 @@ You do not need to open the Xcode project manually during the normal edit/build/
 
 ## iOS Simulator status
 
-Qt Creator supports running Qt applications in Apple's iOS Simulator. However, the repository currently contains only one iOS SoX archive, `sox_lib/lib.ios/libsox.a`, provisionally assigned to the device SDK by its directory name; its Mach-O platform still needs confirmation. There is no separate Simulator archive or XCFramework.
+The current iOS build acceptance target is a physical iPhone/iPad. Simulator support is not a requirement for Task 1 and no separate SoX Simulator archive will be produced for the legacy converter stack.
 
-Device and Simulator are different Apple platforms even when both use the `arm64` CPU architecture. CMake provisionally selects:
-- `lib.ios/libsox.a` for `iphoneos`;
-- `lib.ios-simulator/libsox.a` for `iphonesimulator`.
+The current converter dependency includes a platform-specific native SoX archive. As a result, a Simulator Kit may fail during CMake configuration or linking. Do not work around this by linking a device binary into the Simulator target. This limitation is intentionally deferred: after the clean-checkout builds for all five platforms are complete, the roadmap schedules replacement of the legacy converter stack with an in-app Qt-based converter. Simulator support should be reassessed against that new implementation rather than investing in another SoX build.
 
-Until a compatible Simulator library is added, a Simulator Kit is expected to stop at CMake configuration with a missing-library error. Do not link the device archive into Simulator or rely on CPU architecture checks alone. Simulator support requires a SoX binary built for the iOS Simulator (or a correctly constructed XCFramework) and separate build/run validation. See Q-10 in [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md).
-
-For now, use a physical iPhone/iPad for iOS Debug acceptance. Desktop Qt kits remain useful for rapid UI iteration but do not replace device testing.
+For Task 1, use a physical iPhone/iPad for iOS Debug acceptance. Desktop Qt kits remain useful for rapid UI iteration but do not replace device testing.
 
 ## Release build and Xcode Archive
 

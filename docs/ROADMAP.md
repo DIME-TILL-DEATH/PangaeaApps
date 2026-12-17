@@ -120,7 +120,7 @@ The owner intends to perform the clean Android build on Ubuntu 24.04. Windows-sp
 
 - [ ] Clean-checkout Debug build from Qt Creator using the iOS Device kit and Xcode generator.
 - [ ] Install/launch and verify the Debug application on a physical iOS device from Qt Creator; confirm C++ debugging is usable.
-- [ ] Confirm the SoX binary's platform slice and decide whether to add a Simulator-specific library/XCFramework. Simulator support is not accepted while only the device archive is present.
+- [ ] Simulator build/run validation is deferred; do not add a separate SoX Simulator archive for the legacy converter. Reassess Simulator support after the post-build converter replacement task.
 - [ ] Clean-checkout Release build.
 - [ ] Sign using the locally available Apple certificates and provisioning profiles.
 - [ ] Produce a signed Xcode Archive.
@@ -143,9 +143,32 @@ For each platform, record in the relevant documentation:
 
 Do not mark a platform complete based only on a successful compile. Do not claim a package is signed, notarized, installable, or distributable until that property has been checked on the produced artifact.
 
+## Task 2 — Replace the legacy audio converter stack with an in-app Qt converter
+
+**Status:** Planned — starts only after Task 1 (clean-checkout Debug/Release builds for all five platforms) is complete and validated on the integrated `dev` branch.
+
+**Goal:** Remove the external/legacy audio-conversion application and its native SoX dependency. Implement conversion inside Pangaea through an application-owned converter class and a dedicated window integrated into the existing application UI.
+
+This is an agreed direction for future work, not the current architecture. The exact Qt APIs, supported audio/IR formats, conversion capabilities, threading model, progress reporting, cancellation, error handling, and UI interaction must be designed and verified when this task begins. Do not assume that a particular Qt module or codec covers every existing format until it has been checked against the current converter behavior.
+
+### Scope
+
+- [ ] Inventory the existing WAV/IR conversion behavior, supported input/output formats, conversion parameters, error cases, and all call sites. Record behavior that must be preserved before removing the old implementation.
+- [ ] Inspect available Qt APIs and platform codec support for the required formats. Confirm any format gaps and decide whether they can be handled without reintroducing a standalone converter dependency.
+- [ ] Design and implement an application-owned converter class with a testable API. Keep potentially long-running conversion work off the UI thread and provide safe progress, cancellation, and error reporting.
+- [ ] Add a dedicated conversion window to the Pangaea application and integrate its entry point into the appropriate desktop/mobile UI without creating a separate converter application.
+- [ ] Add automated tests for conversion correctness, supported formats, invalid/corrupt input, output failures, cancellation, and relevant boundary cases. Use representative fixtures and compare output behavior with the legacy converter where applicable.
+- [ ] Migrate every existing WAV/IR conversion workflow to the in-app converter and verify that no user-facing path still launches or depends on the standalone converter.
+- [ ] Remove the SoX source/binaries and dependency wiring, `WavConverterLib`, `WavConverterShell`, the `IrConverter` executable/target, and obsolete converter-specific deployment, packaging, resource, and documentation references after their responsibilities have been migrated.
+- [ ] Remove obsolete CMake options, platform-specific SoX libraries, scripts, and generated/package staging rules. Confirm that no target platform still references the retired components.
+- [ ] Rebuild and run Debug/Release on macOS, Windows, Linux, Android, and iOS from clean checkouts. Include physical-device validation for mobile and reassess iOS/Android Simulator/emulator support against the new implementation.
+- [ ] Update architecture, platform, build, and user documentation; remove stale references to the retired converter stack.
+
+**Completion criteria:** Pangaea performs the required conversions through its own in-app window on all supported target platforms; conversion tests pass; no build or runtime package depends on SoX or the retired converter projects/executable; all five platform Debug/Release workflows still pass from clean checkouts.
+
 ### Final build-system maintenance
 
-After the current clean-checkout build and release tasks for all platforms are complete:
+After Task 1 and the planned converter replacement in Task 2 are complete:
 
 - [ ] Audit root and platform CMake files for unused, stale, duplicated, or unnecessarily global variables and cache entries.
 - [ ] Consolidate platform tool discovery (`find_program`, `find_package`) into clear platform-scoped sections; each required tool should be discovered once and reused.
