@@ -4,17 +4,9 @@ cmake_minimum_required (VERSION 3.21.1)
 # project enables C++, so setting them in PangaeaFrontend is too late for the
 # compiler/toolchain initialization and can produce host-only binaries.
 if(CMAKE_HOST_APPLE AND CMAKE_SYSTEM_NAME STREQUAL "iOS")
-    # Qt 6.12 uses std::filesystem APIs that require iOS 13.0. Keep the
-    # deployment target consistent on every generated Xcode target, including
+    # Let the selected Qt iOS toolchain define its minimum supported
+    # deployment target. Propagate it to generated Xcode targets, including
     # Qt-generated QML targets that may otherwise retain an older default.
-    if(NOT CMAKE_OSX_DEPLOYMENT_TARGET)
-        set(CMAKE_OSX_DEPLOYMENT_TARGET "13.0" CACHE STRING "Minimum iOS version to target")
-    endif()
-    if(CMAKE_OSX_DEPLOYMENT_TARGET VERSION_LESS "13.0")
-        message(FATAL_ERROR
-            "PangaeaApps requires iOS 13.0 or newer; "
-            "got '${CMAKE_OSX_DEPLOYMENT_TARGET}'.")
-    endif()
     set(CMAKE_XCODE_ATTRIBUTE_IPHONEOS_DEPLOYMENT_TARGET
         "${CMAKE_OSX_DEPLOYMENT_TARGET}")
     if(NOT CMAKE_OSX_ARCHITECTURES)

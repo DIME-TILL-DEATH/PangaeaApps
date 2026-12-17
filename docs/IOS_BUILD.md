@@ -30,7 +30,7 @@ sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 sudo xcodebuild -license
 ```
 
-The minimum supported iOS deployment target is **13.0**, required by the `std::filesystem` API used through Qt 6.12 headers. The root CMake configuration defaults `CMAKE_OSX_DEPLOYMENT_TARGET` to `13.0`, rejects lower values, and propagates the selected value to every generated Xcode target through `CMAKE_XCODE_ATTRIBUTE_IPHONEOS_DEPLOYMENT_TARGET`. The iOS 13-compatible device floor is iPhone 6s / 6s Plus and the first-generation iPhone SE; newer iPhone and iPad models must run iOS 13 or later. This is a compatibility floor inferred from Apple's OS/device support, not a claim that every such device has been runtime-tested.
+The minimum iOS deployment target is determined by the selected Qt iOS toolchain. Do not set `CMAKE_OSX_DEPLOYMENT_TARGET` to a project-defined fixed value: Qt configures it to the minimum supported by that Qt version. Root CMake propagates the resulting value to every generated Xcode target through `CMAKE_XCODE_ATTRIBUTE_IPHONEOS_DEPLOYMENT_TARGET`, including Qt-generated QML targets. Device compatibility therefore depends on the installed Qt version; no specific oldest iPhone model is claimed as supported without runtime validation.
 
 ## Clean checkout
 
@@ -66,8 +66,7 @@ This is normally a one-time operation per Mac/account/device. Qt Creator can sub
 ```text
 -DCMAKE_OSX_SYSROOT=iphoneos
 -DCMAKE_OSX_ARCHITECTURES=arm64
--DCMAKE_OSX_DEPLOYMENT_TARGET=13.0
--DPANGAEA_IOS_DEVELOPMENT_TEAM=YOUR_TEAM_ID
+ -DPANGAEA_IOS_DEVELOPMENT_TEAM=YOUR_TEAM_ID
 ```
 
 The Team ID is not a secret. It is optional for compile-only work, but physical-device deployment requires valid development signing. The project enables automatic signing and applies this Team ID when `PANGAEA_IOS_DEVELOPMENT_TEAM` is set.

@@ -23,7 +23,7 @@ Firmware for legacy devices is not publicly available. Ask the owner to provide 
 
 ## Closed questions
 
-- **Q-03 — iOS support baseline:** minimum deployment target confirmed as iOS 13.0 for the current Qt 6.12 API usage. The oldest iPhone models capable of running iOS 13 are iPhone 6s/6s Plus and first-generation iPhone SE; runtime acceptance on those models remains unverified.
+- **Q-03 — iOS support baseline (closed):** use the minimum deployment target supplied by the selected Qt iOS toolchain. The project does not impose a separate fixed minimum; device compatibility follows the installed Qt version and requires runtime validation.
 
 - **Q-08 — macOS release pipeline:** confirmed to follow the current EgoApp process one-for-one, including Developer ID, Hardened Runtime, notarization, stapling, the same package types, the same Team ID, and the same Mac environment. Inspect EgoApp's current implementation before porting it.
 - **Desktop packaging/signing:** Windows uses the EgoApp Inno Setup flow and does not require signatures; Linux follows EgoApp's dependency/package flow and does not require signatures.
