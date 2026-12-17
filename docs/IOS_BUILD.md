@@ -66,7 +66,7 @@ This is normally a one-time operation per Mac/account/device. Qt Creator can sub
 ```text
 -DCMAKE_OSX_SYSROOT=iphoneos
 -DCMAKE_OSX_ARCHITECTURES=arm64
- -DPANGAEA_IOS_DEVELOPMENT_TEAM=YOUR_TEAM_ID
+-DPANGAEA_IOS_DEVELOPMENT_TEAM=YOUR_TEAM_ID
 ```
 
 The Team ID is not a secret. It is optional for compile-only work, but physical-device deployment requires valid development signing. The project enables automatic signing and applies this Team ID when `PANGAEA_IOS_DEVELOPMENT_TEAM` is set.
@@ -94,7 +94,7 @@ For Task 1, use a physical iPhone/iPad for iOS Debug acceptance. Desktop Qt kits
 
 ## Release build and Xcode Archive
 
-Use a separate build directory and the same iOS device kit. In Qt Creator, select **Release**, configure the same `iphoneos` SDK, `arm64` architecture, deployment target, and Team ID, then build target `Pangaea-mobile`.
+Use a separate build directory and the same iOS device kit. In Qt Creator, select **Release**, keep the deployment target supplied by the Qt iOS kit, configure the same `iphoneos` SDK, `arm64` architecture, and Team ID, then build target `Pangaea-mobile`.
 
 Inspect the generated project and scheme before archiving:
 
