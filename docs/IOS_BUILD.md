@@ -30,7 +30,7 @@ sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 sudo xcodebuild -license
 ```
 
-The current source default for `CMAKE_OSX_DEPLOYMENT_TARGET` is **17.0**. This is a build default inherited from the previous iOS configuration, not a confirmed product support policy. The officially supported minimum iOS version and device range remain open (Q-03 in [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md)).
+The minimum supported iOS deployment target is **13.0**, required by the `std::filesystem` API used through Qt 6.12 headers. The root CMake configuration defaults `CMAKE_OSX_DEPLOYMENT_TARGET` to `13.0`, rejects lower values, and propagates the selected value to every generated Xcode target through `CMAKE_XCODE_ATTRIBUTE_IPHONEOS_DEPLOYMENT_TARGET`. The iOS 13-compatible device floor is iPhone 6s / 6s Plus and the first-generation iPhone SE; newer iPhone and iPad models must run iOS 13 or later. This is a compatibility floor inferred from Apple's OS/device support, not a claim that every such device has been runtime-tested.
 
 ## Clean checkout
 
@@ -66,7 +66,7 @@ This is normally a one-time operation per Mac/account/device. Qt Creator can sub
 ```text
 -DCMAKE_OSX_SYSROOT=iphoneos
 -DCMAKE_OSX_ARCHITECTURES=arm64
--DCMAKE_OSX_DEPLOYMENT_TARGET=17.0
+-DCMAKE_OSX_DEPLOYMENT_TARGET=13.0
 -DPANGAEA_IOS_DEVELOPMENT_TEAM=YOUR_TEAM_ID
 ```
 

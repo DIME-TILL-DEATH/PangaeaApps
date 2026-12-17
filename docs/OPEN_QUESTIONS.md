@@ -6,7 +6,6 @@ This list tracks only decisions or implementation details that remain unresolved
 |---|---|---|---|
 | Q-01 | Windows support baseline | Windows 10 version 1809 is the agreed build host for the clean-checkout build task. Confirm the minimum Windows version and architecture officially supported for end users; do not infer this from the build host. | `README.md`, `docs/PLATFORM_SUPPORT.md`, `AGENTS.md` |
 | Q-02 | Linux support baseline | Ubuntu 24.04 is the agreed build host for the clean-checkout build task. Confirm supported end-user distributions/versions, architectures, and dependency baseline; do not infer these from the build host. | `README.md`, `docs/PLATFORM_SUPPORT.md`, `AGENTS.md` |
-| Q-03 | iOS support baseline | Confirm the minimum supported iOS version and device range. The build host is the Apple Silicon Mac with Xcode; this does not establish the deployment target. | `docs/PLATFORM_SUPPORT.md` |
 | Q-04 | Connections thread disposition | The owner confirms the thread is currently unused. Should it be removed during refactoring, or is there a planned future responsibility that justifies retaining it? | `docs/ARCHITECTURE.md`, `AGENTS.md` |
 | Q-05 | Mock worker failure semantics | What should the application do if the mock worker fails to start or exits unexpectedly? Disconnect only, retry, or surface an explicit error? | `docs/ARCHITECTURE.md`, `AGENTS.md` |
 | Q-06 | Backend test matrix | Which concrete test subsets can run on Android and iOS, and what device or simulator environments are available? The requirement is cross-platform backend coverage; execution details need design. CI implementation remains out of scope until separately agreed. | `AGENTS.md`, `docs/PLATFORM_SUPPORT.md`, root `CMakeLists.txt` |
@@ -23,6 +22,8 @@ This list tracks only decisions or implementation details that remain unresolved
 Firmware for legacy devices is not publicly available. Ask the owner to provide it if a refactoring task requires inspection or behavior verification.
 
 ## Closed questions
+
+- **Q-03 — iOS support baseline:** minimum deployment target confirmed as iOS 13.0 for the current Qt 6.12 API usage. The oldest iPhone models capable of running iOS 13 are iPhone 6s/6s Plus and first-generation iPhone SE; runtime acceptance on those models remains unverified.
 
 - **Q-08 — macOS release pipeline:** confirmed to follow the current EgoApp process one-for-one, including Developer ID, Hardened Runtime, notarization, stapling, the same package types, the same Team ID, and the same Mac environment. Inspect EgoApp's current implementation before porting it.
 - **Desktop packaging/signing:** Windows uses the EgoApp Inno Setup flow and does not require signatures; Linux follows EgoApp's dependency/package flow and does not require signatures.

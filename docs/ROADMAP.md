@@ -116,7 +116,8 @@ The owner intends to perform the clean Android build on Ubuntu 24.04. Windows-sp
 ### 1.5 iOS
 
 **Build host:** The same Apple Silicon Mac used for macOS builds, with Xcode  
-**Qt:** 6.12.1
+**Qt:** 6.12.1  
+**Minimum iOS deployment target:** 13.0 (iPhone 6s/6s Plus and first-generation iPhone SE are the oldest iPhone models capable of running iOS 13; runtime acceptance on those models is not yet confirmed).
 
 - [ ] Clean-checkout Debug build from Qt Creator using the iOS Device kit and Xcode generator.
 - [ ] Install/launch and verify the Debug application on a physical iOS device from Qt Creator; confirm C++ debugging is usable.
