@@ -11,7 +11,7 @@ This document is a deliberately high-level map of the current source tree. It is
 - `tests/Backend/` — backend Qt Test targets and test sources; root integration is currently disabled by commented-out CMake lines.
 - `deploy_windows/`, `deploy_mac/`, `deploy_linux/` — packaging inputs and deployment assets.
 
-## Planned converter replacement
+## Active converter replacement
 
 Owner-approved execution order: Task 2 converter replacement is active and precedes Task 1's final five-platform clean-checkout acceptance. The intended cleanup includes the SoX dependency, `WavConverterLib`, `WavConverterShell`, the standalone `IrConverter` target, and all deployment/package references. The current source tree still contains these legacy components; the detailed Qt API, format coverage, threading, and error-handling design must be established and tested before removal. See the verified inventory in [the roadmap](ROADMAP.md).
 
