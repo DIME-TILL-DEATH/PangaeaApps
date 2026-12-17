@@ -201,6 +201,7 @@ This inventory is source-observed, not a claim that every behavior is desirable 
 - [ ] Determine whether the legacy `maxFileSize` limit is a strict total-file-size limit (including WAV header) and whether output truncation must align to complete sample frames.
 - [ ] Confirm destination collision/overwrite policy, duplicate source handling, prefix/suffix edge cases, permissions, storage paths, and cleanup behavior.
 - [ ] Check the actual SoX build/license notices and all tracked binary artifacts before removal; preserve required third-party notices if any source/license material remains.
+- [ ] Audit every platform-specific SoX artifact family before deletion: Android ABI `.so`, Linux `.so`/symlinks, Windows `.lib` archives (including bundled codec libraries), macOS `.a`, iOS device `.a`, and iOS Simulator `.a`. Verify no unrelated target consumes any of them.
 
 ### Scope
 
