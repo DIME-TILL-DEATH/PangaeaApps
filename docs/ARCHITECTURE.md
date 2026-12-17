@@ -13,9 +13,7 @@ This document is a deliberately high-level map of the current source tree. It is
 
 ## Planned converter replacement
 
-After the five-platform clean-checkout build task is complete, the agreed direction is to replace the external/legacy WAV/IR conversion stack with an application-owned Qt-based converter class and a dedicated window inside Pangaea. The intended cleanup includes the SoX dependency, `WavConverterLib`, `WavConverterShell`, and the standalone `IrConverter` target plus their deployment/package references.
-
-This is planned work, not the current architecture. Until Task 2 in [the roadmap](ROADMAP.md) is implemented, the source tree and platform build flows still contain the legacy converter components. The detailed Qt API, format coverage, threading, and error-handling design remain to be established during that task.
+Owner-approved execution order: Task 2 converter replacement is active and precedes Task 1's final five-platform clean-checkout acceptance. The intended cleanup includes the SoX dependency, `WavConverterLib`, `WavConverterShell`, the standalone `IrConverter` target, and all deployment/package references. The current source tree still contains these legacy components; the detailed Qt API, format coverage, threading, and error-handling design must be established and tested before removal. See the verified inventory in [the roadmap](ROADMAP.md).
 
 ## Startup and major objects
 
