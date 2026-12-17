@@ -86,9 +86,9 @@ You do not need to open the Xcode project manually during the normal edit/build/
 
 ## iOS Simulator status
 
-The current iOS build acceptance target is a physical iPhone/iPad. Simulator support is not a requirement for Task 1 and no separate SoX Simulator archive will be produced for the legacy converter stack.
+The current iOS build acceptance target is a physical iPhone/iPad. Simulator support is not a requirement for the post-converter Task 1 validation; no separate SoX Simulator archive will be produced.
 
-The current converter dependency includes a platform-specific native SoX archive. CMake selects the archive by SDK but deliberately does not inspect its existence or architecture during configuration. A Simulator Kit may still fail during linking because a device archive is not a Simulator binary. Do not work around this by linking a device binary into the Simulator target. This limitation is intentionally deferred: after the clean-checkout builds for all five platforms are complete, the roadmap schedules replacement of the legacy converter stack with an in-app Qt-based converter. Simulator support should be reassessed against that new implementation rather than investing in another SoX build.
+The current converter dependency includes a platform-specific native SoX archive. CMake selects the archive by SDK but deliberately does not inspect its existence or architecture during configuration. A Simulator Kit may still fail during linking because a device archive is not a Simulator binary. Do not work around this by linking a device binary into the Simulator target. This limitation is intentionally deferred while Task 2 replaces the legacy converter stack with an in-app Qt-based converter before final Task 1 clean-checkout acceptance. Simulator support should be reassessed against that new implementation rather than investing in another SoX build.
 
 For Task 1, use a physical iPhone/iPad for iOS Debug acceptance. Desktop Qt kits remain useful for rapid UI iteration but do not replace device testing.
 
