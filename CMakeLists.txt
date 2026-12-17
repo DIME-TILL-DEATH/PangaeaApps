@@ -1,18 +1,21 @@
 cmake_minimum_required (VERSION 3.21.1)
 
+# CMAKE_SYSTEM_NAME is established by the toolchain during project(), so it
+# cannot distinguish iOS from macOS in this pre-project section. The selected
+# Apple mobile SDK is already available through CMAKE_OSX_SYSROOT.
+set(_PANGAEA_IOS_SDK_SELECTED FALSE)
+if(CMAKE_HOST_APPLE AND CMAKE_OSX_SYSROOT)
+    string(TOLOWER "${CMAKE_OSX_SYSROOT}" _pangaea_osx_sysroot_lower)
+    if(_pangaea_osx_sysroot_lower MATCHES "iphone(os|simulator)")
+        set(_PANGAEA_IOS_SDK_SELECTED TRUE)
+    endif()
+    unset(_pangaea_osx_sysroot_lower)
+endif()
+
 # These settings must be established before the first project() call. The root
 # project enables C++, so setting them in PangaeaFrontend is too late for the
 # compiler/toolchain initialization and can produce host-only binaries.
-if(CMAKE_HOST_APPLE AND CMAKE_SYSTEM_NAME STREQUAL "iOS")
-    # Let the selected Qt iOS toolchain define its minimum supported
-    # deployment target. Propagate it to generated Xcode targets, including
-    # Qt-generated QML targets that may otherwise retain an older default.
-    set(CMAKE_XCODE_ATTRIBUTE_IPHONEOS_DEPLOYMENT_TARGET
-        "${CMAKE_OSX_DEPLOYMENT_TARGET}")
-    if(NOT CMAKE_OSX_ARCHITECTURES)
-        set(CMAKE_OSX_ARCHITECTURES "arm64" CACHE STRING "iOS device architectures")
-    endif()
-elseif(CMAKE_HOST_APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS")
+if(CMAKE_HOST_APPLE AND NOT _PANGAEA_IOS_SDK_SELECTED)
     set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum macOS version to target")
     set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "Universal macOS architectures" FORCE)
 
@@ -24,7 +27,25 @@ elseif(CMAKE_HOST_APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS")
     endif()
 endif()
 
+unset(_PANGAEA_IOS_SDK_SELECTED)
+
 project(PangaeaApp LANGUAGES CXX)
+
+# The Qt iOS toolchain is loaded as part of project(). Only now is
+# CMAKE_SYSTEM_NAME known to be iOS and CMAKE_OSX_DEPLOYMENT_TARGET populated.
+# Set the Xcode target attribute before any application/Qt QML targets exist.
+if(CMAKE_HOST_APPLE AND CMAKE_SYSTEM_NAME STREQUAL "iOS")
+    if(NOT CMAKE_OSX_DEPLOYMENT_TARGET)
+        message(FATAL_ERROR
+            "The selected Qt iOS toolchain did not define "
+            "CMAKE_OSX_DEPLOYMENT_TARGET. Configure with a supported Qt iOS kit.")
+    endif()
+
+    set(CMAKE_XCODE_ATTRIBUTE_IPHONEOS_DEPLOYMENT_TARGET
+        "${CMAKE_OSX_DEPLOYMENT_TARGET}")
+    message(STATUS
+        "iOS deployment target (from Qt toolchain): ${CMAKE_OSX_DEPLOYMENT_TARGET}")
+endif()
 
 if(CMAKE_SYSTEM_NAME STREQUAL "iOS" AND NOT CMAKE_GENERATOR STREQUAL "Xcode")
     message(FATAL_ERROR

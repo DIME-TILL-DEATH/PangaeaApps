@@ -30,7 +30,7 @@ sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 sudo xcodebuild -license
 ```
 
-The minimum iOS deployment target is determined by the selected Qt iOS toolchain. Do not set `CMAKE_OSX_DEPLOYMENT_TARGET` to a project-defined fixed value: Qt configures it to the minimum supported by that Qt version. Root CMake propagates the resulting value to every generated Xcode target through `CMAKE_XCODE_ATTRIBUTE_IPHONEOS_DEPLOYMENT_TARGET`, including Qt-generated QML targets. Device compatibility therefore depends on the installed Qt version; no specific oldest iPhone model is claimed as supported without runtime validation.
+The minimum iOS deployment target is determined by the selected Qt iOS toolchain. Do not set `CMAKE_OSX_DEPLOYMENT_TARGET` to a project-defined fixed value: Qt configures it to the minimum supported by that Qt version. Before `project()`, root CMake uses the selected `CMAKE_OSX_SYSROOT` (`iphoneos` or `iphonesimulator`) to distinguish an Apple mobile build from macOS; `CMAKE_SYSTEM_NAME` is not available early enough because the Qt toolchain establishes it during `project()`. This prevents the macOS 11.0 default from being written into an iOS build's cache. After `project()` loads the Qt toolchain, root CMake propagates the Qt-provided deployment target through `CMAKE_XCODE_ATTRIBUTE_IPHONEOS_DEPLOYMENT_TARGET` before application and Qt-generated QML targets are created. Configuration fails explicitly if the Qt iOS toolchain does not provide a deployment target. Device compatibility therefore depends on the installed Qt version; no specific oldest iPhone model is claimed as supported without runtime validation.
 
 ## Clean checkout
 
