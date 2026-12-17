@@ -25,9 +25,9 @@ PangaeaApps is a Qt 6 / C++17 / QML application suite for macOS, Windows, Linux,
 - The Offline/Mock Device has a dedicated worker execution context only while a Mock device is connected. It must remain independent of the backend command-processing loop.
 - Firmware repositories: [CP100FX](https://github.com/DIME-TILL-DEATH/pangaea_cp100fx), [CP16](https://github.com/DIME-TILL-DEATH/CP16), [CP100 Modern](https://github.com/DIME-TILL-DEATH/CP100_modern), and [Ultima U2](https://github.com/DIME-TILL-DEATH/ultima_u2_src). Legacy firmware is not publicly available; request it from the owner when needed.
 
-## Agreed future direction
+## Active refactoring order
 
-After all five platform clean-checkout build tasks are complete, Task 2 in [the roadmap](ROADMAP.md) is to replace the legacy WAV/IR converter stack with an application-owned Qt converter class and a dedicated in-app window. The planned removal covers SoX, `WavConverterLib`, `WavConverterShell`, the standalone `IrConverter` target, and obsolete deployment/package references. This is future work only; do not describe it as implemented or change the current converter architecture before that task is started.
+The owner-approved order is Task 2 first: replace the legacy WAV/IR converter stack with application-owned Qt conversion and a dedicated in-app window, removing SoX, `WavConverterLib`, `WavConverterShell`, the standalone `IrConverter` target, and obsolete deployment/package references. Only after that work is merged should Task 1 resume with fresh clean-checkout Debug/Release validation on all five platforms. See [the roadmap](ROADMAP.md); do not describe the replacement as complete until source and packaged-artifact audits pass.
 
 ## Important implementation baseline
 
