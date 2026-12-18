@@ -39,13 +39,14 @@ When an open question is answered:
 3. If the answer changes implementation constraints, update `AGENTS.md`.
 4. Record validation evidence in `HANDOFF.md` or the relevant platform page, distinguishing source inspection, automated tests, manual tests, and release validation.
 
-## Converter replacement — developer clarification required
+## Converter replacement — remaining developer clarifications
 
-The source inventory for Task 2 identifies behavior that cannot be treated as an owner-approved product contract without confirmation. Keep these questions open until fixture-based evidence and owner decisions are recorded:
+Owner decisions already recorded in `docs/ROADMAP.md`: WAV-only impulse-response input; no generic 30,000-byte cap; preserve full output by default; device-specific trim only after explicit user confirmation. EgoApp's Qt Multimedia WAV pipeline has been reviewed and provides a Qt 6.7.3-compatible pattern, with a caveat that its separate `WavConverterLib/Resampler` still uses SoX.
 
-- **Developer clarification required — input format compatibility:** Which legacy SoX-supported input formats/codecs must remain supported? The desktop picker advertises WAV, while mobile file pickers accept `audio/*`; source alone does not establish the intended compatibility matrix. Establish actual legacy support with fixtures before deciding the new Qt implementation's scope.
-- **Developer clarification required — output size semantics:** Is `maxFileSize` a strict total WAV file-size limit including the header, and should truncation always end on a complete sample-frame boundary? Current code reads at most `maxFileSize - 44` bytes but does not validate frame alignment.
+The following product questions remain open:
+
 - **Developer clarification required — naming and overwrite behavior:** Should the in-app batch converter preserve the current default prefix/suffix (`_` + filename + `_`), destination defaults, and overwrite/duplicate handling, or should the new UX change them?
 - **Developer clarification required — mobile conversion UX:** Should mobile expose the same multi-file conversion window as desktop, or should mobile retain only the automatic conversion flow used during IR upload? The current standalone shell is desktop-only, while backend conversion is shared by mobile.
-- **Developer clarification required — generated-file lifecycle:** Should converted files remain available to users after upload/application exit? Current code uses platform-specific converted-IR folders and `UiCore` removes the folder recursively during destruction on several platforms; this behavior should not be preserved or changed accidentally.
+- **Developer clarification required — generated-file lifecycle:** Should converted files remain available to users after upload/application exit? Current code uses platform-specific converted-IR folders and `UiCore` removes the folder recursively during destruction on several platform paths; this behavior should not be preserved or changed accidentally.
 - **Developer clarification required — auto-convert policy:** Keep the existing `auto_convert_wav` setting and default (false), including its current device/upload prompts, or replace it with a different user-facing policy? Source shows the current behavior but does not establish the desired future UX.
+- **Developer clarification required — trim preference:** The existing `auto_trim_wav` setting can trim without asking on each upload. Confirm whether a previously enabled persistent auto-trim preference counts as the user's explicit confirmation, or whether the new flow must always ask before each device-specific trim.
