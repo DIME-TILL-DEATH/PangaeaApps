@@ -41,7 +41,7 @@ When an open question is answered:
 
 ## Converter replacement — remaining developer clarifications
 
-Owner decisions already recorded in `docs/ROADMAP.md`: WAV-only impulse-response input; no generic 30,000-byte cap; preserve full output by default; device-specific trim only after explicit user confirmation. EgoApp's Qt Multimedia WAV pipeline has been reviewed and provides a Qt 6.7.3-compatible pattern, with a caveat that its separate `WavConverterLib/Resampler` still uses SoX.
+Owner decisions already recorded in `docs/ROADMAP.md`: WAV-only impulse-response input; no generic size/truncation caps; preserve full output by default; device-specific trim only after explicit user confirmation. The existing `auto_trim_wav` “Always trim” preference is saved only from the confirmation dialog and is treated as prior explicit consent when enabled. EgoApp's Qt Multimedia WAV pipeline has been reviewed and provides a Qt 6.7.3-compatible pattern, with a caveat that its separate `WavConverterLib/Resampler` still uses SoX.
 
 The following product questions remain open:
 
@@ -49,4 +49,3 @@ The following product questions remain open:
 - **Developer clarification required — mobile conversion UX:** Should mobile expose the same multi-file conversion window as desktop, or should mobile retain only the automatic conversion flow used during IR upload? The current standalone shell is desktop-only, while backend conversion is shared by mobile.
 - **Developer clarification required — generated-file lifecycle:** Should converted files remain available to users after upload/application exit? Current code uses platform-specific converted-IR folders and `UiCore` removes the folder recursively during destruction on several platform paths; this behavior should not be preserved or changed accidentally.
 - **Developer clarification required — auto-convert policy:** Keep the existing `auto_convert_wav` setting and default (false), including its current device/upload prompts, or replace it with a different user-facing policy? Source shows the current behavior but does not establish the desired future UX.
-- **Developer clarification required — trim preference:** The existing `auto_trim_wav` setting can trim without asking on each upload. Confirm whether a previously enabled persistent auto-trim preference counts as the user's explicit confirmation, or whether the new flow must always ask before each device-specific trim.
