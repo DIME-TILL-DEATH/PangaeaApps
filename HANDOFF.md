@@ -91,3 +91,10 @@ The current `Resampler` default is mono/48 kHz/signed 24-bit with a 30,000-byte 
 3. Review whether the unused `Connections thread` should be removed or assigned a justified responsibility.
 
 Unresolved owner decisions and investigations remain tracked in [OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md).
+
+
+## Current work: Qt WAV-to-IR converter prototype
+
+The active branch is `refactor/in-app-audio-converter`. A first isolated prototype has been added under `PangaeaBackend/utils/audioirconverter.*`: it asks `QAudioDecoder` for mono/48 kHz/Int32 decoded buffers, packs them to signed little-endian 24-bit PCM, and writes a finalized WAV through `QSaveFile`. It preserves the full decoded duration and only enforces the RIFF 32-bit container-size limit (not a product/device IR cap). Input is WAV-only.
+
+A focused test fixture and opt-in build target are under `tests/AudioConverter`; enable with `-DPANGAEA_BUILD_AUDIO_CONVERTER_TESTS=ON`. The prototype has not yet been compiled or run on any platform. In particular, Int32 output negotiation, resampling, Qt Multimedia decoder backend/plugin deployment, and Qt 6.7.3/6.12.1 behavior remain to be verified. The legacy SoX converter and all existing call sites remain unchanged until that evidence is available.

@@ -54,3 +54,8 @@ CMake selects `Desktop/qml/Main.qml` for desktop builds and `Mobile/qml/Main.qml
 ## Documentation boundary
 
 Update this overview when major source boundaries, startup composition, or thread ownership change. Put detailed contracts in focused documents only when the corresponding subsystem has stabilized.
+
+
+## Converter prototype status
+
+An isolated `AudioIrConverter` prototype is present in `PangaeaBackend/utils`. It uses Qt Multimedia's `QAudioDecoder` for WAV decoding/resampling and owns the final signed 24-bit PCM packing and WAV container writing. It is not yet wired into existing upload or batch-conversion workflows. The legacy converter remains active until the prototype is built, tested, and compared against representative legacy outputs.

@@ -123,3 +123,12 @@ add_subdirectory (PangaeaFrontend)
 # if(BUILD_BACKEND_TESTS)
 #     add_subdirectory(tests/Backend)
 # endif()
+
+
+option(PANGAEA_BUILD_AUDIO_CONVERTER_TESTS
+    "Build the Qt Multimedia WAV-to-IR converter prototype tests" OFF
+)
+if(PANGAEA_BUILD_AUDIO_CONVERTER_TESTS)
+    enable_testing()
+    add_subdirectory(tests/AudioConverter)
+endif()
