@@ -2,7 +2,7 @@
 
 > Owner platform and engineering constraints are recorded in `AGENTS.md` and `docs/`. This file describes the current work status and next action.
 
-**Updated:** 2026-12-17  
+**Updated:** 2026-12-18  
 **Integration branch:** `dev`  
 **Active topic branch:** `fix/macos-appstore-version-signing`  
 **Latest integration:** iOS clean-build/release support merged by squash PR [#6](https://github.com/DIME-TILL-DEATH/PangaeaApps/pull/6) as `cda3fdcbd1462295f0daaf098930fc717adbc1a6`.
