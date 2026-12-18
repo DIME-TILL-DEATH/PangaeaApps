@@ -416,15 +416,10 @@ else()
                 COMMAND ditto "${RELEASE_APP_PATH}" "${MAS_APP}"
                 COMMAND bash "${MAC_DEPLOY_DIR}/verify_bundle_version.sh"
                     "${MAS_APP}" "${MY_PRODUCT_NUMBER}.${MY_BUILD_NUMBER}" "${PROJECT_VERSION}"
-                COMMAND codesign --force --deep --sign "${PANGAEA_APPSTORE_APPLICATION_IDENTITY}"
-                    --entitlements "${MAC_DEPLOY_DIR}/entitlements.xml" "${MAS_APP}"
-                COMMAND codesign --force --sign "${PANGAEA_APPSTORE_APPLICATION_IDENTITY}"
-                    --identifier "com.amtelectronics.irconverter"
-                    --entitlements "${MAC_DEPLOY_DIR}/entitlements_converter.xml" "${MAS_APP}/Contents/MacOS/IrConverter"
-                # Re-sign only the outer bundle; --deep here would overwrite IrConverter's
-                # dedicated App Store child-process entitlements.
-                COMMAND codesign --force --sign "${PANGAEA_APPSTORE_APPLICATION_IDENTITY}"
-                    --entitlements "${MAC_DEPLOY_DIR}/entitlements.xml" "${MAS_APP}"
+                COMMAND bash "${MAC_DEPLOY_DIR}/sign_appstore_bundle.sh" "${MAS_APP}"
+                    "${PANGAEA_APPSTORE_APPLICATION_IDENTITY}"
+                    "${MAC_DEPLOY_DIR}/entitlements.xml"
+                    "${MAC_DEPLOY_DIR}/entitlements_converter.xml"
                 COMMAND codesign --verify --deep --strict "${MAS_APP}"
                 COMMAND bash "${MAC_DEPLOY_DIR}/check_signing.sh" "${MAS_APP}" appstore
                 COMMAND productbuild --sign "${PANGAEA_APPSTORE_INSTALLER_IDENTITY}" --component "${MAS_APP}" /Applications "${MAS_PKG}"
