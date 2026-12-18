@@ -2,6 +2,7 @@ cmake_minimum_required(VERSION 3.21)
 
 project(AudioConverterTests LANGUAGES CXX)
 
+include(CTest)
 find_package(Qt6 REQUIRED COMPONENTS Core Test Multimedia)
 
 set(CMAKE_AUTOMOC ON)

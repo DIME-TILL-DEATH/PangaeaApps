@@ -72,7 +72,7 @@ Debug means compile, launch, and verify that the application is usable for debug
 
 ### Scope boundaries
 
-- CI implementation is not part of this task.
+- Focused desktop CI for the converter test target is included in Task 2. It does not replace Android/iOS runtime validation or the later five-platform clean-checkout acceptance.
 - Automated upload/publication to Google Play or App Store Connect is not part of this task.
 - Android's agreed endpoint is the verified signed AAB, ready for the existing manual release process.
 - iOS's agreed endpoint is the verified signed archive/export and a Markdown guide for the manual App Store Connect upload.
@@ -97,4 +97,4 @@ Unresolved owner decisions and investigations remain tracked in [OPEN_QUESTIONS.
 
 The active branch is `refactor/in-app-audio-converter`. A first isolated prototype has been added under `PangaeaBackend/utils/audioirconverter.*`: it asks `QAudioDecoder` for mono/48 kHz/Int32 decoded buffers, packs them to signed little-endian 24-bit PCM, and writes a finalized WAV through `QSaveFile`. It preserves the full decoded duration and only enforces the RIFF 32-bit container-size limit (not a product/device IR cap). Input is WAV-only.
 
-A focused test fixture and opt-in build target are under `tests/AudioConverter`; enable with `-DPANGAEA_BUILD_AUDIO_CONVERTER_TESTS=ON`. The prototype has not yet been compiled or run on any platform. In particular, Int32 output negotiation, resampling, Qt Multimedia decoder backend/plugin deployment, and Qt 6.7.3/6.12.1 behavior remain to be verified. The legacy SoX converter and all existing call sites remain unchanged until that evidence is available.
+A focused test fixture and opt-in root build target are under `tests/AudioConverter`; enable with `-DPANGAEA_BUILD_AUDIO_CONVERTER_TESTS=ON`. A dedicated GitHub Actions workflow (`.github/workflows/audio-converter-ci.yml`) now configures this test directory as a standalone CMake project and builds/runs it on Ubuntu 22.04 / Qt 6.12.1, Windows Server 2022 / Qt 6.12.1, and macOS 15 Intel / Qt 6.7.3. The workflow selects Qt Multimedia's FFmpeg backend and uploads configure/build/test logs. Its first run is pending; Int32 output negotiation, resampling, and decoder backend behavior are not yet validated. This focused CI deliberately avoids configuring the full application and its still-active SoX build dependencies. Android/iOS runtime validation remains separate. The legacy SoX converter and all existing call sites remain unchanged until the required evidence is available.

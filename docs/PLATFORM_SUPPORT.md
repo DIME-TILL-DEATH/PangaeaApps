@@ -92,6 +92,8 @@ Backend tests are required on all target platforms: macOS, Windows, Linux, Andro
 
 The inspected baseline contains backend Qt Test sources, but root integration was disabled by commented-out CMake lines. Cross-platform test enablement and CI execution are required refactoring work, not a currently validated capability. Any platform-specific test exclusion must be explicit, technically justified, and documented.
 
+A focused GitHub Actions workflow now builds and runs the isolated WAV-to-IR converter test target on Ubuntu 22.04 / Qt 6.12.1, Windows Server 2022 / Qt 6.12.1, and macOS 15 Intel / Qt 6.7.3. It explicitly selects the FFmpeg multimedia backend and uploads configure/build/test logs. This workflow does not configure or package the full Pangaea application, and it does not cover Android/iOS; those platform checks remain separate. The first workflow run is pending, so no CI pass is claimed yet.
+
 ## Validation status
 
 macOS Debug/Release and full distribution validation are owner-confirmed complete on the designated Mac. Windows Debug/Release and installer acceptance are owner-confirmed complete on the designated Windows PC; the revised output-directory layout still requires a focused recheck. Linux and Android acceptance remain open. iOS feature-branch Debug/device and Release/archive/export checks are owner-confirmed; independent IPA verification and post-integration clean-checkout validation on `dev` remain open. Feature-branch acceptance does not replace the required post-integration validation on `dev`. See [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md) for remaining policy and implementation details.
