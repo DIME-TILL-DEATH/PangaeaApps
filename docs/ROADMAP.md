@@ -164,6 +164,8 @@ Do not mark a platform complete based only on a successful compile. Do not claim
 
 **Status:** Active — this is the current priority and must be completed before restarting Task 1 platform clean-checkout acceptance.
 
+**CI evidence (2026-12-18):** The first desktop CI run configured successfully on Windows / Qt 6.12.1, macOS / Qt 6.7.3, and Linux / Qt 6.12.1, but all three builds stopped at the same ambiguous `qBound<qint64>` call in `audioirconverter.cpp:65`. The test executable was not produced and no tests ran. See [run #50266955155](https://github.com/DIME-TILL-DEATH/PangaeaApps/actions/runs/50266955155).
+
 **Goal:** Remove the external/legacy audio-conversion application and its native SoX dependency. Implement conversion inside Pangaea through an application-owned converter class and a dedicated window integrated into the existing application UI.
 
 This is the agreed current work direction; the legacy implementation remains in the source tree until its replacement has been validated. Product decisions: inputs are WAV files only (impulse responses, not general music/audio); converted files are full-length by default with no generic 30,000-byte cap; trimming is device-specific and may happen only after explicit user confirmation. When the connected device has a maximum IR size, offer a trim to that device's limit and preserve the existing explicit confirmation/trim flow. The exact Qt API, 24-bit PCM handling, resampling, threading model, progress reporting, cancellation, error handling, and UI interaction must still be verified.

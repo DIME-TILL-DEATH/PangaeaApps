@@ -9,6 +9,8 @@
 
 ## Current status
 
+- Audio converter desktop CI first run (2026-12-18, run [#50266955155](https://github.com/DIME-TILL-DEATH/PangaeaApps/actions/runs/50266955155)): CMake configuration succeeded on Windows / Qt 6.12.1, macOS / Qt 6.7.3, and Linux / Qt 6.12.1. All three builds then failed at the same `qBound<qint64>` overload ambiguity in `audioirconverter.cpp:65`; tests did not run. The bounds need explicit `qint64` types. CI failure is a compile-time issue, not a test assertion or runtime decoder result.
+
 - Owner-confirmed product targets: macOS, Windows, Linux, Android, and iOS.
 - macOS 11 is required; Qt 6.7.3 compatibility is preferred where small localized code differences suffice.
 - Qt 6.12.1 is the current baseline on platforms other than macOS; mobile Qt versions may be raised to meet store requirements.

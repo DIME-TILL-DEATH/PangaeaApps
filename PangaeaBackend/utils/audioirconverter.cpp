@@ -62,7 +62,7 @@ qint32 toSigned24(qint32 sample)
     const qint64 scaled = wideSample >= 0
         ? (wideSample + 128) / 256
         : -((-wideSample + 128) / 256);
-    return static_cast<qint32>(qBound<qint64>(-8388608, scaled, 8388607));
+    return static_cast<qint32>(qBound<qint64>(qint64(-8388608), scaled, qint64(8388607)));
 }
 } // namespace
 

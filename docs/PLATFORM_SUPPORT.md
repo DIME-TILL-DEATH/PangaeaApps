@@ -102,3 +102,8 @@ macOS Debug/Release and full distribution validation are owner-confirmed complet
 ## Qt Multimedia prototype dependency
 
 The active converter prototype adds `Qt6::Multimedia` to `PangaeaBackend` and uses `QAudioDecoder` for WAV decoding/resampling. This is currently a source/build dependency only: decoder backend availability, runtime plugin/FFmpeg deployment, and the Int32 output format have not yet been validated on any Pangaea target. EgoApp provides owner-confirmed evidence for its related QAudioDecoder path on Qt 6.7.3, but that does not establish Pangaea's requested Int32 format or every platform backend. Keep the legacy SoX path until focused tests pass on Qt 6.7.3 macOS and Qt 6.12.1 Windows/Linux/Android/iOS.
+
+
+## Audio converter CI evidence
+
+The first focused desktop CI run (2026-12-18) configured successfully with Qt 6.12.1 on Windows and Linux and Qt 6.7.3 on macOS. Compilation failed identically on all three platforms because the `qBound<qint64>` call in `PangaeaBackend/utils/audioirconverter.cpp` passed `int` bounds alongside a `qint64` value. No test cases ran; this is not runtime compatibility evidence. [GitHub Actions run #50266955155](https://github.com/DIME-TILL-DEATH/PangaeaApps/actions/runs/50266955155).
