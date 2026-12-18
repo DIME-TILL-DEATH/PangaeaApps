@@ -217,8 +217,7 @@ if(ANDROID OR IOS)
         # Signing identities and provisioning profiles stay in the local
         # Xcode account/keychain. The Team ID is a non-secret local setting.
         if(PANGAEA_IOS_DEVELOPMENT_TEAM)
-            set_property(TARGET ${PROJECT_NAME} PROPERTY
-                XCODE_ATTRIBUTE_DEVELOPMENT_TEAM "${PANGAEA_IOS_DEVELOPMENT_TEAM}")
+            set_property(TARGET ${PROJECT_NAME} PROPERTY                XCODE_ATTRIBUTE_DEVELOPMENT_TEAM "${PANGAEA_IOS_DEVELOPMENT_TEAM}")
         endif()
 
         set(asset_catalog_path "Mobile/ios/Assets.xcassets")
@@ -340,7 +339,7 @@ else()
             MACOSX_BUNDLE_ICON_FILE pangaea.icns
             MACOSX_BUNDLE_GUI_IDENTIFIER "com.amtelectronics.pangaea-desktop"
             MACOSX_BUNDLE_BUNDLE_VERSION "${MY_PRODUCT_NUMBER}.${MY_PRODUCT_VERSION}.${MY_BUILD_NUMBER}"
-            MACOSX_BUNDLE_SHORT_VERSION_STRING "${MY_PRODUCT_NUMBER}.${MY_PRODUCT_VERSION}"
+            MACOSX_BUNDLE_SHORT_VERSION_STRING "${MY_PRODUCT_NUMBER}.${MY_BUILD_NUMBER}"
             MACOSX_BUNDLE TRUE
         )
 
@@ -437,8 +436,7 @@ else()
                 COMMAND codesign --force --deep --sign "${PANGAEA_DEVELOPER_ID_APPLICATION_IDENTITY}"
                     --options runtime --timestamp "${STANDALONE_APP}"
                 COMMAND codesign --force --sign "${PANGAEA_DEVELOPER_ID_APPLICATION_IDENTITY}"
-                    --identifier "com.amtelectronics.irconverter"
-                    --options runtime --timestamp "${STANDALONE_APP}/Contents/MacOS/IrConverter"
+                    --identifier "com.amtelectronics.irconverter"                    --options runtime --timestamp "${STANDALONE_APP}/Contents/MacOS/IrConverter"
                 # Preserve the helper's separately applied signature and entitlements.
                 COMMAND codesign --force --sign "${PANGAEA_DEVELOPER_ID_APPLICATION_IDENTITY}"
                     --options runtime --timestamp "${STANDALONE_APP}"
