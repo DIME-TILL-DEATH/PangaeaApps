@@ -399,6 +399,11 @@ else()
                 VERBATIM COMMENT "Deploying shared Qt dependencies and assembling Pangaea with the IrConverter executable"
             )
             add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+                COMMAND bash "${MAC_DEPLOY_DIR}/verify_bundle_version.sh"
+                    "${RELEASE_APP_PATH}" "${MY_PRODUCT_NUMBER}.${MY_BUILD_NUMBER}" "${PROJECT_VERSION}"
+                VERBATIM COMMENT "Checking macOS app bundle version metadata"
+            )
+            add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
                 COMMAND bash "${MAC_DEPLOY_DIR}/verify_universal_macos.sh" "${RELEASE_APP_PATH}" "${LIPO_EXECUTABLE}"
                 COMMAND bash "${MAC_DEPLOY_DIR}/verify_min_macos.sh" "${RELEASE_APP_PATH}" "11.0"
                 VERBATIM COMMENT "Checking universal architectures and macOS 11 compatibility"
@@ -409,6 +414,8 @@ else()
                 COMMAND "${CMAKE_COMMAND}" -E rm -rf "${MAS_DIR}"
                 COMMAND "${CMAKE_COMMAND}" -E make_directory "${MAS_DIR}"
                 COMMAND ditto "${RELEASE_APP_PATH}" "${MAS_APP}"
+                COMMAND bash "${MAC_DEPLOY_DIR}/verify_bundle_version.sh"
+                    "${MAS_APP}" "${MY_PRODUCT_NUMBER}.${MY_BUILD_NUMBER}" "${PROJECT_VERSION}"
                 COMMAND codesign --force --deep --sign "${PANGAEA_APPSTORE_APPLICATION_IDENTITY}"
                     --entitlements "${MAC_DEPLOY_DIR}/entitlements.xml" "${MAS_APP}"
                 COMMAND codesign --force --sign "${PANGAEA_APPSTORE_APPLICATION_IDENTITY}"
@@ -433,6 +440,8 @@ else()
                 COMMAND "${CMAKE_COMMAND}" -E rm -rf "${STANDALONE_ROOT}"
                 COMMAND "${CMAKE_COMMAND}" -E make_directory "${STANDALONE_ROOT}/Payload"
                 COMMAND ditto "${RELEASE_APP_PATH}" "${STANDALONE_APP}"
+                COMMAND bash "${MAC_DEPLOY_DIR}/verify_bundle_version.sh"
+                    "${STANDALONE_APP}" "${MY_PRODUCT_NUMBER}.${MY_BUILD_NUMBER}" "${PROJECT_VERSION}"
                 COMMAND codesign --force --deep --sign "${PANGAEA_DEVELOPER_ID_APPLICATION_IDENTITY}"
                     --options runtime --timestamp "${STANDALONE_APP}"
                 COMMAND codesign --force --sign "${PANGAEA_DEVELOPER_ID_APPLICATION_IDENTITY}"
