@@ -95,3 +95,8 @@ The inspected baseline contains backend Qt Test sources, but root integration wa
 ## Validation status
 
 macOS Debug/Release and full distribution validation are owner-confirmed complete on the designated Mac. Windows Debug/Release and installer acceptance are owner-confirmed complete on the designated Windows PC; the revised output-directory layout still requires a focused recheck. Linux and Android acceptance remain open. iOS feature-branch Debug/device and Release/archive/export checks are owner-confirmed; independent IPA verification and post-integration clean-checkout validation on `dev` remain open. Feature-branch acceptance does not replace the required post-integration validation on `dev`. See [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md) for remaining policy and implementation details.
+
+
+## Qt Multimedia prototype dependency
+
+The active converter prototype adds `Qt6::Multimedia` to `PangaeaBackend` and uses `QAudioDecoder` for WAV decoding/resampling. This is currently a source/build dependency only: decoder backend availability, runtime plugin/FFmpeg deployment, and the Int32 output format have not yet been validated on any Pangaea target. EgoApp provides owner-confirmed evidence for its related QAudioDecoder path on Qt 6.7.3, but that does not establish Pangaea's requested Int32 format or every platform backend. Keep the legacy SoX path until focused tests pass on Qt 6.7.3 macOS and Qt 6.12.1 Windows/Linux/Android/iOS.
