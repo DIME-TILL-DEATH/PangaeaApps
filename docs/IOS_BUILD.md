@@ -92,7 +92,9 @@ Use a separate Debug build directory and enable the smoke-test launch argument:
 
 ```bash
 "$HOME/Qt/6.12.1/ios/bin/qt-cmake" \
-    -S . -B build/ios-audio-smoke \
+    -S . -B build/ios-audio-smoke -G Xcode \
+    -DCMAKE_OSX_SYSROOT=iphoneos \
+    -DCMAKE_OSX_ARCHITECTURES=arm64 \
     -DPANGAEA_AUDIO_CONVERTER_SMOKE_TEST=ON \
     -DPANGAEA_IOS_DEVELOPMENT_TEAM=YOUR_TEAM_ID
 cmake --build build/ios-audio-smoke --config Debug --parallel
