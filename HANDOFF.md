@@ -2,14 +2,14 @@
 
 > Owner platform and engineering constraints are recorded in `AGENTS.md` and `docs/`. This file describes the current work status and next action.
 
-**Updated:** 2026-12-18  
+**Updated:** 2026-12-20  
 **Integration branch:** `dev`  
 **Active topic branch:** `refactor/in-app-audio-converter`  
 **Latest integration:** iOS clean-build/release support merged by squash PR [#6](https://github.com/DIME-TILL-DEATH/PangaeaApps/pull/6) as `cda3fdcbd1462295f0daaf098930fc717adbc1a6`.
 
 ## Current status
 
-- Audio converter desktop CI first run (2026-12-18, run [#50266955155](https://github.com/DIME-TILL-DEATH/PangaeaApps/actions/runs/50266955155)): CMake configuration succeeded on Windows / Qt 6.12.1, macOS / Qt 6.7.3, and Linux / Qt 6.12.1. All three builds then failed at the same `qBound<qint64>` overload ambiguity in `audioirconverter.cpp:65`; tests did not run. The bounds need explicit `qint64` types. CI failure is a compile-time issue, not a test assertion or runtime decoder result.
+- Audio converter focused CI: the initial run [#50266955155](https://github.com/DIME-TILL-DEATH/PangaeaApps/actions/runs/50266955155) exposed a `qBound<qint64>` compile ambiguity, fixed in commit `3da00ed`. Follow-up run [#50268795535](https://github.com/DIME-TILL-DEATH/PangaeaApps/actions/runs/50268795535) passed on Ubuntu 22.04 / Qt 6.12.1, Windows Server 2022 / Qt 6.12.1, and macOS 15 Intel / Qt 6.7.3. The focused tests cover stereo PCM WAV conversion to mono 48 kHz signed 24-bit WAV and rejection of non-WAV input only; this is not mobile validation or a full-app build.
 
 - Owner-confirmed product targets: macOS, Windows, Linux, Android, and iOS.
 - macOS 11 is required; Qt 6.7.3 compatibility is preferred where small localized code differences suffice.
@@ -95,8 +95,21 @@ The current `Resampler` default is mono/48 kHz/signed 24-bit with a 30,000-byte 
 Unresolved owner decisions and investigations remain tracked in [OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md).
 
 
+## Immediate next action: validate Qt Multimedia on Android and iOS
+
+The owner approved mobile runtime validation as the first blocking gate within Task 2. The current converter cannot replace SoX unless both mobile platforms work; if either platform fails, retain SoX for that platform.
+
+The source now:
+- selects QT_MEDIA_BACKEND=ffmpeg before QGuiApplication on Android and iOS;
+- enables Qt plugin-loader diagnostics in the opt-in --audio-converter-smoke-test mode;
+- generates a temporary stereo 16 kHz/16-bit WAV on the device, runs the production converter, and verifies mono 48 kHz signed 24-bit output and expected duration;
+- embeds iOS FFmpeg frameworks through qt_add_ios_ffmpeg_libraries(), with an iOS-only CMake 3.28+ requirement and required Multimedia usage-description keys in the custom Info.plist;
+- configures the smoke-test launch argument with -DPANGAEA_AUDIO_CONVERTER_SMOKE_TEST=ON (Android deployment settings / generated iOS Xcode scheme).
+
+**No mobile build or physical-device runtime result has been recorded yet.** The next work is to build/install/run the Android Debug smoke package and inspect its FFmpeg plugin load and Release AAB contents, then build/run the iOS Debug smoke app and inspect its embedded/signed FFmpeg frameworks and Release Archive. See [Android build](docs/ANDROID_BUILD.md), [iOS build](docs/IOS_BUILD.md), [platform support](docs/PLATFORM_SUPPORT.md), and the mobile gate in [the roadmap](docs/ROADMAP.md).
+
 ## Current work: Qt WAV-to-IR converter prototype
 
 The active branch is `refactor/in-app-audio-converter`. A first isolated prototype has been added under `PangaeaBackend/utils/audioirconverter.*`: it asks `QAudioDecoder` for mono/48 kHz/Int32 decoded buffers, packs them to signed little-endian 24-bit PCM, and writes a finalized WAV through `QSaveFile`. It preserves the full decoded duration and only enforces the RIFF 32-bit container-size limit (not a product/device IR cap). Input is WAV-only.
 
-A focused test fixture and opt-in root build target are under `tests/AudioConverter`; enable with `-DPANGAEA_BUILD_AUDIO_CONVERTER_TESTS=ON`. A dedicated GitHub Actions workflow (`.github/workflows/audio-converter-ci.yml`) now configures this test directory as a standalone CMake project and builds/runs it on Ubuntu 22.04 / Qt 6.12.1, Windows Server 2022 / Qt 6.12.1, and macOS 15 Intel / Qt 6.7.3. The workflow selects Qt Multimedia's FFmpeg backend and uploads configure/build/test logs. Its first run is pending; Int32 output negotiation, resampling, and decoder backend behavior are not yet validated. This focused CI deliberately avoids configuring the full application and its still-active SoX build dependencies. Android/iOS runtime validation remains separate. The legacy SoX converter and all existing call sites remain unchanged until the required evidence is available.
+A focused test fixture and opt-in root build target are under `tests/AudioConverter`; enable with `-DPANGAEA_BUILD_AUDIO_CONVERTER_TESTS=ON`. A dedicated GitHub Actions workflow (`.github/workflows/audio-converter-ci.yml`) configures this test directory as a standalone CMake project and builds/runs it on Ubuntu 22.04 / Qt 6.12.1, Windows Server 2022 / Qt 6.12.1, and macOS 15 Intel / Qt 6.7.3. The successful run [#50268795535](https://github.com/DIME-TILL-DEATH/PangaeaApps/actions/runs/50268795535) confirms only the isolated desktop test target; it does not validate the full app, mobile packages, physical-device runtime, or actual mobile backend selection. Android/iOS are now the first acceptance gate. The legacy SoX converter and all existing call sites remain unchanged until the required evidence is available.

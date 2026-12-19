@@ -24,6 +24,7 @@
 
 #include "uicore.h"
 #include "uisettings.h"
+#include "audioirconverter.h"
 
 void manageSegFailure(int signalCode);
 
@@ -32,6 +33,18 @@ int main(int argc, char *argv[])
     signal(SIGSEGV, manageSegFailure);
     signal(SIGFPE, manageSegFailure);
     signal(SIGILL, manageSegFailure);
+
+    bool runAudioConverterSmokeTest = false;
+    for (int i = 1; i < argc; ++i) {
+        if (QByteArray(argv[i]) == QByteArrayLiteral("--audio-converter-smoke-test"))
+            runAudioConverterSmokeTest = true;
+    }
+#if defined(Q_OS_ANDROID) || defined(Q_OS_IOS)
+    // setAudioFormat() is required by the converter and unsupported by Qt's legacy native Android backend.
+    qputenv("QT_MEDIA_BACKEND", QByteArrayLiteral("ffmpeg"));
+#endif
+    if (runAudioConverterSmokeTest)
+        qputenv("QT_DEBUG_PLUGINS", QByteArrayLiteral("1"));
 
     QGuiApplication app(argc, argv);
 
@@ -53,6 +66,16 @@ int main(int argc, char *argv[])
     log.setAsMessageHandlerForApp();
 
     qInfo() << "App version: " << app.applicationVersion();
+
+    if (app.arguments().contains(QStringLiteral("--audio-converter-smoke-test"))) {
+        QString report;
+        const bool passed = AudioIrConverter::runSmokeTest(&report);
+        if (passed)
+            qInfo().noquote() << report;
+        else
+            qCritical().noquote() << report;
+        return passed ? 0 : 1;
+    }
 
     Core* core = new Core;
     NetCore* netCore = new NetCore;

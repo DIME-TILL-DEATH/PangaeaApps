@@ -160,6 +160,25 @@ For each platform, record in the relevant documentation:
 
 Do not mark a platform complete based only on a successful compile. Do not claim a package is signed, notarized, installable, or distributable until that property has been checked on the produced artifact.
 
+### Task 2 mobile platform gate — Qt Multimedia runtime validation
+
+**Priority:** first implementation and acceptance gate within Task 2. Do not expand converter coverage, migrate production call sites, or remove SoX until both Android and iOS pass.
+
+The prototype requires QAudioDecoder::setAudioFormat() to obtain mono 48 kHz Int32 buffers. Qt 6.12 documents that this operation is unsupported by the legacy Android backend; Android must run the FFmpeg backend. iOS requires the Qt Online Installer's FFmpeg frameworks to be embedded in the app bundle with qt_add_ios_ffmpeg_libraries() (CMake 3.28+). The application now selects FFmpeg on mobile and provides an opt-in --audio-converter-smoke-test launch path.
+
+- [ ] Android Debug APK builds with PANGAEA_AUDIO_CONVERTER_SMOKE_TEST=ON.
+- [ ] On a physical Android device, plugin-loader logs prove the FFmpeg multimedia plugin is loaded; QAudioDecoder::isSupported() is true.
+- [ ] Android reports actual Int32 / mono / 48 kHz decoded buffers and the smoke test passes, producing mono 48 kHz signed 24-bit PCM WAV with the expected duration.
+- [ ] Android Release AAB contains the FFmpeg multimedia plugin and all required native runtime dependencies for both armeabi-v7a and arm64-v8a; inspect the package rather than relying on CMake target linkage.
+- [ ] iOS Debug configures with CMake 3.28+, and the Qt FFmpeg embedding helper is available and executes.
+- [ ] The iOS .app embeds the FFmpeg frameworks; embedded code and the outer application are signed correctly.
+- [ ] On a physical iPhone/iPad, plugin-loader logs prove the FFmpeg multimedia plugin is loaded; QAudioDecoder::isSupported() is true.
+- [ ] iOS reports actual Int32 / mono / 48 kHz decoded buffers and the smoke test passes with the same output format/duration checks.
+- [ ] iOS Release Archive/export retains the FFmpeg frameworks and valid signatures.
+- [ ] Record device model, OS version, Qt/CMake/Xcode versions, plugin-loader evidence, actual buffer format, smoke-test output, and package inspection in the platform guides and handoff.
+
+**Decision:** if either mobile platform cannot use this backend reliably, keep SoX for that platform. Do not proceed to full call-site migration or legacy dependency removal until the owner has reviewed the evidence from both devices.
+
 ## Task 2 — Replace the legacy audio converter stack with an in-app Qt converter
 
 **Status:** Active — this is the current priority and must be completed before restarting Task 1 platform clean-checkout acceptance.

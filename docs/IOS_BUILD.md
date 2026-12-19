@@ -10,8 +10,8 @@ A successful build is not proof that the app launches on a device or that an exp
 - Xcode with the iOS platform and Command Line Tools installed. Check compatibility with Qt 6.12.1 before upgrading Xcode.
 - Qt 6.12.1 **macOS host tools** and **iOS** components, installed through Qt Online Installer.
 - Qt Creator with CMake support, preferably the version supplied/recommended with the Qt installation.
-- CMake 3.21.1 or newer.
-- Tracked iOS SoX archive: `sox_lib/lib.ios/libsox.a`. It remains a legacy link dependency until the planned converter replacement.
+- CMake 3.28 or newer for this Qt Multimedia integration. The general project minimum remains 3.21.1 on other platforms; Qt 6.12's qt_add_ios_ffmpeg_libraries() requires 3.28+.
+- Tracked iOS SoX archive: `sox_lib/lib.ios/libsox.a`. It remains a legacy link dependency until the planned converter replacement. Do not remove it until the Qt Multimedia smoke test and package checks pass on a physical device.
 - Apple Developer account access and local signing assets for physical-device deployment and App Store distribution. Certificates, private keys, provisioning profiles, and passwords must remain in the local Keychain/Xcode account.
 
 Check the toolchain:
@@ -83,6 +83,32 @@ After changing the generator, SDK, architecture, or Qt kit, use a **new/empty bu
 6. Verify startup, the main mobile UI, BLE permission prompts, file access, and required development workflows.
 
 You do not need to open the Xcode project manually during the normal edit/build/run/debug cycle. If deployment or signing fails, inspect device pairing and signing state in Xcode's Devices and Accounts screens.
+
+## Qt Multimedia FFmpeg deployment and on-device smoke test
+
+Qt 6.12's iOS FFmpeg binaries from the Qt Online Installer must be embedded into the application bundle. The frontend calls qt_add_ios_ffmpeg_libraries(\${PROJECT_NAME}) on the application executable. This command requires CMake 3.28 or newer, embeds the FFmpeg frameworks, configures their runtime search path, and enables code signing on copy. Configuration fails if the selected Qt package does not expose the helper. The custom Info.plist also includes the camera and microphone usage-description keys required by Qt Multimedia on iOS; the converter itself does not record microphone input or use the camera.
+
+Use a separate Debug build directory and enable the smoke-test launch argument:
+
+```bash
+"$HOME/Qt/6.12.1/ios/bin/qt-cmake" \
+    -S . -B build/ios-audio-smoke \
+    -DPANGAEA_AUDIO_CONVERTER_SMOKE_TEST=ON \
+    -DPANGAEA_IOS_DEVELOPMENT_TEAM=YOUR_TEAM_ID
+cmake --build build/ios-audio-smoke --config Debug --parallel
+```
+
+The option adds --audio-converter-smoke-test to the generated Xcode scheme. Deploy and run the app on a physical iPhone/iPad from Qt Creator or Xcode. The app creates a short stereo 16 kHz/16-bit WAV in its sandbox, runs the same AudioIrConverter implementation used by the application, validates mono 48 kHz/signed 24-bit output and duration, logs the actual decoded buffer format, and exits with status 0/1.
+
+The smoke-test launch enables QT_DEBUG_PLUGINS=1; inspect the Qt Creator application output for the FFmpeg multimedia plugin being loaded. Acceptance requires:
+- the FFmpeg framework(s) are present under the built .app/Frameworks directory and included in the signed app bundle;
+- Xcode signs the embedded frameworks and the final app signature verifies;
+- QAudioDecoder::isSupported() is true;
+- the actual decoded buffer is Int32, mono, and 48 kHz;
+- the log reports QT_MEDIA_BACKEND=ffmpeg and AUDIO CONVERTER SMOKE TEST PASSED;
+- the app exits normally after the test.
+
+Build the normal Release Archive as a separate check after Debug. Inspect the exported app/IPA to confirm the FFmpeg frameworks remain embedded and signed. A successful CMake configure or linker run alone is not mobile runtime acceptance. Keep SoX until the physical-device smoke test and Release bundle audit both pass.
 
 ## iOS Simulator status
 
