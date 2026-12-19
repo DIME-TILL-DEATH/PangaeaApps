@@ -105,11 +105,10 @@ bool AudioIrConverter::convertWav(const QString &sourcePath,
     outputFormat.setChannelCount(kChannels);
     outputFormat.setSampleFormat(QAudioFormat::Int32);
 
+    QAudioDecoder decoder;
     qInfo() << "AudioIrConverter: QT_MEDIA_BACKEND="
             << qEnvironmentVariable("QT_MEDIA_BACKEND", QStringLiteral("<default>"))
-            << "QAudioDecoder::isSupported()=" << QAudioDecoder::isSupported();
-
-    QAudioDecoder decoder;
+            << "QAudioDecoder::isSupported()=" << decoder.isSupported();
     decoder.setAudioFormat(outputFormat);
 
     QEventLoop eventLoop;
@@ -244,7 +243,8 @@ bool AudioIrConverter::runSmokeTest(QString *report)
                                                    QStringLiteral("<default>"));
 #endif
 
-    if (!QAudioDecoder::isSupported())
+    QAudioDecoder supportProbe;
+    if (!supportProbe.isSupported())
         return fail(QStringLiteral("QAudioDecoder reports that decoding is unsupported"));
 
     QTemporaryDir directory;
