@@ -9,6 +9,9 @@ deploy_linux/artifacts/*
 # Generated Windows installer output; CMake recreates this directory.
 deploy_windows/artifacts/*
 
+# Generated iOS App Store IPA output; the release script recreates this directory.
+deploy_ios/artifacts/*
+
 # Legacy Windows staging files from the previous deploy_windows/release layout.
 deploy_windows/release/*
 deploy_windows/installer_script.iss

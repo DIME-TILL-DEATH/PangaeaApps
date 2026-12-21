@@ -50,7 +50,7 @@ The root CMake configuration establishes `CMAKE_OSX_DEPLOYMENT_TARGET=11.0` and 
 
 The App Store bundle is signed with Apple Distribution and its installer with 3rd Party Mac Developer Installer. The Standalone bundle is signed with Developer ID Application, Hardened Runtime, and secure timestamps; its installer is signed with Developer ID Installer. The build verifies app and package signatures.
 
-Owner-reported validation (2026-12-16): the complete macOS acceptance flow is confirmed successful on the designated Apple Silicon Mac. This includes Debug build and launch, Release build, universal `arm64;x86_64` and macOS 11 compatibility checks, App Store and Developer ID Standalone package creation, signing verification, Standalone notarization with Apple's `Accepted` result, stapling, package/Gatekeeper checks, installation, and runtime verification. The Qt 6.7.3 icon workaround explicitly copies `pangaea.icns` into `Contents/Resources` in both Debug and Release bundles. The desktop application version is `1.1.2612`; mobile versioning is unchanged.
+Owner-reported validation (2026-12-16): the complete macOS acceptance flow is confirmed successful on the designated Apple Silicon Mac. This includes Debug build and launch, Release build, universal `arm64;x86_64` and macOS 11 compatibility checks, App Store and Developer ID Standalone package creation, signing verification, Standalone notarization with Apple's `Accepted` result, stapling, package/Gatekeeper checks, installation, and runtime verification. The Qt 6.7.3 icon workaround explicitly copies `pangaea.icns` into `Contents/Resources` in both Debug and Release bundles. The current desktop application version is `1.1.2613`; mobile versioning is independent. The preceding owner-reported macOS acceptance run used `1.1.2612`; the updated version and current App Store signing correction require a fresh Release validation.
 
 ### Windows
 
@@ -76,13 +76,17 @@ The owner reports successful Debug and Release builds from Qt Creator on Windows
 
 ### iOS
 
+Android and iOS share the mobile version `1.2.15`. The iOS App Store bundle metadata is `CFBundleVersion=1.2.15` and `CFBundleShortVersionString=2.15`.
+
 Qt Creator is the primary IDE for CMake configuration, Debug/Release builds, deployment, and C++ debugging. Apple's Xcode toolchain and iOS SDK remain mandatory; Qt Creator invokes Xcode tooling for device deployment. The CMake configuration requires the Xcode generator and the current legacy converter stack links a platform-specific SoX archive. CMake selects the archive by SDK but does not validate its existence or architecture at configure time. The minimum deployment target is supplied by the selected Qt iOS toolchain rather than pinned by the project. Root CMake identifies an iOS SDK from `CMAKE_OSX_SYSROOT` before `project()`, then propagates the Qt-provided deployment target to generated Xcode targets after the toolchain initializes.
 
-Owner-reported feature-branch validation (2026-12-17) with Qt 6.12.1, Xcode 27.2 (27B52), and iOS SDK 27.2: CMake configuration, Debug build, local signing, physical-device deployment and launch, Release compilation, Xcode Archive, and App Store IPA export succeeded. Independent IPA verification with `deploy_ios/verify_ipa.sh` is intentionally deferred; App Store Connect upload/processing has not been performed. Clean-checkout validation from integrated `dev` remains pending.
+Owner-reported feature-branch validation (2026-12-17) with Qt 6.12.1, Xcode 27.2 (27B52), and iOS SDK 27.2: CMake configuration, Debug build, local signing, physical-device deployment and launch, Release compilation, Xcode Archive, and App Store IPA export succeeded. The previously exported IPA has not been independently verified; the new one-command release automation is source-level only and still needs owner-side execution. App Store Connect upload/processing has not been performed. Clean-checkout validation from integrated `dev` remains pending.
 
 Task 1 iOS acceptance targets a physical iPhone/iPad. Simulator support is deliberately deferred; do not create a separate SoX Simulator build as part of the current clean-checkout build task. After all five platform build tasks are complete, the roadmap schedules replacement of SoX and the external converter components with an in-app Qt-based converter. Reassess Simulator support as part of that work.
 
-The Release handoff uses a signed Xcode Archive and `deploy_ios/export_ipa.sh`, which exports and verifies the App Store IPA. `deploy_ios/verify_ipa.sh` can verify an existing IPA independently. Manual App Store Connect upload remains outside the build task. See [iOS build and release](IOS_BUILD.md).### Reproducible macOS configure/build commands
+The iOS application target's CMake `POST_BUILD` hook runs for the actual Xcode `Release` configuration, so the ordinary Qt Creator Release build creates a signed Xcode Archive, exports the App Store IPA, and verifies its structure, architecture, Team ID, and signature. Debug builds do not run the distribution pipeline. A packaging failure fails the Release build. `deploy_ios/release_ipa.sh` implements the pipeline and `deploy_ios/verify_ipa.sh` remains an independent diagnostic. App Store Connect upload and processing remain manual. The integrated hook is not yet owner-validated on macOS. See [iOS build and release](IOS_BUILD.md).
+
+### Reproducible macOS configure/build commands
 
 Prerequisites, clean Debug/Release commands, package outputs, signing identities, and manual notarization are documented in [macOS build and release](macOS_BUILD.md). The guide describes the configured workflow; record actual build/runtime/package evidence separately after execution on the designated Mac.
 

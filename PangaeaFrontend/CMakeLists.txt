@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.21.1)
 
 set(MY_PRODUCT_NUMBER 1)
 set(MY_PRODUCT_VERSION 1)
-set(MY_BUILD_NUMBER 2612)
+set(MY_BUILD_NUMBER 2613)
 
 set(MOBILE_VERSION_MAJOR 1)
 set(MOBILE_VERSION_MINOR 2)
@@ -37,7 +37,7 @@ if(ANDROID)
     )
     FetchContent_MakeAvailable(android_openssl)
     include(${android_openssl_SOURCE_DIR}/android_openssl.cmake)
-elseif(IOS)    
+elseif(IOS)
     project(Pangaea-mobile VERSION ${MOBILE_VERSION_MAJOR}.${MOBILE_VERSION_MINOR}.${MOBILE_VERSION_BUILD} LANGUAGES CXX)
 
     set(QML_START_PAGE "Mobile/qml/Main.qml")
@@ -199,11 +199,21 @@ if(ANDROID OR IOS)
 
     if(IOS)
         set(PANGAEA_IOS_DEVELOPMENT_TEAM "" CACHE STRING
-            "Apple Developer Team ID used for local iOS code signing")
+            "Optional Apple Developer Team ID override for local iOS code signing")
+
+        # Qt Creator commonly configures signing through CMake's standard
+        # Xcode attribute. Reuse it for the release pipeline instead of asking
+        # the developer to enter the same Team ID a second time.
+        set(_PANGAEA_IOS_EFFECTIVE_TEAM "${PANGAEA_IOS_DEVELOPMENT_TEAM}")
+        if(NOT _PANGAEA_IOS_EFFECTIVE_TEAM
+           AND CMAKE_XCODE_ATTRIBUTE_DEVELOPMENT_TEAM)
+            set(_PANGAEA_IOS_EFFECTIVE_TEAM
+                "${CMAKE_XCODE_ATTRIBUTE_DEVELOPMENT_TEAM}")
+        endif()
 
         set_target_properties(${PROJECT_NAME} PROPERTIES
             MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
-            MACOSX_BUNDLE_SHORT_VERSION_STRING "${MOBILE_VERSION_MAJOR}.${MOBILE_VERSION_MINOR}"
+            MACOSX_BUNDLE_SHORT_VERSION_STRING "${MOBILE_VERSION_MINOR}.${MOBILE_VERSION_BUILD}"
             MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/Mobile/ios/Info.plist"
             QT_IOS_LAUNCH_SCREEN "${CMAKE_CURRENT_SOURCE_DIR}/Mobile/ios/LaunchScreen.storyboard"
             XCODE_ATTRIBUTE_ASSETCATALOG_COMPILER_APPICON_NAME AppIcon
@@ -216,9 +226,9 @@ if(ANDROID OR IOS)
 
         # Signing identities and provisioning profiles stay in the local
         # Xcode account/keychain. The Team ID is a non-secret local setting.
-        if(PANGAEA_IOS_DEVELOPMENT_TEAM)
+        if(_PANGAEA_IOS_EFFECTIVE_TEAM)
             set_property(TARGET ${PROJECT_NAME} PROPERTY
-                XCODE_ATTRIBUTE_DEVELOPMENT_TEAM "${PANGAEA_IOS_DEVELOPMENT_TEAM}")
+                XCODE_ATTRIBUTE_DEVELOPMENT_TEAM "${_PANGAEA_IOS_EFFECTIVE_TEAM}")
         endif()
 
         set(asset_catalog_path "Mobile/ios/Assets.xcassets")
@@ -234,6 +244,22 @@ if(ANDROID OR IOS)
             FILES
 
                 Mobile/ios/Assets.xcassets
+        )
+
+        # A normal Qt Creator Release build must also produce the distributable IPA.
+        # The post-build helper is a no-op for Debug and guards the nested Xcode
+        # archive build to prevent recursively starting another archive.
+        find_program(PANGAEA_IOS_BASH_EXECUTABLE NAMES bash REQUIRED)
+        add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+            COMMAND "${CMAKE_COMMAND}"
+                "-DPANGAEA_IOS_CONFIGURATION=$<CONFIG>"
+                "-DPANGAEA_IOS_BUILD_DIR=${CMAKE_BINARY_DIR}"
+                "-DPANGAEA_IOS_SOURCE_ROOT=${CMAKE_SOURCE_DIR}"
+                "-DPANGAEA_IOS_TEAM_ID=${_PANGAEA_IOS_EFFECTIVE_TEAM}"
+                "-DPANGAEA_IOS_BASH=${PANGAEA_IOS_BASH_EXECUTABLE}"
+                "-DPANGAEA_IOS_RELEASE_SCRIPT=${CMAKE_SOURCE_DIR}/deploy_ios/release_ipa.sh"
+                -P "${CMAKE_SOURCE_DIR}/deploy_ios/release_ipa_post_build.cmake"
+            VERBATIM
         )
     endif()
 else()
@@ -340,7 +366,7 @@ else()
             MACOSX_BUNDLE_ICON_FILE pangaea.icns
             MACOSX_BUNDLE_GUI_IDENTIFIER "com.amtelectronics.pangaea-desktop"
             MACOSX_BUNDLE_BUNDLE_VERSION "${MY_PRODUCT_NUMBER}.${MY_PRODUCT_VERSION}.${MY_BUILD_NUMBER}"
-            MACOSX_BUNDLE_SHORT_VERSION_STRING "${MY_PRODUCT_NUMBER}.${MY_PRODUCT_VERSION}"
+            MACOSX_BUNDLE_SHORT_VERSION_STRING "${MY_PRODUCT_NUMBER}.${MY_BUILD_NUMBER}"
             MACOSX_BUNDLE TRUE
         )
 
@@ -400,6 +426,11 @@ else()
                 VERBATIM COMMENT "Deploying shared Qt dependencies and assembling Pangaea with the IrConverter executable"
             )
             add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+                COMMAND bash "${MAC_DEPLOY_DIR}/verify_bundle_version.sh"
+                    "${RELEASE_APP_PATH}" "${MY_PRODUCT_NUMBER}.${MY_BUILD_NUMBER}" "${PROJECT_VERSION}"
+                VERBATIM COMMENT "Checking macOS app bundle version metadata"
+            )
+            add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
                 COMMAND bash "${MAC_DEPLOY_DIR}/verify_universal_macos.sh" "${RELEASE_APP_PATH}" "${LIPO_EXECUTABLE}"
                 COMMAND bash "${MAC_DEPLOY_DIR}/verify_min_macos.sh" "${RELEASE_APP_PATH}" "11.0"
                 VERBATIM COMMENT "Checking universal architectures and macOS 11 compatibility"
@@ -410,15 +441,12 @@ else()
                 COMMAND "${CMAKE_COMMAND}" -E rm -rf "${MAS_DIR}"
                 COMMAND "${CMAKE_COMMAND}" -E make_directory "${MAS_DIR}"
                 COMMAND ditto "${RELEASE_APP_PATH}" "${MAS_APP}"
-                COMMAND codesign --force --deep --sign "${PANGAEA_APPSTORE_APPLICATION_IDENTITY}"
-                    --entitlements "${MAC_DEPLOY_DIR}/entitlements.xml" "${MAS_APP}"
-                COMMAND codesign --force --sign "${PANGAEA_APPSTORE_APPLICATION_IDENTITY}"
-                    --identifier "com.amtelectronics.irconverter"
-                    --entitlements "${MAC_DEPLOY_DIR}/entitlements_converter.xml" "${MAS_APP}/Contents/MacOS/IrConverter"
-                # Re-sign only the outer bundle; --deep here would overwrite IrConverter's
-                # dedicated App Store child-process entitlements.
-                COMMAND codesign --force --sign "${PANGAEA_APPSTORE_APPLICATION_IDENTITY}"
-                    --entitlements "${MAC_DEPLOY_DIR}/entitlements.xml" "${MAS_APP}"
+                COMMAND bash "${MAC_DEPLOY_DIR}/verify_bundle_version.sh"
+                    "${MAS_APP}" "${MY_PRODUCT_NUMBER}.${MY_BUILD_NUMBER}" "${PROJECT_VERSION}"
+                COMMAND bash "${MAC_DEPLOY_DIR}/sign_appstore_bundle.sh" "${MAS_APP}"
+                    "${PANGAEA_APPSTORE_APPLICATION_IDENTITY}"
+                    "${MAC_DEPLOY_DIR}/entitlements.xml"
+                    "${MAC_DEPLOY_DIR}/entitlements_converter.xml"
                 COMMAND codesign --verify --deep --strict "${MAS_APP}"
                 COMMAND bash "${MAC_DEPLOY_DIR}/check_signing.sh" "${MAS_APP}" appstore
                 COMMAND productbuild --sign "${PANGAEA_APPSTORE_INSTALLER_IDENTITY}" --component "${MAS_APP}" /Applications "${MAS_PKG}"
@@ -434,6 +462,8 @@ else()
                 COMMAND "${CMAKE_COMMAND}" -E rm -rf "${STANDALONE_ROOT}"
                 COMMAND "${CMAKE_COMMAND}" -E make_directory "${STANDALONE_ROOT}/Payload"
                 COMMAND ditto "${RELEASE_APP_PATH}" "${STANDALONE_APP}"
+                COMMAND bash "${MAC_DEPLOY_DIR}/verify_bundle_version.sh"
+                    "${STANDALONE_APP}" "${MY_PRODUCT_NUMBER}.${MY_BUILD_NUMBER}" "${PROJECT_VERSION}"
                 COMMAND codesign --force --deep --sign "${PANGAEA_DEVELOPER_ID_APPLICATION_IDENTITY}"
                     --options runtime --timestamp "${STANDALONE_APP}"
                 COMMAND codesign --force --sign "${PANGAEA_DEVELOPER_ID_APPLICATION_IDENTITY}"
