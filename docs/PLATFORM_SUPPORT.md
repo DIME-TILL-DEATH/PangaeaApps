@@ -82,7 +82,7 @@ Owner-reported feature-branch validation (2026-12-17) with Qt 6.12.1, Xcode 27.2
 
 Task 1 iOS acceptance targets a physical iPhone/iPad. Simulator support is deliberately deferred; do not create a separate SoX Simulator build as part of the current clean-checkout build task. After all five platform build tasks are complete, the roadmap schedules replacement of SoX and the external converter components with an in-app Qt-based converter. Reassess Simulator support as part of that work.
 
-The Release handoff uses a signed Xcode Archive and `deploy_ios/export_ipa.sh`, which exports and verifies the App Store IPA. `deploy_ios/verify_ipa.sh` can verify an existing IPA independently. Manual App Store Connect upload remains outside the build task. See [iOS build and release](IOS_BUILD.md).### Reproducible macOS configure/build commands
+The Release handoff uses `deploy_ios/release_ipa.sh` to build a signed Xcode Archive, export the App Store IPA, and verify its structure, architecture, Team ID, and signature in one invocation. `deploy_ios/verify_ipa.sh` remains an independent diagnostic. App Store Connect upload and processing remain manual. See [iOS build and release](IOS_BUILD.md).### Reproducible macOS configure/build commands
 
 Prerequisites, clean Debug/Release commands, package outputs, signing identities, and manual notarization are documented in [macOS build and release](macOS_BUILD.md). The guide describes the configured workflow; record actual build/runtime/package evidence separately after execution on the designated Mac.
 
