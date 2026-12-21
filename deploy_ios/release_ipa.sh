@@ -3,7 +3,7 @@ set -euo pipefail
 
 usage() {
     echo "Usage: $0 <configured-ios-build-directory> [TEAM_ID] [output-directory]" >&2
-    echo "TEAM_ID may also be set as PANGAEA_IOS_DEVELOPMENT_TEAM." >&2
+    echo "TEAM_ID may also be set as PANGAEA_IOS_DEVELOPMENT_TEAM or CMAKE_XCODE_ATTRIBUTE_DEVELOPMENT_TEAM in CMake." >&2
     exit 2
 }
 
@@ -24,12 +24,17 @@ BUILD_DIR="$(cd "$BUILD_DIR" && pwd)"
 if [[ -z "$TEAM_ID" ]]; then
     CACHE_FILE="$BUILD_DIR/CMakeCache.txt"
     if [[ -f "$CACHE_FILE" ]]; then
-        TEAM_ID="$(sed -n 's/^PANGAEA_IOS_DEVELOPMENT_TEAM:STRING=//p' "$CACHE_FILE" | tail -n 1)"
+        # Prefer the dedicated project setting, but also honor CMake's standard
+        # Xcode attribute used by Qt Creator for signing configuration.
+        TEAM_ID="$(sed -n \
+            -e 's/^PANGAEA_IOS_DEVELOPMENT_TEAM:[^=]*=//p' \
+            -e 's/^CMAKE_XCODE_ATTRIBUTE_DEVELOPMENT_TEAM:[^=]*=//p' \
+            "$CACHE_FILE" | tail -n 1)"
     fi
 fi
 if [[ -z "$TEAM_ID" || ! "$TEAM_ID" =~ ^[A-Z0-9]{10}$ ]]; then
     echo "ERROR: A valid 10-character Apple Developer Team ID is required." >&2
-    echo "Pass it as argument 2, set PANGAEA_IOS_DEVELOPMENT_TEAM, or configure the CMake cache." >&2
+    echo "Set CMAKE_XCODE_ATTRIBUTE_DEVELOPMENT_TEAM in Qt Creator, or use PANGAEA_IOS_DEVELOPMENT_TEAM." >&2
     exit 2
 fi
 

@@ -66,10 +66,10 @@ This is normally a one-time operation per Mac/account/device. Qt Creator can sub
 ```text
 -DCMAKE_OSX_SYSROOT=iphoneos
 -DCMAKE_OSX_ARCHITECTURES=arm64
--DPANGAEA_IOS_DEVELOPMENT_TEAM=YOUR_TEAM_ID
+-DCMAKE_XCODE_ATTRIBUTE_DEVELOPMENT_TEAM:STRING=YOUR_TEAM_ID
 ```
 
-The Team ID is not a secret. It is optional for compile-only work, but physical-device deployment requires valid development signing. The project enables automatic signing and applies this Team ID when `PANGAEA_IOS_DEVELOPMENT_TEAM` is set.
+The Team ID is not a secret. It is optional for compile-only work, but physical-device deployment requires valid development signing. Use CMake's standard `CMAKE_XCODE_ATTRIBUTE_DEVELOPMENT_TEAM` setting; Qt Creator's existing Xcode signing value is reused by both the app target and the automatic IPA pipeline. The older project-specific `PANGAEA_IOS_DEVELOPMENT_TEAM` setting remains supported as an optional override, but must not be configured separately when the standard Xcode attribute is already set.
 
 After changing the generator, SDK, architecture, or Qt kit, use a **new/empty build directory**. Do not reuse a build tree between device and Simulator SDKs.
 
@@ -110,7 +110,7 @@ The hook is deliberately attached to the application build itself: Debug remains
 
 The CMake hook uses the generated Xcode configuration (`$<CONFIG>`), not `CMAKE_BUILD_TYPE`, because Xcode is a multi-configuration generator. The archive command uses a separate DerivedData directory and an environment guard so its nested Xcode build does not recursively launch another archive/export operation.
 
-The Team ID is read from the build directory's `CMakeCache.txt`; certificates, private keys, and provisioning profiles remain in the local Keychain/Xcode account. The archive is kept in the build directory as `Pangaea-mobile.xcarchive`. The final IPA is written to `deploy_ios/artifacts/`, ready for Transporter.
+The Team ID is taken from `CMAKE_XCODE_ATTRIBUTE_DEVELOPMENT_TEAM` (the standard Xcode attribute configured by Qt Creator). For compatibility, `PANGAEA_IOS_DEVELOPMENT_TEAM` is also accepted and takes precedence when explicitly set. The release script reads either value from the build directory's `CMakeCache.txt`; certificates, private keys, and provisioning profiles remain in the local Keychain/Xcode account. The archive is kept in the build directory as `Pangaea-mobile.xcarchive`. The final IPA is written to `deploy_ios/artifacts/`, ready for Transporter.
 
 `deploy_ios/release_ipa.sh` is the implementation invoked by the CMake Release hook. `deploy_ios/verify_ipa.sh` remains available as an independent diagnostic. App Store Connect upload, processing, metadata, compliance answers, and submission remain separate store operations; the generated IPA can be uploaded with Transporter.
 

@@ -199,7 +199,17 @@ if(ANDROID OR IOS)
 
     if(IOS)
         set(PANGAEA_IOS_DEVELOPMENT_TEAM "" CACHE STRING
-            "Apple Developer Team ID used for local iOS code signing")
+            "Optional Apple Developer Team ID override for local iOS code signing")
+
+        # Qt Creator commonly configures signing through CMake's standard
+        # Xcode attribute. Reuse it for the release pipeline instead of asking
+        # the developer to enter the same Team ID a second time.
+        set(_PANGAEA_IOS_EFFECTIVE_TEAM "${PANGAEA_IOS_DEVELOPMENT_TEAM}")
+        if(NOT _PANGAEA_IOS_EFFECTIVE_TEAM
+           AND CMAKE_XCODE_ATTRIBUTE_DEVELOPMENT_TEAM)
+            set(_PANGAEA_IOS_EFFECTIVE_TEAM
+                "${CMAKE_XCODE_ATTRIBUTE_DEVELOPMENT_TEAM}")
+        endif()
 
         set_target_properties(${PROJECT_NAME} PROPERTIES
             MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
@@ -216,9 +226,9 @@ if(ANDROID OR IOS)
 
         # Signing identities and provisioning profiles stay in the local
         # Xcode account/keychain. The Team ID is a non-secret local setting.
-        if(PANGAEA_IOS_DEVELOPMENT_TEAM)
+        if(_PANGAEA_IOS_EFFECTIVE_TEAM)
             set_property(TARGET ${PROJECT_NAME} PROPERTY
-                XCODE_ATTRIBUTE_DEVELOPMENT_TEAM "${PANGAEA_IOS_DEVELOPMENT_TEAM}")
+                XCODE_ATTRIBUTE_DEVELOPMENT_TEAM "${_PANGAEA_IOS_EFFECTIVE_TEAM}")
         endif()
 
         set(asset_catalog_path "Mobile/ios/Assets.xcassets")
@@ -245,7 +255,7 @@ if(ANDROID OR IOS)
                 "-DPANGAEA_IOS_CONFIGURATION=$<CONFIG>"
                 "-DPANGAEA_IOS_BUILD_DIR=${CMAKE_BINARY_DIR}"
                 "-DPANGAEA_IOS_SOURCE_ROOT=${CMAKE_SOURCE_DIR}"
-                "-DPANGAEA_IOS_TEAM_ID=${PANGAEA_IOS_DEVELOPMENT_TEAM}"
+                "-DPANGAEA_IOS_TEAM_ID=${_PANGAEA_IOS_EFFECTIVE_TEAM}"
                 "-DPANGAEA_IOS_BASH=${PANGAEA_IOS_BASH_EXECUTABLE}"
                 "-DPANGAEA_IOS_RELEASE_SCRIPT=${CMAKE_SOURCE_DIR}/deploy_ios/release_ipa.sh"
                 -P "${CMAKE_SOURCE_DIR}/deploy_ios/release_ipa_post_build.cmake"
