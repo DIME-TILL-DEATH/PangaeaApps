@@ -2,7 +2,7 @@
 
 > Owner platform and engineering constraints are recorded in `AGENTS.md` and `docs/`. This file describes the current work status and next action.
 
-**Updated:** 2026-12-20  
+**Updated:** 2026-12-21  
 **Integration branch:** `dev`  
 **Active topic branch:** `refactor/in-app-audio-converter`  
 **Latest integration:** iOS clean-build/release support merged by squash PR [#6](https://github.com/DIME-TILL-DEATH/PangaeaApps/pull/6) as `cda3fdcbd1462295f0daaf098930fc717adbc1a6`.
@@ -106,6 +106,31 @@ The source now:
 - embeds iOS FFmpeg frameworks through qt_add_ios_ffmpeg_libraries(), with an iOS-only CMake 3.28+ requirement and required Multimedia usage-description keys in the custom Info.plist.
 
 The owner-provided Android log confirms that the FFmpeg multimedia plugin and its native libraries load on the physical device, but it contains no converter smoke-test output and the application continued through normal startup. The smoke scenario has now been made unconditional for mobile builds, removing the CMake option and launch-argument dependency. **The updated Android build and the iOS physical-device smoke test are not yet validated.** Next, rebuild/install/run Android Debug and inspect its output, then perform the iOS Debug device test and inspect embedded/signed FFmpeg frameworks and the Release Archive. See [Android build](docs/ANDROID_BUILD.md), [iOS build](docs/IOS_BUILD.md), [platform support](docs/PLATFORM_SUPPORT.md), and the mobile gate in [the roadmap](docs/ROADMAP.md).
+
+## Latest mobile validation and next migration plan (2026-12-21)
+
+The owner has now confirmed successful converter smoke tests on physical Android and iOS devices:
+
+- **Android:** FFmpeg backend initialized; `QAudioDecoder::isSupported() == true`; decoded buffers were 48 kHz mono Int32; stereo 16 kHz/16-bit WAV converted successfully to mono 48 kHz signed 24-bit PCM WAV. The smoke test passed. A SIGBUS occurred after `main() returned 0`; the owner explicitly deferred this separate shutdown/lifecycle issue for later application-lifecycle refactoring. Do not treat it as a converter failure or claim it is fixed.
+- **iOS:** physical iPad log confirms FFmpeg 9.0.2, supported QAudioDecoder, actual 48 kHz mono Int32 decoded buffers, and successful conversion to mono 48 kHz signed 24-bit PCM WAV (4,752 output frames; 14,300 output bytes). The smoke test passed. Static-build messages about ignored dynamic plugins do not contradict the successful FFmpeg decode.
+
+Both mobile runtime gates have passed on the tested device configurations. This does not prove every OS version/device. **The next action is to wait for the owner's physical Android 10 smoke-test result, planned for 2026-12-22.** Record that result before beginning the migration. A pass establishes Android 10 on that tested device/configuration; distinguish the declared support range from individually runtime-tested versions.
+
+### Execution plan after Android 10 test
+
+Proceed with one coherent migration change set, not many tiny commits:
+
+1. Re-read `AGENTS.md`, `docs/ROADMAP.md`, relevant platform build/deployment guides, and inspect the current branch head/worktree. Re-audit all legacy converter references and temporary smoke-test artifacts against the live tree.
+2. Migrate every call site to `AudioIrConverter`: desktop batch conversion and automatic WAV conversion before upload on desktop/mobile, including device-specific paths. Preserve WAV-only input, mono/48 kHz/signed-24-bit output, full-duration default, and trimming only after explicit user consent. Remove generic 30 KB/32 KB caps; retain only verified device-specific limits and the existing confirmation flow. Ensure errors propagate and temporary files have safe unique lifetimes/names.
+3. Remove the obsolete stack completely: `WavConverterLib`/SoX, `WavConverterShell`, standalone `IrConverter`, obsolete headers/sources/targets, frontend/backend/test links, SoX binaries/archives, runtime deployment, packaging/signing references, installer shortcuts, and related CMake/configuration. Audit Windows/Inno Setup, Linux/CQtDeployer, macOS signing/deployment, Android ABIs, and iOS device archives.
+4. Remove the temporary mobile smoke-test mechanism completely: invocation and test-only code, temporary build/configuration or platform settings, and temporary-only docs. Leave no dormant switches, launch arguments, manifest/Xcode scheme settings, resources, scripts, or explanatory documentation. Preserve the reusable converter and appropriate permanent automated tests.
+5. Update documentation in the same change set: roadmap, platform support, and affected platform build/release guides. Remove obsolete SoX and temporary smoke-test instructions; document final converter behavior and verified device constraints. Update this handoff with implementation and remaining validation.
+6. Run focused converter CI and inspect the full diff for missed SoX references, stale docs, unrelated platform changes, and temporary test leftovers. Focused desktop CI alone is not platform acceptance.
+7. Owner then repeats clean-checkout Debug/Release builds and runtime/package checks on all five platforms. Specifically verify iOS Release Archive/export and FFmpeg framework embedding/signing; verify the Android signed AAB contains both required ABIs. Historical pre-migration results do not replace post-migration validation.
+
+Do not merge into `dev` unless the owner explicitly requests it. Preferred merge strategy is squash.
+
+**Temporary-test cleanup is mandatory:** no test-only code, CMake options, launch arguments, Manifest/Xcode Scheme settings, resources, scripts, or documentation may remain after the mobile validation mechanism is retired.
 
 ## Current work: Qt WAV-to-IR converter prototype
 
