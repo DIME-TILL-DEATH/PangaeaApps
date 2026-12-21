@@ -34,17 +34,12 @@ int main(int argc, char *argv[])
     signal(SIGFPE, manageSegFailure);
     signal(SIGILL, manageSegFailure);
 
-    bool runAudioConverterSmokeTest = false;
-    for (int i = 1; i < argc; ++i) {
-        if (QByteArray(argv[i]) == QByteArrayLiteral("--audio-converter-smoke-test"))
-            runAudioConverterSmokeTest = true;
-    }
 #if defined(Q_OS_ANDROID) || defined(Q_OS_IOS)
     // setAudioFormat() is required by the converter and unsupported by Qt's legacy native Android backend.
+    // The mobile build is temporarily dedicated to the converter smoke test.
     qputenv("QT_MEDIA_BACKEND", QByteArrayLiteral("ffmpeg"));
+    qputenv("QT_DEBUG_PLUGINS", QByteArrayLiteral("1"));
 #endif
-    if (runAudioConverterSmokeTest)
-        qputenv("QT_DEBUG_PLUGINS", QByteArrayLiteral("1"));
 
     QGuiApplication app(argc, argv);
 
@@ -67,15 +62,15 @@ int main(int argc, char *argv[])
 
     qInfo() << "App version: " << app.applicationVersion();
 
-    if (app.arguments().contains(QStringLiteral("--audio-converter-smoke-test"))) {
-        QString report;
-        const bool passed = AudioIrConverter::runSmokeTest(&report);
-        if (passed)
-            qInfo().noquote() << report;
-        else
-            qCritical().noquote() << report;
-        return passed ? 0 : 1;
-    }
+#if defined(Q_OS_ANDROID) || defined(Q_OS_IOS)
+    QString report;
+    const bool passed = AudioIrConverter::runSmokeTest(&report);
+    if (passed)
+        qInfo().noquote() << report;
+    else
+        qCritical().noquote() << report;
+    return passed ? 0 : 1;
+#endif
 
     Core* core = new Core;
     NetCore* netCore = new NetCore;

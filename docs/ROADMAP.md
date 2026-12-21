@@ -164,9 +164,9 @@ Do not mark a platform complete based only on a successful compile. Do not claim
 
 **Priority:** first implementation and acceptance gate within Task 2. Do not expand converter coverage, migrate production call sites, or remove SoX until both Android and iOS pass.
 
-The prototype requires QAudioDecoder::setAudioFormat() to obtain mono 48 kHz Int32 buffers. Qt 6.12 documents that this operation is unsupported by the legacy Android backend; Android must run the FFmpeg backend. iOS requires the Qt Online Installer's FFmpeg frameworks to be embedded in the app bundle with qt_add_ios_ffmpeg_libraries() (CMake 3.28+). The application now selects FFmpeg on mobile and provides an opt-in --audio-converter-smoke-test launch path.
+The prototype requires QAudioDecoder::setAudioFormat() to obtain mono 48 kHz Int32 buffers. Qt 6.12 documents that this operation is unsupported by the legacy Android backend; Android must run the FFmpeg backend. iOS requires the Qt Online Installer's FFmpeg frameworks to be embedded in the app bundle with qt_add_ios_ffmpeg_libraries() (CMake 3.28+). The mobile Debug application currently runs the converter smoke test automatically at startup; this temporary test-only behavior has no CMake option or launch argument and must be removed completely after mobile validation.
 
-- [ ] Android Debug APK builds with PANGAEA_AUDIO_CONVERTER_SMOKE_TEST=ON.
+- [ ] Android Debug APK builds and automatically runs the converter smoke test on launch.
 - [ ] On a physical Android device, plugin-loader logs prove the FFmpeg multimedia plugin is loaded; QAudioDecoder::isSupported() is true.
 - [ ] Android reports actual Int32 / mono / 48 kHz decoded buffers and the smoke test passes, producing mono 48 kHz signed 24-bit PCM WAV with the expected duration.
 - [ ] Android Release AAB contains the FFmpeg multimedia plugin and all required native runtime dependencies for both armeabi-v7a and arm64-v8a; inspect the package rather than relying on CMake target linkage.

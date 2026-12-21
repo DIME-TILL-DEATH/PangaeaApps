@@ -86,29 +86,11 @@ You do not need to open the Xcode project manually during the normal edit/build/
 
 ## Qt Multimedia FFmpeg deployment and on-device smoke test
 
-Qt 6.12's iOS FFmpeg binaries from the Qt Online Installer must be embedded into the application bundle. The frontend calls qt_add_ios_ffmpeg_libraries(\${PROJECT_NAME}) on the application executable. This command requires CMake 3.28 or newer, embeds the FFmpeg frameworks, configures their runtime search path, and enables code signing on copy. Configuration fails if the selected Qt package does not expose the helper. The custom Info.plist also includes the camera and microphone usage-description keys required by Qt Multimedia on iOS; the converter itself does not record microphone input or use the camera.
+The mobile Debug build currently starts directly in the converter smoke test; there is no CMake option or launch argument. This is intentionally temporary while the Qt Multimedia runtime is being validated. Do not use this build as a normal application build.
 
-Use a separate Debug build directory and enable the smoke-test launch argument:
+The selected Qt iOS package must include the FFmpeg backend. CMake 3.28+ is required for qt_add_ios_ffmpeg_libraries(), which embeds and signs the FFmpeg frameworks. The mobile app selects QT_MEDIA_BACKEND=ffmpeg and enables Qt plugin-loader diagnostics before QGuiApplication construction.
 
-```bash
-"$HOME/Qt/6.12.1/ios/bin/qt-cmake" \
-    -S . -B build/ios-audio-smoke -G Xcode \
-    -DCMAKE_OSX_SYSROOT=iphoneos \
-    -DCMAKE_OSX_ARCHITECTURES=arm64 \
-    -DPANGAEA_AUDIO_CONVERTER_SMOKE_TEST=ON \
-    -DPANGAEA_IOS_DEVELOPMENT_TEAM=YOUR_TEAM_ID
-cmake --build build/ios-audio-smoke --config Debug --parallel
-```
-
-The option adds --audio-converter-smoke-test to the generated Xcode scheme. Deploy and run the app on a physical iPhone/iPad from Qt Creator or Xcode. The app creates a short stereo 16 kHz/16-bit WAV in its sandbox, runs the same AudioIrConverter implementation used by the application, validates mono 48 kHz/signed 24-bit output and duration, logs the actual decoded buffer format, and exits with status 0/1.
-
-The smoke-test launch enables QT_DEBUG_PLUGINS=1; inspect the Qt Creator application output for the FFmpeg multimedia plugin being loaded. Acceptance requires:
-- the FFmpeg framework(s) are present under the built .app/Frameworks directory and included in the signed app bundle;
-- Xcode signs the embedded frameworks and the final app signature verifies;
-- QAudioDecoder::isSupported() is true;
-- the actual decoded buffer is Int32, mono, and 48 kHz;
-- the log reports QT_MEDIA_BACKEND=ffmpeg and AUDIO CONVERTER SMOKE TEST PASSED;
-- the app exits normally after the test.
+Build the ordinary Debug Xcode target using the commands in the iOS build section and deploy it to a physical iPhone/iPad. On launch the app creates a short stereo 16 kHz/16-bit WAV in its sandbox, runs AudioIrConverter, validates mono 48 kHz/signed 24-bit output and duration, logs the actual decoded buffer format, and exits with status 0/1. Inspect Qt Creator's Application Output for the FFmpeg plugin load, QAudioDecoder::isSupported()=true, actual Int32/mono/48 kHz buffers, and AUDIO CONVERTER SMOKE TEST PASSED.
 
 Build the normal Release Archive as a separate check after Debug. Inspect the exported app/IPA to confirm the FFmpeg frameworks remain embedded and signed. A successful CMake configure or linker run alone is not mobile runtime acceptance. Keep SoX until the physical-device smoke test and Release bundle audit both pass.
 

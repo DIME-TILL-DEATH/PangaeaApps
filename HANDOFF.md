@@ -101,12 +101,11 @@ The owner approved mobile runtime validation as the first blocking gate within T
 
 The source now:
 - selects QT_MEDIA_BACKEND=ffmpeg before QGuiApplication on Android and iOS;
-- enables Qt plugin-loader diagnostics in the opt-in --audio-converter-smoke-test mode;
-- generates a temporary stereo 16 kHz/16-bit WAV on the device, runs the production converter, and verifies mono 48 kHz signed 24-bit output and expected duration;
-- embeds iOS FFmpeg frameworks through qt_add_ios_ffmpeg_libraries(), with an iOS-only CMake 3.28+ requirement and required Multimedia usage-description keys in the custom Info.plist;
-- configures the smoke-test launch argument with -DPANGAEA_AUDIO_CONVERTER_SMOKE_TEST=ON (Android deployment settings / generated iOS Xcode scheme).
+- enables Qt plugin-loader diagnostics before QGuiApplication construction on Android and iOS;
+- runs the converter smoke scenario automatically on every mobile Debug app launch, generating a temporary stereo 16 kHz/16-bit WAV and verifying mono 48 kHz signed 24-bit output and expected duration;
+- embeds iOS FFmpeg frameworks through qt_add_ios_ffmpeg_libraries(), with an iOS-only CMake 3.28+ requirement and required Multimedia usage-description keys in the custom Info.plist.
 
-**No mobile build or physical-device runtime result has been recorded yet.** The next work is to build/install/run the Android Debug smoke package and inspect its FFmpeg plugin load and Release AAB contents, then build/run the iOS Debug smoke app and inspect its embedded/signed FFmpeg frameworks and Release Archive. See [Android build](docs/ANDROID_BUILD.md), [iOS build](docs/IOS_BUILD.md), [platform support](docs/PLATFORM_SUPPORT.md), and the mobile gate in [the roadmap](docs/ROADMAP.md).
+The owner-provided Android log confirms that the FFmpeg multimedia plugin and its native libraries load on the physical device, but it contains no converter smoke-test output and the application continued through normal startup. The smoke scenario has now been made unconditional for mobile builds, removing the CMake option and launch-argument dependency. **The updated Android build and the iOS physical-device smoke test are not yet validated.** Next, rebuild/install/run Android Debug and inspect its output, then perform the iOS Debug device test and inspect embedded/signed FFmpeg frameworks and the Release Archive. See [Android build](docs/ANDROID_BUILD.md), [iOS build](docs/IOS_BUILD.md), [platform support](docs/PLATFORM_SUPPORT.md), and the mobile gate in [the roadmap](docs/ROADMAP.md).
 
 ## Current work: Qt WAV-to-IR converter prototype
 

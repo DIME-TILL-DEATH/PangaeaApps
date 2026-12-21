@@ -8,12 +8,6 @@ set(MOBILE_VERSION_MAJOR 1)
 set(MOBILE_VERSION_MINOR 2)
 set(MOBILE_VERSION_BUILD 15)
 
-option(PANGAEA_AUDIO_CONVERTER_SMOKE_TEST
-    "Launch the app directly into the on-device Qt Multimedia converter smoke test" OFF)
-if(ANDROID AND PANGAEA_AUDIO_CONVERTER_SMOKE_TEST)
-    set(QT_ANDROID_APPLICATION_ARGUMENTS "--audio-converter-smoke-test")
-endif()
-
 find_package(Qt6 REQUIRED COMPONENTS Core Multimedia)
 
 if(ANDROID)
@@ -130,11 +124,6 @@ if(IOS)
     endif()
     qt_add_ios_ffmpeg_libraries(${PROJECT_NAME})
 
-    if(PANGAEA_AUDIO_CONVERTER_SMOKE_TEST)
-        set_target_properties(${PROJECT_NAME} PROPERTIES
-            XCODE_GENERATE_SCHEME YES
-            XCODE_SCHEME_ARGUMENTS "--audio-converter-smoke-test")
-    endif()
 endif()
 
 target_include_directories(${PROJECT_NAME} PUBLIC

@@ -58,37 +58,17 @@ Launch Pangaea on the device and verify that the application starts, renders its
 
 ## Qt Multimedia on-device smoke test
 
-Qt 6.12 uses the FFmpeg multimedia backend on Android by default. The converter depends on QAudioDecoder::setAudioFormat(), which is not implemented by the legacy native Android backend. The application therefore selects QT_MEDIA_BACKEND=ffmpeg before constructing QGuiApplication. The smoke-test mode enables Qt plugin-loader diagnostics so the runtime log can be checked for the FFmpeg plugin rather than assuming that a successful app launch proves backend selection.
+The mobile Debug build currently starts directly in the converter smoke test; there is no CMake option or launch argument. This is intentionally temporary while the Qt Multimedia runtime is being validated. Do not use this build as a normal application build.
 
-Configure a dedicated Debug build with the smoke-test launch argument enabled:
+Qt 6.12 uses the FFmpeg multimedia backend on Android by default. The converter depends on QAudioDecoder::setAudioFormat(), which is not implemented by the legacy native Android backend. The application selects QT_MEDIA_BACKEND=ffmpeg and enables Qt plugin-loader diagnostics before constructing QGuiApplication. On launch it generates a short stereo 16 kHz/16-bit WAV in the app sandbox, converts it, validates the mono 48 kHz/signed 24-bit WAV header and duration, logs the actual decoded buffer format, then exits with status 0 on success or 1 on failure.
 
-```bash
-"$QT_ANDROID_KIT/bin/qt-cmake" \
-    -S . -B build-android-audio-smoke -GNinja \
-    -DCMAKE_BUILD_TYPE=Debug \
-    -DPANGAEA_AUDIO_CONVERTER_SMOKE_TEST=ON \
-    -DANDROID_SDK_ROOT="$ANDROID_SDK_ROOT" \
-    -DANDROID_NDK_ROOT="$ANDROID_NDK_ROOT"
-cmake --build build-android-audio-smoke --target apk --parallel
-```
-
-Install the generated APK on a physical Android device and launch it. With the option enabled, Qt passes --audio-converter-smoke-test to the application; it generates a short stereo 16 kHz/16-bit WAV in the app sandbox, decodes and converts it, validates the mono 48 kHz/signed 24-bit WAV header and duration, logs the actual decoded buffer format, then exits with status 0 on success or 1 on failure.
-
-Capture the runtime log:
-
-```bash
-adb logcat -c
-# Launch the app from Qt Creator or the device launcher.
-adb logcat | grep -iE "AudioIrConverter|QFactoryLoader|multimedia|ffmpeg"
-```
-
-Acceptance requires all of the following:
-- the log reports QT_MEDIA_BACKEND=ffmpeg;
-- Qt plugin-loader output confirms that the FFmpeg multimedia plugin was found and loaded (not merely discovered);
-- QAudioDecoder::isSupported() is true;
-- the actual decoded buffer is Int32, mono, and 48 kHz;
-- the smoke test reports AUDIO CONVERTER SMOKE TEST PASSED;
-- the application exits normally after the test.
+Build the ordinary Debug APK using the command in the previous section. Install and launch it from Qt Creator or the device launcher. Inspect the Qt Creator Application Output for:
+- QT_MEDIA_BACKEND=ffmpeg;
+- the FFmpeg multimedia plugin being found and loaded;
+- QAudioDecoder::isSupported() returning true;
+- actual decoded buffers being Int32, mono, and 48 kHz;
+- AUDIO CONVERTER SMOKE TEST PASSED;
+- normal process exit after the test.
 
 A Debug APK runtime check proves the tested ABI/device combination only. Also build the regular Release AAB for both configured ARM ABIs and inspect the archive for the FFmpeg multimedia plugin and its native dependencies. Do not remove SoX until a physical-device runtime test passes and the Release package audit is complete.
 
