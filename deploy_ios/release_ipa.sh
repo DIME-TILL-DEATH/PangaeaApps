@@ -26,10 +26,12 @@ if [[ -z "$TEAM_ID" ]]; then
     if [[ -f "$CACHE_FILE" ]]; then
         # Prefer the dedicated project setting, but also honor CMake's standard
         # Xcode attribute used by Qt Creator for signing configuration.
-        TEAM_ID="$(sed -n \
-            -e 's/^PANGAEA_IOS_DEVELOPMENT_TEAM:[^=]*=//p' \
-            -e 's/^CMAKE_XCODE_ATTRIBUTE_DEVELOPMENT_TEAM:[^=]*=//p' \
+        TEAM_ID="$(sed -n 's/^PANGAEA_IOS_DEVELOPMENT_TEAM:[^=]*=//p' \
             "$CACHE_FILE" | tail -n 1)"
+        if [[ -z "$TEAM_ID" ]]; then
+            TEAM_ID="$(sed -n 's/^CMAKE_XCODE_ATTRIBUTE_DEVELOPMENT_TEAM:[^=]*=//p' \
+                "$CACHE_FILE" | tail -n 1)"
+        fi
     fi
 fi
 if [[ -z "$TEAM_ID" || ! "$TEAM_ID" =~ ^[A-Z0-9]{10}$ ]]; then
