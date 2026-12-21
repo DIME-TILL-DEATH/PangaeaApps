@@ -12,7 +12,6 @@ usage() {
 BUILD_DIR="$1"
 TEAM_ID="${2:-${PANGAEA_IOS_DEVELOPMENT_TEAM:-}}"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 OUTPUT_DIR="${3:-$SCRIPT_DIR/artifacts}"
 SCHEME="Pangaea-mobile"
 
