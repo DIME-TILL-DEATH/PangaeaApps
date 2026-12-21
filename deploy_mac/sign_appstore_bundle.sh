@@ -27,13 +27,17 @@ if [[ ! -f "$MAIN_BINARY" ]]; then
 fi
 
 # Sign nested code bundles from the deepest level outward. Do not pass
-# entitlements to frameworks or library bundles.
-while IFS= read -r -d '' code_bundle; do
-    codesign --force --sign "$IDENTITY" "$code_bundle"
-done < <(find "$CONTENTS" -depth -type d \(
-    -name '*.framework' -o -name '*.bundle' -o -name '*.app' \
-    -o -name '*.appex' -o -name '*.xpc' -o -name '*.plugin' \
-\) -print0)
+# entitlements to frameworks or library bundles. Avoid grouped find predicates:
+# the macOS/BSD find implementation used on the release host rejects the
+# generated empty grouping expression. Filter candidate paths in the shell.
+while IFS= read -r -d '' candidate; do
+    [[ -d "$candidate" || -L "$candidate" ]] || continue
+    case "$candidate" in
+        *.framework|*.bundle|*.app|*.appex|*.xpc|*.plugin)
+            codesign --force --sign "$IDENTITY" "$candidate"
+            ;;
+    esac
+done < <(find "$CONTENTS" -depth -print0)
 
 is_inside_code_bundle() {
     local candidate="$1"
