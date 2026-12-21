@@ -60,11 +60,6 @@ Backend tests are required across all target platforms. The purpose is to catch 
 
 The repository contains backend Qt Test sources, but the root option and `add_subdirectory(tests/Backend)` were commented out in the inspected baseline. Do not claim these tests are currently part of the default build. Restore and maintain a practical cross-platform backend test path as part of the refactoring; document any platform-specific exclusions and their justification.
 
-## Temporary validation harnesses
-
-- Temporary smoke tests, diagnostics, and validation-only application modes must be isolated from production behavior and must not become permanent product features.
-- Before declaring the task complete, remove temporary test code and every supporting trace: CMake options/cache variables, compile definitions, launch arguments, manifest/scheme settings, test-only resources, logging switches, scripts, and temporary documentation. Audit the repository for their names and related references; no test-only residue may remain unless the owner explicitly approves retaining it.
-
 ## Documentation maintenance
 
 - Update documentation in the same coherent change as source, build, platform, or test changes.

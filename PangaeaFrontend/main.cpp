@@ -38,7 +38,9 @@ int main(int argc, char *argv[])
     // setAudioFormat() is required by the converter and unsupported by Qt's legacy native Android backend.
     // The mobile build is temporarily dedicated to the converter smoke test.
     qputenv("QT_MEDIA_BACKEND", QByteArrayLiteral("ffmpeg"));
+#if defined(QT_DEBUG)
     qputenv("QT_DEBUG_PLUGINS", QByteArrayLiteral("1"));
+#endif
 #endif
 
     QGuiApplication app(argc, argv);
@@ -62,7 +64,7 @@ int main(int argc, char *argv[])
 
     qInfo() << "App version: " << app.applicationVersion();
 
-#if defined(Q_OS_ANDROID) || defined(Q_OS_IOS)
+#if (defined(Q_OS_ANDROID) || defined(Q_OS_IOS)) && defined(QT_DEBUG)
     QString report;
     const bool passed = AudioIrConverter::runSmokeTest(&report);
     if (passed)

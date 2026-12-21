@@ -88,11 +88,11 @@ You do not need to open the Xcode project manually during the normal edit/build/
 
 The mobile Debug build currently starts directly in the converter smoke test; there is no CMake option or launch argument. This is intentionally temporary while the Qt Multimedia runtime is being validated. Do not use this build as a normal application build.
 
-The selected Qt iOS package must include the FFmpeg backend. CMake 3.28+ is required for qt_add_ios_ffmpeg_libraries(), which embeds and signs the FFmpeg frameworks. The mobile app selects QT_MEDIA_BACKEND=ffmpeg and enables Qt plugin-loader diagnostics before QGuiApplication construction.
+The Qt Online Installer's selected iOS package must include the FFmpeg backend. CMake 3.28+ is required for qt_add_ios_ffmpeg_libraries(), which embeds the FFmpeg frameworks, configures their runtime search path, and enables code signing on copy. Configuration fails if the selected Qt package does not expose the helper. The custom Info.plist includes the camera and microphone usage-description keys required by Qt Multimedia on iOS; the converter itself does not record microphone input or use the camera. The mobile app selects QT_MEDIA_BACKEND=ffmpeg before QGuiApplication construction; Debug builds also enable Qt plugin-loader diagnostics.
 
 Build the ordinary Debug Xcode target using the commands in the iOS build section and deploy it to a physical iPhone/iPad. On launch the app creates a short stereo 16 kHz/16-bit WAV in its sandbox, runs AudioIrConverter, validates mono 48 kHz/signed 24-bit output and duration, logs the actual decoded buffer format, and exits with status 0/1. Inspect Qt Creator's Application Output for the FFmpeg plugin load, QAudioDecoder::isSupported()=true, actual Int32/mono/48 kHz buffers, and AUDIO CONVERTER SMOKE TEST PASSED.
 
-Build the normal Release Archive as a separate check after Debug. Inspect the exported app/IPA to confirm the FFmpeg frameworks remain embedded and signed. A successful CMake configure or linker run alone is not mobile runtime acceptance. Keep SoX until the physical-device smoke test and Release bundle audit both pass.
+Build the normal Release Archive as a separate check after Debug. The smoke scenario runs only in mobile Debug builds; Release launches the regular application. Inspect the exported app/IPA to confirm the FFmpeg frameworks remain embedded and signed. A successful CMake configure or linker run alone is not mobile runtime acceptance. Keep SoX until the physical-device smoke test and Release bundle audit both pass.
 
 ## iOS Simulator status
 
