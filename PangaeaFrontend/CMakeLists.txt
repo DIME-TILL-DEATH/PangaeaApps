@@ -7,8 +7,6 @@ set(MY_BUILD_NUMBER 2613)
 set(MOBILE_VERSION_MAJOR 1)
 set(MOBILE_VERSION_MINOR 2)
 set(MOBILE_VERSION_BUILD 15)
-# iOS App Store version advances independently from Android's mobile version.
-set(IOS_VERSION_BUILD 14)
 
 find_package(Qt6 REQUIRED COMPONENTS Core)
 
@@ -39,8 +37,8 @@ if(ANDROID)
     )
     FetchContent_MakeAvailable(android_openssl)
     include(${android_openssl_SOURCE_DIR}/android_openssl.cmake)
-elseif(IOS)
-    project(Pangaea-mobile VERSION ${MOBILE_VERSION_MAJOR}.${MOBILE_VERSION_MINOR}.${IOS_VERSION_BUILD} LANGUAGES CXX)
+elseif(IOS)    
+    project(Pangaea-mobile VERSION ${MOBILE_VERSION_MAJOR}.${MOBILE_VERSION_MINOR}.${MOBILE_VERSION_BUILD} LANGUAGES CXX)
 
     set(QML_START_PAGE "Mobile/qml/Main.qml")
 
@@ -215,7 +213,7 @@ if(ANDROID OR IOS)
 
         set_target_properties(${PROJECT_NAME} PROPERTIES
             MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
-            MACOSX_BUNDLE_SHORT_VERSION_STRING "${MOBILE_VERSION_MINOR}.${IOS_VERSION_BUILD}"
+            MACOSX_BUNDLE_SHORT_VERSION_STRING "${MOBILE_VERSION_MAJOR}.${MOBILE_VERSION_MINOR}"
             MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/Mobile/ios/Info.plist"
             QT_IOS_LAUNCH_SCREEN "${CMAKE_CURRENT_SOURCE_DIR}/Mobile/ios/LaunchScreen.storyboard"
             XCODE_ATTRIBUTE_ASSETCATALOG_COMPILER_APPICON_NAME AppIcon
