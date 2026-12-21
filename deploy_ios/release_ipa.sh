@@ -62,6 +62,10 @@ ARCHIVE_PATH="$BUILD_DIR/$SCHEME.xcarchive"
 # CONFIGURATION_BUILD_DIR pointing at Release-iphoneos, even with a separate
 # -derivedDataPath. Xcode can then replace the outer build product with an
 # ArchiveIntermediates symlink while the outer build is still running.
+#
+# Do not override SYMROOT or OBJROOT for the archive action. Recent Xcode
+# versions manage ArchiveIntermediates/BuildProductsPath inside DerivedData;
+# redirecting these roots can leave the archive's BuildProductsPath missing.
 DERIVED_DATA_ROOT="${TMPDIR:-/tmp}"
 DERIVED_DATA_PATH="$(mktemp -d "${DERIVED_DATA_ROOT%/}/pangaea-ios-release-derived-data.XXXXXX")"
 ARCHIVE_PRODUCTS_DIR="$DERIVED_DATA_PATH/Build/Products/Release-iphoneos"
@@ -94,8 +98,6 @@ run_step "Creating signed App Store archive" \
         -derivedDataPath "$DERIVED_DATA_PATH" \
         -archivePath "$ARCHIVE_PATH" \
         -allowProvisioningUpdates \
-        SYMROOT="$DERIVED_DATA_PATH/Build/Products" \
-        OBJROOT="$DERIVED_DATA_PATH/Build/Intermediates.noindex" \
         CONFIGURATION_BUILD_DIR="$ARCHIVE_PRODUCTS_DIR" \
         CONFIGURATION_TEMP_DIR="$ARCHIVE_TEMP_DIR" \
         DEVELOPMENT_TEAM="$TEAM_ID" \
