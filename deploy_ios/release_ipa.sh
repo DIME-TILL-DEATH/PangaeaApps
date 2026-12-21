@@ -57,7 +57,16 @@ PROJECT_PATH="${PROJECTS[0]}"
 mkdir -p "$OUTPUT_DIR"
 OUTPUT_DIR="$(cd "$OUTPUT_DIR" && pwd)"
 ARCHIVE_PATH="$BUILD_DIR/$SCHEME.xcarchive"
-DERIVED_DATA_PATH="$BUILD_DIR/ios-release-derived-data"
+# Keep the nested archive build completely outside the Qt Creator build tree.
+# CMake's generated Xcode project may otherwise retain an explicit
+# CONFIGURATION_BUILD_DIR pointing at Release-iphoneos, even with a separate
+# -derivedDataPath. Xcode can then replace the outer build product with an
+# ArchiveIntermediates symlink while the outer build is still running.
+DERIVED_DATA_ROOT="${TMPDIR:-/tmp}"
+DERIVED_DATA_PATH="$(mktemp -d "${DERIVED_DATA_ROOT%/}/pangaea-ios-release-derived-data.XXXXXX")"
+ARCHIVE_PRODUCTS_DIR="$DERIVED_DATA_PATH/Build/Products/Release-iphoneos"
+ARCHIVE_TEMP_DIR="$DERIVED_DATA_PATH/Build/Intermediates.noindex/Pangaea-mobile.build/Release-iphoneos"
+mkdir -p "$ARCHIVE_PRODUCTS_DIR" "$ARCHIVE_TEMP_DIR"
 
 run_step() {
     local description="$1"
@@ -85,6 +94,10 @@ run_step "Creating signed App Store archive" \
         -derivedDataPath "$DERIVED_DATA_PATH" \
         -archivePath "$ARCHIVE_PATH" \
         -allowProvisioningUpdates \
+        SYMROOT="$DERIVED_DATA_PATH/Build/Products" \
+        OBJROOT="$DERIVED_DATA_PATH/Build/Intermediates.noindex" \
+        CONFIGURATION_BUILD_DIR="$ARCHIVE_PRODUCTS_DIR" \
+        CONFIGURATION_TEMP_DIR="$ARCHIVE_TEMP_DIR" \
         DEVELOPMENT_TEAM="$TEAM_ID" \
         archive
 
