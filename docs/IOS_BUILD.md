@@ -92,40 +92,36 @@ The current converter dependency includes a platform-specific native SoX archive
 
 For Task 1, use a physical iPhone/iPad for iOS Debug acceptance. Desktop Qt kits remain useful for rapid UI iteration but do not replace device testing.
 
-## Release build and Xcode Archive
+## One-command App Store Release
 
-Use a separate build directory and the same iOS device kit. In Qt Creator, select **Release**, keep the deployment target supplied by the Qt iOS kit, configure the same `iphoneos` SDK, `arm64` architecture, and Team ID, then build target `Pangaea-mobile`.
+Qt Creator remains the normal IDE for configuration, Debug build, device deployment, and debugging. For an App Store Release, do not manually run a separate Release Build, create an Archive in Organizer, or export the IPA in another step.
 
-Inspect the generated project and scheme before archiving:
-
-```bash
-xcodebuild -list -project build/ios-device-release/PangaeaApp.xcodeproj
-```
-
-Then archive (adjust project/scheme names only if the generated names differ):
+1. Configure the iOS kit once in Qt Creator as described above. Use the Xcode generator, `iphoneos`, `arm64`, and set `PANGAEA_IOS_DEVELOPMENT_TEAM` in the CMake configuration. The Team ID is not a secret; certificates, private keys, and provisioning profiles stay in the local Keychain/Xcode account.
+2. On the configured build directory, run this single command from the repository root:
 
 ```bash
-xcodebuild \
-    -project build/ios-device-release/PangaeaApp.xcodeproj \
-    -scheme Pangaea-mobile \
-    -configuration Release \
-    -destination 'generic/platform=iOS' \
-    -archivePath "$PWD/build/ios-device-release/Pangaea-mobile.xcarchive" \
-    -allowProvisioningUpdates \
-    archive
+bash deploy_ios/release_ipa.sh build/ios-device-release
 ```
 
-Xcode may ask to create/update provisioning profiles for the selected team. Resolve signing/capability errors in the local Apple Developer account; never add a profile or key to Git.
+The script discovers the generated Xcode project, then performs the complete Release distribution pipeline:
+- builds and creates a signed App Store `.xcarchive` using `xcodebuild archive`;
+- exports the App Store IPA using a temporary ExportOptions plist and automatic signing;
+- verifies the exported IPA's structure, bundle identifier, arm64 device architecture, Team ID, and code signature;
+- writes the final `.ipa` to `deploy_ios/artifacts/` and prints its exact path.
 
-Check the archive and inspect it in Organizer if needed:
+The Team ID is read from the build directory's `CMakeCache.txt`. It can instead be passed explicitly or supplied through the environment:
 
 ```bash
-test -d build/ios-device-release/Pangaea-mobile.xcarchive
-open build/ios-device-release/Pangaea-mobile.xcarchive
+bash deploy_ios/release_ipa.sh build/ios-device-release YOUR_TEAM_ID
 ```
 
-Opening Organizer is an occasional release-validation step, not part of everyday Qt Creator work.
+An optional third argument overrides the artifact directory. Xcode may request account authorization or provisioning updates; resolve those once in Xcode. The script does not put credentials or signing assets in the repository. It requires a configured iOS Xcode build directory and must run on the Mac that has the Apple toolchain and signing assets.
 
+The archive is kept in the build directory as `Pangaea-mobile.xcarchive`. The output directory contains the single verified IPA intended for Transporter. Re-running the script recreates the archive and replaces stale IPA files in that output directory.
+
+`deploy_ios/verify_ipa.sh` remains as a standalone diagnostic for independently checking an IPA. It is not a required manual release step because `release_ipa.sh` runs it automatically.
+
+`xcodebuild archive` and IPA export are automated. App Store Connect upload, processing, metadata, compliance answers, and submission remain separate store operations; the generated IPA can be uploaded with Transporter.
 ## Build warning triage
 
 The original Debug/Release log included project-owned narrowing warnings around Qt container sizes and transfer counters, ignored file-open results, and the deprecated `Q_OS_MAC` macro. The source changes use `qsizetype` for container offsets/sizes, 64-bit transfer accounting, checked conversion at fixed-width file-format boundaries, explicit file-open handling, and `Q_OS_MACOS` for the existing macOS-only BLE path.
@@ -134,31 +130,7 @@ Raw preset/state payloads are now length-checked before decoding or copying into
 
 The previous log also contained `libtool: no symbols` diagnostics for generated Qt/QML/MOC objects and Xcode Run Script dependency-analysis notes. These are not C++ source warnings; they are intentionally not suppressed or modified blindly. Recheck a fresh build log after these changes, because Qt/Xcode-generated diagnostics can vary by build configuration.
 
-## Export and verify the App Store IPA
-
-After creating the signed Xcode Archive, export the App Store distribution IPA with the repository script. It generates a temporary ExportOptions plist, invokes `xcodebuild -exportArchive`, requires exactly one IPA in the output directory, and runs `verify_ipa.sh` automatically.
-
-Pass the Team ID used by the local Xcode account (it is not a secret). You can set it in the environment or pass it as the third argument:
-
-```bash
-PANGAEA_IOS_DEVELOPMENT_TEAM=YOUR_TEAM_ID \
-    bash deploy_ios/export_ipa.sh \
-    "$PWD/build/ios-device-release/Pangaea-mobile.xcarchive" \
-    "$PWD/build/ios-device-release/export"
-```
-
-Alternatively:
-
-```bash
-bash deploy_ios/export_ipa.sh \
-    "$PWD/build/ios-device-release/Pangaea-mobile.xcarchive" \
-    "$PWD/build/ios-device-release/export" \
-    YOUR_TEAM_ID
-```
-
-The exported IPA is left in the selected export directory. The verifier checks IPA structure, bundle identifier, executable, arm64 device architecture, and code signature. It does not submit the app or guarantee App Store review acceptance. Signing certificates, private keys, provisioning profiles, and passwords remain in the local Keychain/Xcode account; no credentials are written to the repository.
-
-## Manual App Store Connect upload
+## App Store Connect upload
 
 1. Sign in to [App Store Connect](https://appstoreconnect.apple.com/) using the authorized account.
 2. Open the Pangaea app record and confirm the target version/build and store metadata.
@@ -166,7 +138,7 @@ The exported IPA is left in the selected export directory. The verifier checks I
 4. Wait for App Store Connect processing and resolve any validation errors.
 5. Select the processed build for the intended version and complete metadata, compliance, and review submission manually.
 
-Uploading, publishing, and automating App Store Connect interaction are outside this build task. Do not store App Store Connect credentials or API keys in the repository.
+Uploading, store processing, metadata, compliance answers, and submission remain manual. Do not store App Store Connect credentials or API keys in the repository.
 
 ## Acceptance record
 
@@ -175,9 +147,9 @@ Record in [the roadmap](ROADMAP.md) and [the engineering handoff](../HANDOFF.md)
 - macOS, Xcode, iOS SDK, Qt Creator, Qt iOS kit, CMake, and compiler versions;
 - clean Debug/Release configure and build commands;
 - Debug device model/iOS version and launch/debugging result;
-- archive path and Organizer validation result;
-- IPA path, verifier output, bundle identifier, architecture, and Team ID;
+- archive path and Xcode archive result;
+- IPA path, automatic verifier output, bundle identifier, architecture, and Team ID;
 - whether Simulator support was added and validated or remains unavailable;
 - remaining manual signing/export steps.
 
-Owner-reported completion on 2026-12-17: CMake configuration, Debug build, local signing, physical-iPhone deployment and launch, Release compilation, Xcode Archive, and App Store IPA export have succeeded on the designated Apple Silicon Mac with Qt 6.12.1, Xcode 27.2 (27B52), and iOS SDK 27.2. The exported IPA has not yet been independently checked with `verify_ipa.sh`; that check is intentionally deferred by the owner. App Store Connect upload/processing has not been performed. A clean-checkout build from integrated `dev` is also still required. Do not treat export alone as proof that the IPA passes verification or App Store validation.
+Owner-reported completion on 2026-12-17: CMake configuration, Debug build, local signing, physical-iPhone deployment and launch, Release compilation, Xcode Archive, and App Store IPA export have succeeded on the designated Apple Silicon Mac with Qt 6.12.1, Xcode 27.2 (27B52), and iOS SDK 27.2. The previous owner-reported IPA export predates the consolidated release script; independent verification with `verify_ipa.sh` remains pending. App Store Connect upload/processing has not been performed. A clean-checkout build from integrated `dev` is also still required. Do not treat export alone as proof that the IPA passes verification or App Store validation.
