@@ -76,7 +76,7 @@ The owner reports successful Debug and Release builds from Qt Creator on Windows
 
 ### iOS
 
-The iOS App Store bundle version is configured independently from Android: `CFBundleVersion=1.2.14` and `CFBundleShortVersionString=2.14`; Android retains `1.2.15`.
+Android and iOS share the mobile version `1.2.14`. The iOS App Store bundle metadata is `CFBundleVersion=1.2.14` and `CFBundleShortVersionString=2.14`.
 
 Qt Creator is the primary IDE for CMake configuration, Debug/Release builds, deployment, and C++ debugging. Apple's Xcode toolchain and iOS SDK remain mandatory; Qt Creator invokes Xcode tooling for device deployment. The CMake configuration requires the Xcode generator and the current legacy converter stack links a platform-specific SoX archive. CMake selects the archive by SDK but does not validate its existence or architecture at configure time. The minimum deployment target is supplied by the selected Qt iOS toolchain rather than pinned by the project. Root CMake identifies an iOS SDK from `CMAKE_OSX_SYSROOT` before `project()`, then propagates the Qt-provided deployment target to generated Xcode targets after the toolchain initializes.
 
