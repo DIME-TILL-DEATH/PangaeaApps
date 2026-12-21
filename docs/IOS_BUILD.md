@@ -92,36 +92,28 @@ The current converter dependency includes a platform-specific native SoX archive
 
 For Task 1, use a physical iPhone/iPad for iOS Debug acceptance. Desktop Qt kits remain useful for rapid UI iteration but do not replace device testing.
 
-## One-command App Store Release
+## Release build and App Store IPA
 
-Qt Creator remains the normal IDE for configuration, Debug build, device deployment, and debugging. For an App Store Release, do not manually run a separate Release Build, create an Archive in Organizer, or export the IPA in another step.
+Release is the distributable build configuration. Build it normally from Qt Creator; no separate packaging target or manual archive/export command is required.
 
-1. Configure the iOS kit once in Qt Creator as described above. Use the Xcode generator, `iphoneos`, `arm64`, and set `PANGAEA_IOS_DEVELOPMENT_TEAM` in the CMake configuration. The Team ID is not a secret; certificates, private keys, and provisioning profiles stay in the local Keychain/Xcode account.
-2. On the configured build directory, run this single command from the repository root:
+1. Configure the iOS kit as described above: Xcode generator, `iphoneos`, `arm64`, and `PANGAEA_IOS_DEVELOPMENT_TEAM`.
+2. In Qt Creator, select the iOS device kit and **Release** configuration.
+3. Run **Build** for the application target.
 
-```bash
-bash deploy_ios/release_ipa.sh build/ios-device-release
-```
+The iOS application target has a CMake `POST_BUILD` step that runs only for the actual Xcode `Release` configuration. It automatically:
+- creates a signed `.xcarchive` with `xcodebuild archive`;
+- exports the App Store IPA using automatic signing;
+- verifies the IPA structure, bundle identifier, arm64 device architecture, Apple Team ID, and code signature;
+- writes the verified `.ipa` to `deploy_ios/artifacts/` and prints its exact path.
 
-The script discovers the generated Xcode project, then performs the complete Release distribution pipeline:
-- builds and creates a signed App Store `.xcarchive` using `xcodebuild archive`;
-- exports the App Store IPA using a temporary ExportOptions plist and automatic signing;
-- verifies the exported IPA's structure, bundle identifier, arm64 device architecture, Team ID, and code signature;
-- writes the final `.ipa` to `deploy_ios/artifacts/` and prints its exact path.
+The hook is deliberately attached to the application build itself: Debug remains a normal compile/deploy/debug workflow, while a successful Release build means the distribution IPA has also been created and verified. If archive, export, or verification fails, the post-build step reports the failing stage and causes the Release build to fail. Xcode's detailed diagnostics are preserved in the Qt Creator build output.
 
-The Team ID is read from the build directory's `CMakeCache.txt`. It can instead be passed explicitly or supplied through the environment:
+The CMake hook uses the generated Xcode configuration (`$<CONFIG>`), not `CMAKE_BUILD_TYPE`, because Xcode is a multi-configuration generator. The archive command uses a separate DerivedData directory and an environment guard so its nested Xcode build does not recursively launch another archive/export operation.
 
-```bash
-bash deploy_ios/release_ipa.sh build/ios-device-release YOUR_TEAM_ID
-```
+The Team ID is read from the build directory's `CMakeCache.txt`; certificates, private keys, and provisioning profiles remain in the local Keychain/Xcode account. The archive is kept in the build directory as `Pangaea-mobile.xcarchive`. The final IPA is written to `deploy_ios/artifacts/`, ready for Transporter.
 
-An optional third argument overrides the artifact directory. Xcode may request account authorization or provisioning updates; resolve those once in Xcode. The script does not put credentials or signing assets in the repository. It requires a configured iOS Xcode build directory and must run on the Mac that has the Apple toolchain and signing assets.
+`deploy_ios/release_ipa.sh` is the implementation invoked by the CMake Release hook. `deploy_ios/verify_ipa.sh` remains available as an independent diagnostic. App Store Connect upload, processing, metadata, compliance answers, and submission remain separate store operations; the generated IPA can be uploaded with Transporter.
 
-The archive is kept in the build directory as `Pangaea-mobile.xcarchive`. The output directory contains the single verified IPA intended for Transporter. Re-running the script recreates the archive and replaces stale IPA files in that output directory.
-
-`deploy_ios/verify_ipa.sh` remains as a standalone diagnostic for independently checking an IPA. It is not a required manual release step because `release_ipa.sh` runs it automatically.
-
-`xcodebuild archive` and IPA export are automated. App Store Connect upload, processing, metadata, compliance answers, and submission remain separate store operations; the generated IPA can be uploaded with Transporter.
 ## Build warning triage
 
 The original Debug/Release log included project-owned narrowing warnings around Qt container sizes and transfer counters, ignored file-open results, and the deprecated `Q_OS_MAC` macro. The source changes use `qsizetype` for container offsets/sizes, 64-bit transfer accounting, checked conversion at fixed-width file-format boundaries, explicit file-open handling, and `Q_OS_MACOS` for the existing macOS-only BLE path.

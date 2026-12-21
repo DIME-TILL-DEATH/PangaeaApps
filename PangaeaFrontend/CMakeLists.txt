@@ -235,6 +235,22 @@ if(ANDROID OR IOS)
 
                 Mobile/ios/Assets.xcassets
         )
+
+        # A normal Qt Creator Release build must also produce the distributable IPA.
+        # The post-build helper is a no-op for Debug and guards the nested Xcode
+        # archive build to prevent recursively starting another archive.
+        find_program(PANGAEA_IOS_BASH_EXECUTABLE NAMES bash REQUIRED)
+        add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+            COMMAND "${CMAKE_COMMAND}"
+                "-DPANGAEA_IOS_CONFIGURATION=$<CONFIG>"
+                "-DPANGAEA_IOS_BUILD_DIR=${CMAKE_BINARY_DIR}"
+                "-DPANGAEA_IOS_SOURCE_ROOT=${CMAKE_SOURCE_DIR}"
+                "-DPANGAEA_IOS_TEAM_ID=${PANGAEA_IOS_DEVELOPMENT_TEAM}"
+                "-DPANGAEA_IOS_BASH=${PANGAEA_IOS_BASH_EXECUTABLE}"
+                "-DPANGAEA_IOS_RELEASE_SCRIPT=${CMAKE_SOURCE_DIR}/deploy_ios/release_ipa.sh"
+                -P "${CMAKE_SOURCE_DIR}/deploy_ios/release_ipa_post_build.cmake"
+            VERBATIM
+        )
     endif()
 else()
     add_subdirectory(Desktop)

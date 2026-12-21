@@ -16,7 +16,7 @@ OUTPUT_DIR="${3:-$SCRIPT_DIR/artifacts}"
 SCHEME="Pangaea-mobile"
 
 if [[ ! -d "$BUILD_DIR" ]]; then
-    echo "Configured iOS build directory not found: $BUILD_DIR" >&2
+    echo "ERROR: Configured iOS build directory not found: $BUILD_DIR" >&2
     exit 2
 fi
 BUILD_DIR="$(cd "$BUILD_DIR" && pwd)"
@@ -28,21 +28,21 @@ if [[ -z "$TEAM_ID" ]]; then
     fi
 fi
 if [[ -z "$TEAM_ID" || ! "$TEAM_ID" =~ ^[A-Z0-9]{10}$ ]]; then
-    echo "A valid 10-character Apple Developer Team ID is required." >&2
+    echo "ERROR: A valid 10-character Apple Developer Team ID is required." >&2
     echo "Pass it as argument 2, set PANGAEA_IOS_DEVELOPMENT_TEAM, or configure the CMake cache." >&2
     exit 2
 fi
 
 if ! command -v xcodebuild >/dev/null 2>&1; then
-    echo "xcodebuild is required. Run this command on the configured macOS build host." >&2
+    echo "ERROR: xcodebuild is required. Run the Release build on the configured macOS host." >&2
     exit 2
 fi
 
 shopt -s nullglob
 PROJECTS=("$BUILD_DIR"/*.xcodeproj)
 if [[ ${#PROJECTS[@]} -ne 1 ]]; then
-    echo "Expected exactly one .xcodeproj in $BUILD_DIR; found ${#PROJECTS[@]}." >&2
-    echo "Configure the iOS build with the Xcode generator before running this script." >&2
+    echo "ERROR: Expected exactly one .xcodeproj in $BUILD_DIR; found ${#PROJECTS[@]}." >&2
+    echo "Configure the iOS build with the Xcode generator before building Release." >&2
     exit 2
 fi
 PROJECT_PATH="${PROJECTS[0]}"
@@ -50,20 +50,38 @@ PROJECT_PATH="${PROJECTS[0]}"
 mkdir -p "$OUTPUT_DIR"
 OUTPUT_DIR="$(cd "$OUTPUT_DIR" && pwd)"
 ARCHIVE_PATH="$BUILD_DIR/$SCHEME.xcarchive"
-EXPORT_DIR="$OUTPUT_DIR"
+DERIVED_DATA_PATH="$BUILD_DIR/ios-release-derived-data"
 
-echo "==> Creating signed App Store archive"
-xcodebuild \
-    -project "$PROJECT_PATH" \
-    -scheme "$SCHEME" \
-    -configuration Release \
-    -destination 'generic/platform=iOS' \
-    -archivePath "$ARCHIVE_PATH" \
-    -allowProvisioningUpdates \
-    DEVELOPMENT_TEAM="$TEAM_ID" \
-    archive
+run_step() {
+    local description="$1"
+    shift
+    echo "==> $description"
+    if "$@"; then
+        return 0
+    else
+        local result=$?
+        echo "ERROR: $description failed (exit code $result)." >&2
+        exit "$result"
+    fi
+}
 
-echo "==> Exporting App Store IPA"
+# Use a separate DerivedData directory because this script is launched from the
+# app target's POST_BUILD phase. The nested archive must not share build outputs
+# with the outer Qt Creator build.
+rm -rf "$ARCHIVE_PATH"
+run_step "Creating signed App Store archive" \
+    env PANGAEA_IOS_RELEASE_ARCHIVE=1 xcodebuild \
+        -project "$PROJECT_PATH" \
+        -scheme "$SCHEME" \
+        -configuration Release \
+        -destination 'generic/platform=iOS' \
+        -derivedDataPath "$DERIVED_DATA_PATH" \
+        -archivePath "$ARCHIVE_PATH" \
+        -allowProvisioningUpdates \
+        DEVELOPMENT_TEAM="$TEAM_ID" \
+        archive
+
+echo "==> Preparing App Store export options"
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 EXPORT_OPTIONS="$TMP_DIR/ExportOptions.plist"
@@ -89,22 +107,22 @@ cat > "$EXPORT_OPTIONS" <<EOF
 EOF
 
 # Remove only stale IPA outputs so the exactly-one-artifact check is meaningful.
-rm -f "$EXPORT_DIR"/*.ipa
-xcodebuild \
-    -exportArchive \
-    -archivePath "$ARCHIVE_PATH" \
-    -exportOptionsPlist "$EXPORT_OPTIONS" \
-    -exportPath "$EXPORT_DIR" \
-    -allowProvisioningUpdates
+rm -f "$OUTPUT_DIR"/*.ipa
+run_step "Exporting App Store IPA" \
+    xcodebuild \
+        -exportArchive \
+        -archivePath "$ARCHIVE_PATH" \
+        -exportOptionsPlist "$EXPORT_OPTIONS" \
+        -exportPath "$OUTPUT_DIR" \
+        -allowProvisioningUpdates
 
-IPA_FILES=("$EXPORT_DIR"/*.ipa)
+IPA_FILES=("$OUTPUT_DIR"/*.ipa)
 if [[ ${#IPA_FILES[@]} -ne 1 ]]; then
-    echo "Expected exactly one exported IPA in $EXPORT_DIR; found ${#IPA_FILES[@]}." >&2
+    echo "ERROR: Expected exactly one exported IPA in $OUTPUT_DIR; found ${#IPA_FILES[@]}." >&2
     exit 1
 fi
 
-echo "==> Verifying exported IPA"
-bash "$SCRIPT_DIR/verify_ipa.sh" "${IPA_FILES[0]}"
+run_step "Verifying exported IPA" bash "$SCRIPT_DIR/verify_ipa.sh" "${IPA_FILES[0]}"
 echo
 echo "App Store IPA is ready for Transporter:"
 echo "${IPA_FILES[0]}"

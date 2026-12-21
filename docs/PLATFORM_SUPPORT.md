@@ -82,7 +82,7 @@ Owner-reported feature-branch validation (2026-12-17) with Qt 6.12.1, Xcode 27.2
 
 Task 1 iOS acceptance targets a physical iPhone/iPad. Simulator support is deliberately deferred; do not create a separate SoX Simulator build as part of the current clean-checkout build task. After all five platform build tasks are complete, the roadmap schedules replacement of SoX and the external converter components with an in-app Qt-based converter. Reassess Simulator support as part of that work.
 
-The Release handoff uses `deploy_ios/release_ipa.sh` to build a signed Xcode Archive, export the App Store IPA, and verify its structure, architecture, Team ID, and signature in one invocation. `deploy_ios/verify_ipa.sh` remains an independent diagnostic. App Store Connect upload and processing remain manual. See [iOS build and release](IOS_BUILD.md).
+The iOS application target's CMake `POST_BUILD` hook runs for the actual Xcode `Release` configuration, so the ordinary Qt Creator Release build creates a signed Xcode Archive, exports the App Store IPA, and verifies its structure, architecture, Team ID, and signature. Debug builds do not run the distribution pipeline. A packaging failure fails the Release build. `deploy_ios/release_ipa.sh` implements the pipeline and `deploy_ios/verify_ipa.sh` remains an independent diagnostic. App Store Connect upload and processing remain manual. The integrated hook is not yet owner-validated on macOS. See [iOS build and release](IOS_BUILD.md).
 
 ### Reproducible macOS configure/build commands
 
