@@ -37,6 +37,10 @@ Upload-time conversion runs synchronously on the application thread on all platf
 2. **Windows multi-file upload:** the owner reports that the first file was converted but did not proceed to device upload; the flow queried information for the second file and then failed. Upload-time conversion no longer uses `QtConcurrent`/`QFutureWatcher`; it now runs synchronously before entering the existing device upload/acknowledgement sequence. This removes asynchronous conversion state from that flow, but the precise cause of the reported failure is not yet confirmed and runtime retest is pending.
 3. **Desktop standalone converter:** selected files were not added; QML logged “property toLocalFile is not a function”. The standalone QML was updated to convert QML url string values explicitly rather than calling a QUrl method from JavaScript. This source fix is committed, but still requires a Windows runtime retest.
 
+## Build issue — 2026-12-22
+
+- **Android JNI compile compatibility:** Qt 6.10 exposes `QNativeInterface::QAndroidApplication::context()` as the non-trivial `QtJniTypes::Context` wrapper. The `JavaFile.getFileName()` variadic JNI call now passes `context().object<jobject>()` explicitly, avoiding `-Wnon-pod-varargs`. Source change only; a full Android frontend build is still required to validate it.
+
 ## Remaining work
 
 Use docs/DEVICE_ACCEPTANCE_CHECKLIST.md as the sole minimum platform acceptance list. Run functional scenarios in Debug only. Release is a configure/build integrity check only; no Release functional retest is required. Do not spend time on device discovery, unrelated UI, packaging, installers, signing, notarization, or store submission for this milestone.
