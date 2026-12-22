@@ -2,9 +2,6 @@
 #define UICORE_H
 
 #include <QQmlApplicationEngine>
-#include <QFutureWatcher>
-#include <QPointer>
-#include <QPair>
 
 #include "irbatchconverter.h"
 
@@ -126,9 +123,6 @@ private:
 
     QString m_pickedIrPath;
     QString m_dstIrPath;
-    QFutureWatcher<QPair<QString, QString>> m_irConversionWatcher;
-    QPointer<AbstractDevice> m_conversionDevice;
-    bool m_conversionTrimConsent{false};
     bool m_irConversionInProgress{false};
 
     void beginIrConversion(bool trimConsent);
@@ -136,7 +130,7 @@ private:
 
     AbstractDevice dummyDevice{nullptr};
 
-    void uploadIr(QString srcFilePath, QString dstFilePath = "");
+    void uploadIr(QString srcFilePath, QString dstFilePath = "", QString originalFileName = {});
 #ifdef Q_OS_ANDROID
     void pickFile(ActivityType fileType, QString filter, bool allowMultiple = true);
 #endif

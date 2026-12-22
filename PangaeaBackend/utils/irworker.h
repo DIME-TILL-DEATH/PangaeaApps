@@ -31,6 +31,9 @@ public:
 
     // Converts a WAV to the application's canonical IR format in a unique app-local directory.
     static QString convertWav(const QString &sourcePath, QString *errorMessage = nullptr);
+    static QString copySourceToLocalFile(const QString &sourcePath,
+                                         const QString &originalFileName,
+                                         QString *errorMessage = nullptr);
     static QString convertedIrDirectory();
 
     bool decodeWav(const QString &filePath, QString *errorMessage = nullptr);

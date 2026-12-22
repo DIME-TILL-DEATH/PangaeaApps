@@ -6,7 +6,7 @@
 **Integration branch:** refactor/audio-converter-migration  
 **Android 10 control branch:** refactor/in-app-audio-converter  
 **Migration base:** b2351b7134721e0072e0d8f994f704e4ce8be1d8  
-**Current migration commit:** 9acdd50faec91032b32808a2a0be7136d1529546
+**Current migration commit:** pending
 
 ## Current priority
 
@@ -29,19 +29,19 @@ The migration branch has replaced WavConverterLib / SoX, WavConverterShell, the 
 
 The in-app implementation uses QAudioDecoder, writes mono / 48 kHz / signed 24-bit PCM WAV, preserves decoded duration, and applies no generic product-size cap. Device-specific trimming requires confirmation or saved “Always trim” consent. Source-observed capacity values are CP16 Legacy/Modern: 984 * 3 + 44; CP100FX: 4096 * 3 * 2 + 44. Firmware confirmation remains open in Q-10.
 
-Desktop batch conversion runs sequentially on a worker thread. Desktop upload-time conversion is asynchronous; Android/iOS decoding runs on the application thread, matching the earlier physical-device FFmpeg smoke-test context. Converted upload intermediates use unique app-local per-process/per-conversion paths; batch output is user-owned in the selected destination folder.
+Upload-time conversion runs synchronously on the application thread on all platforms; desktop batch conversion remains sequential on a worker thread. Converted upload intermediates use unique app-local per-process/per-conversion paths; batch output is user-owned in the selected destination folder.
 
 ## Owner-reported findings — 2026-12-22
 
 1. **Android, modern device:** an ordinary target-format IR uploads, but an IR requiring conversion fails with “Could not open file”. The format inspection succeeds. Log includes Qt Multimedia FFmpeg 9.0.2 and “Could not open media. FFmpeg error description: Generic error in an external library”. Root cause is not yet established; the selected WAV and a more detailed decoder trace are needed to distinguish file/codec issues from Android file access or decoder source handling.
-2. **Windows upload-time conversion:** one conversion succeeded. A later non-canonical WAV was identified as requiring conversion, but starting it reported “Conversion is already running”. The converter/watcher completion state or a decoder operation that does not terminate needs investigation.
+2. **Windows multi-file upload:** the owner reports that the first file was converted but did not proceed to device upload; the flow queried information for the second file and then failed. The previous asynchronous upload-time conversion could interleave with the device's sequential upload/acknowledgement queue. Upload-time conversion is being made synchronous; device upload remains governed by its existing acknowledgement flow.
 3. **Desktop standalone converter:** selected files were not added; QML logged “property toLocalFile is not a function”. The standalone QML was updated to convert QML url string values explicitly rather than calling a QUrl method from JavaScript. This source fix is committed, but still requires a Windows runtime retest.
 
 ## Remaining work
 
 Use docs/DEVICE_ACCEPTANCE_CHECKLIST.md as the sole minimum platform acceptance list. Run functional scenarios in Debug only. Release is a configure/build integrity check only; no Release functional retest is required. Do not spend time on device discovery, unrelated UI, packaging, installers, signing, notarization, or store submission for this milestone.
 
-The converter is not yet accepted on all five platforms. In particular, retest the standalone QML file selection fix on desktop, diagnose the Windows second-conversion state, and diagnose the modern Android decoder-open failure before marking those platforms passed.
+The converter is not yet accepted on all five platforms. In particular, retest Android SAF URI copying and upload conversion on a modern device, retest sequential multi-file upload on Windows, and retest the standalone QML file selection fix before marking those platforms passed.
 
 ## Other owner-confirmed constraints and deferred issues
 

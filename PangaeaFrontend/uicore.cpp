@@ -1,6 +1,7 @@
 #include <QDebug>
 #include <QFileInfo>
 #include <QDir>
+#include <QPointer>
 #include <QStandardPaths>
 #include <QDesktopServices>
 
@@ -10,8 +11,6 @@
 #include <QQmlFile>
 
 #include <QSettings>
-#include <QFutureWatcher>
-#include <QtConcurrent/QtConcurrent>
 
 #include "irworker.h"
 #include "irbatchconverter.h"
@@ -37,30 +36,14 @@ UiCore::UiCore(QObject *parent)
     m_currentDevice = &dummyDevice;
     m_irBatchConverter = new IrBatchConverter(this);
 
-    connect(&m_irConversionWatcher, &QFutureWatcher<QPair<QString, QString>>::finished,
-            this, [this] {
-        m_irConversionInProgress = false;
-        const auto result = m_irConversionWatcher.result();
-        if (!m_conversionDevice || m_currentDevice != m_conversionDevice.data()) {
-            emit sgIrConversionFailed(tr("The connected device changed during conversion. Please select the file again."));
-            m_conversionDevice.clear();
-            return;
-        }
-        if (result.first.isEmpty()) {
-            emit sgIrConversionFailed(result.second.isEmpty() ? tr("WAV conversion failed.") : result.second);
-            m_conversionDevice.clear();
-            return;
-        }
-        m_pickedIrPath = result.first;
-        m_conversionDevice.clear();
-        continueIrUpload(m_conversionTrimConsent);
-    });
-
 #if defined(Q_OS_ANDROID)
     appSettings = new QSettings(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
                        + "/settings.conf", QSettings::NativeFormat, this);
 
-    connect(&activityResultHandler, &ActivityResultManager::sgIrFilePicked, this, qOverload<QString, QString>(&UiCore::uploadIr));
+    connect(&activityResultHandler, &ActivityResultManager::sgIrFilePicked, this,
+            [this](const QString &filePath, const QString &fileName) {
+        uploadIr(filePath, m_dstIrPath, fileName);
+    });
     connect(&activityResultHandler, &ActivityResultManager::sgIrFileListPicked, this, qOverload<QList<QUrl>, QUrl>(&UiCore::uploadIr));
     connect(&activityResultHandler, &ActivityResultManager::sgPresetFilePicked, this, &UiCore::slImportPreset);
     connect(&activityResultHandler, &ActivityResultManager::sgFirmwareFilePicked, this, &UiCore::slFirmwareFilePicked);
@@ -77,9 +60,6 @@ UiCore::UiCore(QObject *parent)
 
 UiCore::~UiCore()
 {
-    if (m_irConversionWatcher.isRunning())
-        m_irConversionWatcher.waitForFinished();
-
     const QString convertedRoot = IRWorker::convertedIrDirectory();
     if (!convertedRoot.isEmpty())
         QDir(convertedRoot).removeRecursively();
@@ -94,21 +74,24 @@ void UiCore::disconnectFromDevice()
 }
 
 
-void UiCore::uploadIr(QString srcFilePath, QString dstFilePath)
+void UiCore::uploadIr(QString srcFilePath, QString dstFilePath, QString originalFileName)
 {
     if (m_irConversionInProgress) {
         emit sgIrConversionFailed(tr("A WAV conversion is already running."));
         return;
     }
 
-#ifndef Q_OS_ANDROID
     m_dstIrPath = dstFilePath;
-#else
-    if (!dstFilePath.isEmpty())
-        m_dstIrPath = dstFilePath;
-#endif
 
-#ifdef Q_OS_IOS
+#ifdef Q_OS_ANDROID
+    QString copyError;
+    m_pickedIrPath = IRWorker::copySourceToLocalFile(srcFilePath, originalFileName, &copyError);
+    if (m_pickedIrPath.isEmpty()) {
+        emit sgIrConversionFailed(copyError.isEmpty()
+            ? tr("The selected WAV file could not be copied to app storage.") : copyError);
+        return;
+    }
+#elif defined(Q_OS_IOS)
     IosUtils::copyFileToTmp(srcFilePath, m_pickedIrPath);
 #else
     m_pickedIrPath = srcFilePath;
@@ -193,39 +176,24 @@ void UiCore::beginIrConversion(bool trimConsent)
     }
 
     m_irConversionInProgress = true;
-    m_conversionDevice = m_currentDevice;
-    m_conversionTrimConsent = trimConsent;
-    const QString sourcePath = m_pickedIrPath;
+    QPointer<AbstractDevice> conversionDevice = m_currentDevice;
 
-#if defined(Q_OS_ANDROID) || defined(Q_OS_IOS)
-    // The physical-device FFmpeg smoke tests exercised QAudioDecoder on the
-    // application thread. Keep mobile decoding in that event-loop context.
     QString conversionError;
-    const QString outputPath = IRWorker::convertWav(sourcePath, &conversionError);
+    const QString outputPath = IRWorker::convertWav(m_pickedIrPath, &conversionError);
     m_irConversionInProgress = false;
 
-    if (!m_conversionDevice || m_currentDevice != m_conversionDevice.data()) {
-        m_conversionDevice.clear();
+    if (!conversionDevice || m_currentDevice != conversionDevice.data()) {
         emit sgIrConversionFailed(tr("The connected device changed during conversion. Please select the file again."));
         return;
     }
     if (outputPath.isEmpty()) {
-        m_conversionDevice.clear();
         emit sgIrConversionFailed(conversionError.isEmpty()
             ? tr("WAV conversion failed.") : conversionError);
         return;
     }
 
     m_pickedIrPath = outputPath;
-    m_conversionDevice.clear();
-    continueIrUpload(m_conversionTrimConsent);
-#else
-    m_irConversionWatcher.setFuture(QtConcurrent::run([sourcePath] {
-        QString error;
-        const QString outputPath = IRWorker::convertWav(sourcePath, &error);
-        return qMakePair(outputPath, error);
-    }));
-#endif
+    continueIrUpload(trimConsent);
 }
 
 void UiCore::continueIrUpload(bool trimConsent)
@@ -329,7 +297,15 @@ void UiCore::impulseUploaded()
 
     QUrl fileUrl = m_uploadFileList.takeFirst();
 #ifdef Q_OS_ANDROID
-    uploadIr(fileUrl.toString(QUrl::FullyEncoded), m_dstIrPath);
+    const QString uriString = fileUrl.toString(QUrl::FullyEncoded);
+    const QJniObject uriObject = QJniObject::callStaticObjectMethod(
+        "android/net/Uri", "parse", "(Ljava/lang/String;)Landroid/net/Uri;",
+        QJniObject::fromString(uriString).object<jstring>());
+    const QString fileName = QJniObject::callStaticObjectMethod(
+        "com.amtelectronics.utils/JavaFile", "getFileName",
+        "(Landroid/net/Uri;Landroid/content/Context;)Ljava/lang/String;",
+        uriObject.object<jobject>(), QNativeInterface::QAndroidApplication::context()).toString();
+    uploadIr(uriString, m_dstIrPath, fileName);
 #else
     uploadIr(fileUrl, m_dstIrPath);
 #endif

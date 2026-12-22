@@ -144,6 +144,52 @@ QString IRWorker::convertedIrDirectory()
         QStringLiteral("convertedIR/%1").arg(QCoreApplication::applicationPid()));
 }
 
+QString IRWorker::copySourceToLocalFile(const QString &sourcePath,
+                                         const QString &originalFileName,
+                                         QString *errorMessage)
+{
+    const QString root = convertedIrDirectory();
+    if (root.isEmpty()) {
+        if (errorMessage)
+            *errorMessage = QStringLiteral("Application data directory is unavailable");
+        return {};
+    }
+
+    const QString jobDirectory = QDir(root).filePath(
+        QStringLiteral("picked/%1").arg(QUuid::createUuid().toString(QUuid::WithoutBraces)));
+    if (!QDir().mkpath(jobDirectory)) {
+        if (errorMessage)
+            *errorMessage = QStringLiteral("Cannot create a temporary source directory");
+        return {};
+    }
+
+    QString fileName = QFileInfo(originalFileName).fileName();
+    if (fileName.isEmpty())
+        fileName = QStringLiteral("selected.wav");
+
+    const QString destination = QDir(jobDirectory).filePath(fileName);
+    QFile sourceFile(sourcePath);
+    if (!sourceFile.copy(destination)) {
+        if (errorMessage)
+            *errorMessage = QStringLiteral("Cannot copy selected WAV to app storage: %1")
+                                .arg(sourceFile.errorString());
+        QDir(jobDirectory).removeRecursively();
+        return {};
+    }
+
+    const QFileInfo copiedFile(destination);
+    if (!copiedFile.isFile() || copiedFile.size() <= 0) {
+        if (errorMessage)
+            *errorMessage = QStringLiteral("Copied source WAV is empty or unavailable");
+        QDir(jobDirectory).removeRecursively();
+        return {};
+    }
+
+    if (errorMessage)
+        errorMessage->clear();
+    return destination;
+}
+
 QString IRWorker::convertWav(const QString &sourcePath, QString *errorMessage)
 {
     const QString root = convertedIrDirectory();

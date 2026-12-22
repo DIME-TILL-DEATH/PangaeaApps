@@ -34,9 +34,9 @@ Desktop platforms are macOS, Windows, and Linux. Android and iOS are first-class
 
 ## Qt Multimedia and FFmpeg
 
-The in-app converter uses Qt Multimedia's QAudioDecoder. It requests mono, 48 kHz, Int32 decoded buffers and packs them into signed little-endian 24-bit PCM WAV. Desktop upload conversion and batch conversion run on worker threads; Android/iOS upload conversion runs in the application event-loop context used by the successful physical-device smoke tests. The required output format is mono / 48,000 Hz / signed 24-bit PCM. Input is WAV-only, full decoded duration is preserved, and no generic product-size cap is applied. The RIFF 32-bit container limit is the only format-level output bound.
+The in-app converter uses Qt Multimedia's QAudioDecoder. It requests mono, 48 kHz, Int32 decoded buffers and packs them into signed little-endian 24-bit PCM WAV. Upload-time conversion runs synchronously on the application thread on all platforms; desktop batch conversion remains on a worker thread. The required output format is mono / 48,000 Hz / signed 24-bit PCM. Input is WAV-only, full decoded duration is preserved, and no generic product-size cap is applied. The RIFF 32-bit container limit is the only format-level output bound.
 
-On Android and iOS, QT_MEDIA_BACKEND=ffmpeg is set before QGuiApplication construction. The Android native backend does not implement QAudioDecoder::setAudioFormat(), which the converter needs. On iOS, Qt's FFmpeg frameworks are embedded with qt_add_ios_ffmpeg_libraries(); this requires CMake 3.28+ and an iOS Qt package that includes the helper. The custom iOS Info.plist retains the camera and microphone usage-description keys required by Qt Multimedia.
+On Android and iOS, QT_MEDIA_BACKEND=ffmpeg is set before QGuiApplication construction. The Android native backend does not implement QAudioDecoder::setAudioFormat(), which the converter needs. Android SAF `content://` selections are copied to a unique app-private local file with Qt `QFile::copy()` before format inspection or decoding; this restores the previously working URI-to-local-file boundary and avoids asking QAudioDecoder to open a content URI. Upload-time conversion runs synchronously in the application thread on all platforms so the conversion step cannot race the device's sequential upload/acknowledgement queue. On iOS, Qt's FFmpeg frameworks are embedded with qt_add_ios_ffmpeg_libraries(); this requires CMake 3.28+ and an iOS Qt package that includes the helper. The custom iOS Info.plist retains the camera and microphone usage-description keys required by Qt Multimedia.
 
 Physical-device validation completed before the temporary smoke-test harness was removed:
 
@@ -53,7 +53,7 @@ The temporary startup smoke-test path, test-only code, diagnostics, and instruct
 - Qt 6 is required.
 - Root CMake adds PangaeaBackend and PangaeaFrontend; there are no SoX, WavConverterLib, WavConverterShell, or standalone IrConverter targets.
 - PangaeaBackend links Qt Multimedia for QAudioDecoder.
-- PangaeaFrontend links Qt Concurrent for desktop upload conversion and desktop batch conversion; Android/iOS upload conversion runs on the application thread.
+- PangaeaFrontend links Qt Concurrent for desktop batch conversion; upload-time conversion runs on the application thread on all platforms.
 - Android packages no SoX or OpenMP converter libraries.
 - The frontend chooses Desktop or Mobile QML entry points according to platform configuration.
 
@@ -107,6 +107,6 @@ Use [DEVICE_ACCEPTANCE_CHECKLIST.md](DEVICE_ACCEPTANCE_CHECKLIST.md) as the mini
 
 The required result is a working converter on macOS, Windows, Linux, Android, and iOS, plus successful Release builds. Do not expand this milestone into device discovery, unrelated UI, packaging, installer, signing, notarization, or store-submission acceptance.
 
-The desktop converter CI validates the focused converter target on Ubuntu, Windows, and macOS, but the standalone QML workflow still needs a real application check. Android upload-time conversion and Windows second-conversion state have owner-reported failures and must be retested after fixes. iOS physical-device conversion and Linux/macOS desktop application paths remain to be confirmed on the migration branch.
+The desktop converter CI validates the focused converter target on Ubuntu, Windows, and macOS, but the standalone QML workflow still needs a real application check. Android upload-time URI handling and sequential Windows multi-file upload have owner-reported failures and must be retested after the fixes. iOS physical-device conversion and Linux/macOS desktop application paths remain to be confirmed on the migration branch.
 
 Do not infer full platform acceptance from the focused desktop converter CI.
