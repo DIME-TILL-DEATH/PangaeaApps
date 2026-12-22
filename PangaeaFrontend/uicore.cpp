@@ -304,7 +304,7 @@ void UiCore::impulseUploaded()
     const QString fileName = QJniObject::callStaticObjectMethod(
         "com.amtelectronics.utils/JavaFile", "getFileName",
         "(Landroid/net/Uri;Landroid/content/Context;)Ljava/lang/String;",
-        uriObject.object<jobject>(), QNativeInterface::QAndroidApplication::context()).toString();
+        uriObject.object<jobject>(), QNativeInterface::QAndroidApplication::context().object<jobject>()).toString();
     uploadIr(uriString, m_dstIrPath, fileName);
 #else
     uploadIr(fileUrl, m_dstIrPath);
