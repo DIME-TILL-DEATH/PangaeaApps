@@ -34,7 +34,7 @@ Desktop platforms are macOS, Windows, and Linux. Android and iOS are first-class
 
 ## Qt Multimedia and FFmpeg
 
-The in-app converter uses Qt Multimedia's QAudioDecoder. It requests mono, 48 kHz, Int32 decoded buffers and packs them into signed little-endian 24-bit PCM WAV. The required output format is mono / 48,000 Hz / signed 24-bit PCM. Input is WAV-only, full decoded duration is preserved, and no generic product-size cap is applied. The RIFF 32-bit container limit is the only format-level output bound.
+The in-app converter uses Qt Multimedia's QAudioDecoder. It requests mono, 48 kHz, Int32 decoded buffers and packs them into signed little-endian 24-bit PCM WAV. Desktop upload conversion and batch conversion run on worker threads; Android/iOS upload conversion runs in the application event-loop context used by the successful physical-device smoke tests. The required output format is mono / 48,000 Hz / signed 24-bit PCM. Input is WAV-only, full decoded duration is preserved, and no generic product-size cap is applied. The RIFF 32-bit container limit is the only format-level output bound.
 
 On Android and iOS, QT_MEDIA_BACKEND=ffmpeg is set before QGuiApplication construction. The Android native backend does not implement QAudioDecoder::setAudioFormat(), which the converter needs. On iOS, Qt's FFmpeg frameworks are embedded with qt_add_ios_ffmpeg_libraries(); this requires CMake 3.28+ and an iOS Qt package that includes the helper. The custom iOS Info.plist retains the camera and microphone usage-description keys required by Qt Multimedia.
 
@@ -53,7 +53,7 @@ The temporary startup smoke-test path, test-only code, diagnostics, and instruct
 - Qt 6 is required.
 - Root CMake adds PangaeaBackend and PangaeaFrontend; there are no SoX, WavConverterLib, WavConverterShell, or standalone IrConverter targets.
 - PangaeaBackend links Qt Multimedia for QAudioDecoder.
-- PangaeaFrontend links Qt Concurrent for asynchronous upload and desktop batch conversion.
+- PangaeaFrontend links Qt Concurrent for desktop upload conversion and desktop batch conversion; Android/iOS upload conversion runs on the application thread.
 - Android packages no SoX or OpenMP converter libraries.
 - The frontend chooses Desktop or Mobile QML entry points according to platform configuration.
 

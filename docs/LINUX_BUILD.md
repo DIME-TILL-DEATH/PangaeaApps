@@ -129,6 +129,6 @@ Record the following in [the roadmap](ROADMAP.md) and [the handoff](../HANDOFF.m
 - exact configure/build commands and complete Debug/Release logs;
 - Debug launch and basic UI/device-debug usability result;
 - tar.gz contents and extraction/launch result;
-- Debian package metadata, architecture, contents, installation, desktop-entry launch, and IR converter launch result.
+- Debian package metadata, architecture, contents, installation, desktop-entry launch, and in-app IR conversion result.
 
 Linux signing is not required. Do not mark the platform complete until both clean Debug and Release builds, runtime checks, both package formats, and installation/launch checks pass on the designated Ubuntu host. Supported end-user Linux distributions and minimum runtime dependencies remain a separate owner clarification in [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md).

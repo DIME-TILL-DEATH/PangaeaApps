@@ -113,6 +113,7 @@ private slots:
     void readsChunkedWavAndPreservesDataBeyondLegacyLimit();
     void trimsOnlyOnExplicitDeviceLimitAndKeepsCompleteFrames();
     void rejectsMalformedWav();
+    void rejectsMalformedRiffChunkBoundaries();
     void convertsOnWorkerThread();
 };
 
@@ -259,6 +260,48 @@ void TestAudioIrConverter::rejectsMalformedWav()
                                            directory.filePath(QStringLiteral("out.wav")),
                                            &error));
     QVERIFY(!error.isEmpty());
+}
+
+void TestAudioIrConverter::rejectsMalformedRiffChunkBoundaries()
+{
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+
+    const QString validPath = directory.filePath(QStringLiteral("valid.wav"));
+    QVERIFY(writeChunkedPcm24Wav(validPath));
+    QFile validFile(validPath);
+    QVERIFY(validFile.open(QIODevice::ReadOnly));
+    const QByteArray valid = validFile.readAll();
+    validFile.close();
+
+    const auto writeLe32 = [](QByteArray &data, qsizetype offset, quint32 value) {
+        for (int i = 0; i < 4; ++i)
+            data[offset + i] = static_cast<char>((value >> (8 * i)) & 0xffU);
+    };
+    const auto writeBytes = [](const QString &path, const QByteArray &bytes) {
+        QFile file(path);
+        return file.open(QIODevice::WriteOnly)
+            && file.write(bytes) == bytes.size()
+            && file.flush();
+    };
+
+    QByteArray missingPadding = valid;
+    missingPadding.remove(47, 1);
+    writeLe32(missingPadding, 4, readLe32(valid, 4) - 1);
+    const QString missingPaddingPath = directory.filePath(QStringLiteral("missing-padding.wav"));
+    QVERIFY(writeBytes(missingPaddingPath, missingPadding));
+    const stWavHeader missingPaddingHeader = IRWorker::getFormatWav(missingPaddingPath);
+    QVERIFY(QByteArray(reinterpret_cast<const char *>(missingPaddingHeader.chunkId), 4)
+            != QByteArray("RIFF"));
+
+    QByteArray trailingFragment = valid;
+    trailingFragment.append("JUNK", 4);
+    writeLe32(trailingFragment, 4, readLe32(valid, 4) + 4);
+    const QString trailingFragmentPath = directory.filePath(QStringLiteral("trailing-fragment.wav"));
+    QVERIFY(writeBytes(trailingFragmentPath, trailingFragment));
+    const stWavHeader trailingHeader = IRWorker::getFormatWav(trailingFragmentPath);
+    QVERIFY(QByteArray(reinterpret_cast<const char *>(trailingHeader.chunkId), 4)
+            != QByteArray("RIFF"));
 }
 
 void TestAudioIrConverter::convertsOnWorkerThread()

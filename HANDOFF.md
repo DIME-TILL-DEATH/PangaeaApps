@@ -36,7 +36,7 @@ The migration branch has replaced:
 
 The in-app implementation uses `QAudioDecoder`, writes mono / 48 kHz / signed 24-bit PCM WAV, preserves full duration, and applies no generic product-size cap. Device-specific trimming is only allowed after confirmation or previously saved “Always trim” consent. Source-observed capacity values are CP16 Legacy/Modern: `984 * 3 + 44`; CP100FX: `4096 * 3 * 2 + 44`. Firmware confirmation is still open; see Q-10.
 
-Desktop batch conversion is now available in Pangaea's desktop UI. Upload-time conversion is asynchronous and shared by desktop/mobile; preview conversion is shared by CPModern and CP100FX. Converted upload intermediates use unique app-local per-process/per-conversion paths; batch output is user-owned in the selected destination folder.
+Desktop batch conversion is now available in Pangaea's desktop UI. Desktop upload-time conversion is asynchronous; Android/iOS decoding stays on the application thread to match the tested FFmpeg runtime context. Preview conversion is shared by CPModern and CP100FX. Converted upload intermediates use unique app-local per-process/per-conversion paths; batch output is user-owned in the selected destination folder.
 
 The focused test suite covers RIFF ancillary/odd-sized chunks, complete data beyond the former 32 KB cap, malformed input, device-specific frame-aligned trimming, and worker-thread decoding. CI run [#51028158559](https://github.com/DIME-TILL-DEATH/PangaeaApps/actions/runs/51028158559) passed configure, build, and tests on Ubuntu 22.04 / Qt 6.12.1, Windows Server 2022 / Qt 6.12.1, and macOS 15 Intel / Qt 6.7.3. It does not prove full-app packaging or mobile runtime behavior.
 

@@ -39,6 +39,7 @@ UiCore::UiCore(QObject *parent)
 
     connect(&m_irConversionWatcher, &QFutureWatcher<QPair<QString, QString>>::finished,
             this, [this] {
+        m_irConversionInProgress = false;
         const auto result = m_irConversionWatcher.result();
         if (!m_conversionDevice || m_currentDevice != m_conversionDevice.data()) {
             emit sgIrConversionFailed(tr("The connected device changed during conversion. Please select the file again."));
@@ -95,7 +96,7 @@ void UiCore::disconnectFromDevice()
 
 void UiCore::uploadIr(QString srcFilePath, QString dstFilePath)
 {
-    if (m_irConversionWatcher.isRunning()) {
+    if (m_irConversionInProgress) {
         emit sgIrConversionFailed(tr("A WAV conversion is already running."));
         return;
     }
@@ -177,7 +178,7 @@ void UiCore::convertAndUploadIr(QString sourcePath, QString destinationPath)
 
 void UiCore::beginIrConversion(bool trimConsent)
 {
-    if (m_irConversionWatcher.isRunning()) {
+    if (m_irConversionInProgress) {
         emit sgIrConversionFailed(tr("A WAV conversion is already running."));
         return;
     }
@@ -190,14 +191,40 @@ void UiCore::beginIrConversion(bool trimConsent)
         return;
     }
 
+    m_irConversionInProgress = true;
     m_conversionDevice = m_currentDevice;
     m_conversionTrimConsent = trimConsent;
     const QString sourcePath = m_pickedIrPath;
+
+#if defined(Q_OS_ANDROID) || defined(Q_OS_IOS)
+    // The physical-device FFmpeg smoke tests exercised QAudioDecoder on the
+    // application thread. Keep mobile decoding in that event-loop context.
+    QString conversionError;
+    const QString outputPath = IRWorker::convertWav(sourcePath, &conversionError);
+    m_irConversionInProgress = false;
+
+    if (!m_conversionDevice || m_currentDevice != m_conversionDevice.data()) {
+        m_conversionDevice.clear();
+        emit sgIrConversionFailed(tr("The connected device changed during conversion. Please select the file again."));
+        return;
+    }
+    if (outputPath.isEmpty()) {
+        m_conversionDevice.clear();
+        emit sgIrConversionFailed(conversionError.isEmpty()
+            ? tr("WAV conversion failed.") : conversionError);
+        return;
+    }
+
+    m_pickedIrPath = outputPath;
+    m_conversionDevice.clear();
+    continueIrUpload(m_conversionTrimConsent);
+#else
     m_irConversionWatcher.setFuture(QtConcurrent::run([sourcePath] {
         QString error;
         const QString outputPath = IRWorker::convertWav(sourcePath, &error);
         return qMakePair(outputPath, error);
     }));
+#endif
 }
 
 void UiCore::continueIrUpload(bool trimConsent)

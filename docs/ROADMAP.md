@@ -191,7 +191,7 @@ The temporary startup smoke-test code, invocation path, plugin diagnostics, and 
 - `AudioIrConverter` uses `QAudioDecoder` to decode/resample WAV input to mono / 48 kHz / Int32 buffers, then packs signed little-endian 24-bit PCM and writes the WAV through `QSaveFile`.
 - Android and iOS select the FFmpeg multimedia backend before `QGuiApplication` construction. iOS continues to embed FFmpeg frameworks through `qt_add_ios_ffmpeg_libraries()`.
 - `IRWorker` parses RIFF chunks (including ancillary and odd-sized chunks), validates canonical PCM input, preserves complete data beyond the former 32 KB cap, and rewrites valid WAV sizes after device-specific trimming.
-- Upload-time conversion is asynchronous and checks that the same device remains connected before continuing. Desktop batch conversion is in-app, sequential, cancellable, and reports per-file success/failure.
+- Desktop upload-time conversion is asynchronous and checks that the same device remains connected before continuing. Android/iOS decoding stays on the application thread, matching the physical-device FFmpeg runtime context. Desktop batch conversion is in-app, sequential, cancellable, and reports per-file success/failure.
 - CPModern and CP100FX preview paths use the same WAV converter. CP16 Legacy/Modern and CP100FX upload paths use the same canonical WAV parser and consent-gated device trimming.
 - Focused tests cover conversion, non-WAV/malformed rejection, ancillary and odd-sized RIFF chunks, data beyond the former cap, frame-aligned device trimming, and worker-thread decoding.
 

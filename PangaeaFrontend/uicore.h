@@ -129,6 +129,7 @@ private:
     QFutureWatcher<QPair<QString, QString>> m_irConversionWatcher;
     QPointer<AbstractDevice> m_conversionDevice;
     bool m_conversionTrimConsent{false};
+    bool m_irConversionInProgress{false};
 
     void beginIrConversion(bool trimConsent);
     void continueIrUpload(bool trimConsent);

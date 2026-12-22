@@ -92,10 +92,13 @@ bool findWavChunks(QFile &file, stWavHeader *header, quint64 *dataOffset, quint3
             haveData = true;
         }
 
-        position = payloadEnd + (chunkSize & 1U);
+        const quint64 nextPosition = payloadEnd + (chunkSize & 1U);
+        if (nextPosition > riffEnd)
+            return false;
+        position = nextPosition;
     }
 
-    return haveFormat && haveData;
+    return haveFormat && haveData && position == riffEnd;
 }
 
 QByteArray makeCanonicalHeader(quint32 pcmBytes)
