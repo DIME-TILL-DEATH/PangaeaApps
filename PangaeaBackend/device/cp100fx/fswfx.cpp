@@ -1,0 +1,68 @@
+
+#include "fswfx.h"
+#include "modules/controlvalue.h"
+
+FswFx::FswFx(quint8 num, AbstractDevice *owner)
+    : AbstractModule(owner, ModuleType::SYSTEM, QString("Footswitch %1").arg(num), ""),
+    m_num{num}
+{
+    m_mode = new ControlValue(this, nullptr, QString("fsw %1 mode").arg(m_num), "Mode");
+
+    m_pressType = new ControlValue(this, nullptr, QString("fsw %1 ptype").arg(m_num), "Press type:");
+    m_holdType = new ControlValue(this, nullptr, QString("fsw %1 htype").arg(m_num), "Hold type:");
+
+    m_controllerPressNum = new ControlValue(this, nullptr, QString("fsw %1 cpressnum").arg(m_num), "Press CC#:", "", 0, 127, 0, 127);
+    m_controllerHoldNum = new ControlValue(this, nullptr, QString("fsw %1 choldnum").arg(m_num), "Hold CC#:", "", 0, 127, 0, 127);
+
+    for(int i=0; i<4; ++i)
+    {
+        m_pressPreset[i] = new ControlValue(this, nullptr, QString("fsw %1 ppressnum %2").arg(m_num).arg(i), "", "", 0, 98, 0, 98);
+    }
+
+    for(int i=0; i<4; ++i)
+    {
+        m_holdPreset[i] = new ControlValue(this, nullptr, QString("fsw %1 pholdnum %2").arg(m_num).arg(i), "", "", 0, 98, 0, 98);
+    }
+}
+
+QStringList FswFx::ccNames()
+{
+    QStringList names;
+
+    names.append("Off");
+
+    for(quint8 i=0; i<127; i++)
+    {
+        names.append(QString::number(i));
+    }
+    return names;
+}
+
+void FswFx::setData(const TSystemSettingsFx &data)
+{
+    m_mode->setControlValue(data.fswMode[m_num]);
+    m_pressType->setControlValue(data.fswPressType[m_num]);
+    m_holdType->setControlValue(data.fswHoldType[m_num]);
+    m_controllerPressNum->setControlValue(data.fswControlPressCc[m_num]);
+    m_controllerHoldNum->setControlValue(data.fswControlHoldCc[m_num]);
+    for(int i=0; i<4; i++) {
+        m_pressPreset[i]->setControlValue(data.fswPressPreset[m_num][i]);
+        m_holdPreset[i]->setControlValue(data.fswHoldPreset[m_num][i]);
+    }
+    emit dataChanged();
+    emit fswTypeChanged();
+}
+
+ControlValue* FswFx::mode() const { return m_mode; }
+ControlValue* FswFx::pressType() const { return m_pressType; }
+ControlValue* FswFx::holdType() const { return m_holdType; }
+ControlValue* FswFx::controllerPressNum() const { return m_controllerPressNum; }
+ControlValue* FswFx::controllerHoldNum() const { return m_controllerHoldNum; }
+ControlValue* FswFx::pressPreset1() const { return m_pressPreset[0]; }
+ControlValue* FswFx::pressPreset2() const { return m_pressPreset[1]; }
+ControlValue* FswFx::pressPreset3() const { return m_pressPreset[2]; }
+ControlValue* FswFx::pressPreset4() const { return m_pressPreset[3]; }
+ControlValue* FswFx::holdPreset1() const { return m_holdPreset[0]; }
+ControlValue* FswFx::holdPreset2() const { return m_holdPreset[1]; }
+ControlValue* FswFx::holdPreset3() const { return m_holdPreset[2]; }
+ControlValue* FswFx::holdPreset4() const { return m_holdPreset[3]; }

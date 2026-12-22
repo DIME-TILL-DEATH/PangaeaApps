@@ -1,0 +1,8 @@
+<RCC>
+    <qresource prefix="/">
+        <file>translations/Pangaea-desktop_de.qm</file>
+        <file>translations/Pangaea-desktop_en.qm</file>
+        <file>translations/Pangaea-desktop_it.qm</file>
+        <file>translations/Pangaea-desktop_ru.qm</file>
+    </qresource>
+</RCC>
