@@ -7,11 +7,11 @@
 **Android 10 control branch:** `refactor/in-app-audio-converter`  
 **Active migration branch:** `refactor/audio-converter-migration`  
 **Migration base:** `b2351b7134721e0072e0d8f994f704e4ce8be1d8`
-**Current migration commit:** `67e0a39b3f600772d594a314a775d2662d7a9dbf`
+**Current migration commit before this documentation update:** `5013a81970897a3fdd249ae773eba9352a1d15fb`
 
 ## Current priority
 
-Task 2 — replace the legacy SoX converter stack with the in-app Qt Multimedia converter. Work is grouped into one coherent change set; avoid one-commit-per-file or one-commit-per-step. The original `refactor/in-app-audio-converter` branch is intentionally left unchanged so the owner can check out that exact state for the separate Android 10 physical-device test.
+Task 2 — replace the legacy SoX converter stack with the in-app Qt Multimedia converter. Work is grouped into one coherent change set; avoid one-commit-per-file or one-commit-per-step. The original `refactor/in-app-audio-converter` branch was used for the separate Android 10 physical-device test and remains the preserved control branch.
 
 No merge into `dev` is authorized. Preferred eventual integration is a squash merge after review and owner validation.
 
@@ -22,7 +22,7 @@ Physical-device smoke tests completed before the temporary harness was removed:
 - **Android (modern Honor/Huawei device):** FFmpeg backend initialized; `QAudioDecoder::isSupported()` returned true; actual decoded buffers were mono / 48 kHz / Int32; stereo 16 kHz / 16-bit WAV converted to mono / 48 kHz / signed 24-bit PCM WAV. Smoke test passed.
 - **Android shutdown observation:** after `main() returned 0`, the process received SIGBUS in the Qt main-loop thread. The owner explicitly deferred this unrelated lifecycle issue for later application-lifecycle refactoring. Do not claim it is fixed or treat it as a converter test failure.
 - **iOS (physical iPad):** FFmpeg 9.0.2 initialized; QAudioDecoder supported; actual decoded buffers were mono / 48 kHz / Int32; the same conversion scenario passed with 4,752 output frames and 14,300 output bytes.
-- **Android 10:** separate physical-device validation remains with the owner on `refactor/in-app-audio-converter`. This is not a blocker for implementation on the migration branch and must be described as one tested device/configuration if it passes.
+- **Android 10 (physical device):** owner reports the smoke test passed on the preserved control branch `refactor/in-app-audio-converter`. Record this as a successful test of that Android 10 device/configuration; it is not evidence for every Android 10 device or for the post-migration signed AAB.
 
 The Debug-only mobile smoke-test harness and its temporary invocation, plugin diagnostics, platform settings, and documentation have been removed. Permanent focused converter tests remain.
 
@@ -42,7 +42,7 @@ The focused test suite covers RIFF ancillary/odd-sized chunks and malformed chun
 
 ## Remaining work
 
-1. Owner repeats clean-checkout Debug/Release and runtime/package validation on all five platforms after migration: macOS, Windows, Linux, Android, and iOS. Especially inspect the Android signed AAB for both required ARM ABIs and the iOS Release Archive/IPA for embedded/signed FFmpeg frameworks.
+1. Owner completes the physical-device/platform acceptance checklist in [`docs/DEVICE_ACCEPTANCE_CHECKLIST.md`](docs/DEVICE_ACCEPTANCE_CHECKLIST.md): post-migration Debug/Release runtime and package validation on macOS, Windows, Linux, Android, and iOS. Android 10 converter smoke test is already passed; signed AAB inspection and post-migration package validation remain open. Verify iOS Release Archive/IPA FFmpeg embedding and signing.
 2. Confirm converted-file lifecycle, overwrite/collision behavior, and device-specific trim limits on the actual device workflows. The source-observed trim values remain open for firmware/hardware confirmation in Q-10.
 
 ## Other owner-confirmed constraints and deferred issues

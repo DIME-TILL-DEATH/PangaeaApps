@@ -29,7 +29,7 @@ Desktop platforms are macOS, Windows, and Linux. Android and iOS are first-class
 | macOS | Deployment target 11.0; universal arm64;x86_64; Qt 6.7.3; desktop QML entry point; Release packaging commands | Owner confirms the complete pre-migration Debug/Release and distribution acceptance flow on the designated Mac. Repeat clean-checkout validation after converter migration. |
 | Windows | WIN32 desktop configuration; Release staging under <build-dir>/bin/release; Inno Setup writes the installer to deploy_windows/artifacts; x64 installer embeds the tracked redistributable | Windows 10 version 1809 is the agreed build host, not the declared minimum end-user OS. The revised output-directory layout still requires an owner-side Release/installer recheck. |
 | Linux | CMAKE_SYSTEM_NAME=Linux; Release stages dependencies and Debian assembly under the build directory, then writes tar.gz and Debian packages to deploy_linux/artifacts using cqtdeployer | Owner reports successful Debug/Release builds and package generation on Ubuntu 24.04 / Qt 6.12.1. Runtime launch, archive extraction, Debian installation, and supported end-user distributions remain open. |
-| Android | Target SDK 36; minimum SDK 28 (Android 9 / API 28); Debug uses the selected Qt Kit ABI; Release packages armeabi-v7a + arm64-v8a; pinned KDAB Android OpenSSL source | Qt 6.12's Android support range includes Android 10 (API 29). A physical-device QAudioDecoder smoke test passed on a modern Android device; a separate Android 10 device check remains planned. AAB signature and post-migration package validation remain open. |
+| Android | Target SDK 36; minimum SDK 28 (Android 9 / API 28); Debug uses the selected Qt Kit ABI; Release packages armeabi-v7a + arm64-v8a; pinned KDAB Android OpenSSL source | Qt 6.12's Android support range includes Android 10 (API 29). Physical-device QAudioDecoder smoke tests passed on a modern Android device and on an Android 10 device (the latter on the preserved control branch). AAB signature and post-migration package validation remain open. |
 | iOS | iOS-specific sources, custom Info.plist, launch screen and asset catalog; Xcode generator; Qt Multimedia FFmpeg frameworks embedded with qt_add_ios_ffmpeg_libraries() | A physical iPad QAudioDecoder smoke test passed with Qt 6.12.1 / FFmpeg 9.0.2. Post-migration Release Archive/IPA embedding and signing must be rechecked. Independent IPA verification remains open. |
 
 ## Qt Multimedia and FFmpeg
@@ -42,7 +42,7 @@ Physical-device validation completed before the temporary smoke-test harness was
 
 - Android: FFmpeg backend initialized; QAudioDecoder::isSupported() was true; actual decoded buffers were mono / 48 kHz / Int32; stereo 16 kHz / 16-bit WAV converted to mono / 48 kHz / signed 24-bit PCM WAV. The smoke test passed. A SIGBUS occurred after main() returned 0 during Qt main-loop shutdown; the owner explicitly deferred this separate lifecycle issue.
 - iOS: FFmpeg 9.0.2 initialized on a physical iPad; QAudioDecoder was supported; actual buffers were mono / 48 kHz / Int32; the same conversion scenario passed.
-- Android 10: not yet individually runtime-tested in Pangaea. The owner plans a separate physical-device check on the preserved control branch refactor/in-app-audio-converter. It does not block implementation on refactor/audio-converter-migration.
+- Android 10: the owner reports that the physical-device smoke test passed on the preserved control branch `refactor/in-app-audio-converter`. This confirms the tested Android 10 device/configuration only; post-migration signed AAB and full application acceptance remain separate checks.
 
 The temporary startup smoke-test path, test-only code, diagnostics, and instructions have been removed. Permanent focused converter tests remain under tests/AudioConverter.
 
@@ -103,7 +103,7 @@ The focused .github/workflows/audio-converter-ci.yml workflow builds and runs te
 
 ## Remaining platform acceptance
 
-After migration, repeat clean-checkout Debug/Release builds and required runtime/package checks on all five platforms. In particular:
+After migration, complete the physical-device/platform checklist in [`DEVICE_ACCEPTANCE_CHECKLIST.md`](DEVICE_ACCEPTANCE_CHECKLIST.md), repeating clean-checkout Debug/Release builds and required runtime/package checks on all five platforms. Android 10 converter smoke test is already passed on the preserved control branch. In particular:
 
 - macOS: universal architectures, macOS 11 minimum, both signed package types, notarization/stapling, installation, and runtime.
 - Windows: Release staging, Inno Setup installer, VC++ redistributable behavior, installation, and runtime.
