@@ -7,7 +7,7 @@
 **Android 10 control branch:** `refactor/in-app-audio-converter`  
 **Active migration branch:** `refactor/audio-converter-migration`  
 **Migration base:** `b2351b7134721e0072e0d8f994f704e4ce8be1d8`
-**Current migration commit:** `7f825f0b391cd99cee1ab9baaad4711e6ef29f2f`
+**Current migration commit:** `67e0a39b3f600772d594a314a775d2662d7a9dbf`
 
 ## Current priority
 
@@ -26,7 +26,7 @@ Physical-device smoke tests completed before the temporary harness was removed:
 
 The Debug-only mobile smoke-test harness and its temporary invocation, plugin diagnostics, platform settings, and documentation have been removed. Permanent focused converter tests remain.
 
-## Migration implementation in progress
+## Migration implementation complete — owner validation pending
 
 The migration branch has replaced:
 
@@ -38,7 +38,7 @@ The in-app implementation uses `QAudioDecoder`, writes mono / 48 kHz / signed 24
 
 Desktop batch conversion is now available in Pangaea's desktop UI. Desktop upload-time conversion is asynchronous; Android/iOS decoding stays on the application thread to match the tested FFmpeg runtime context. Preview conversion is shared by CPModern and CP100FX. Converted upload intermediates use unique app-local per-process/per-conversion paths; batch output is user-owned in the selected destination folder.
 
-The focused test suite covers RIFF ancillary/odd-sized chunks, complete data beyond the former 32 KB cap, malformed input, device-specific frame-aligned trimming, and worker-thread decoding. CI run [#51028158559](https://github.com/DIME-TILL-DEATH/PangaeaApps/actions/runs/51028158559) passed configure, build, and tests on Ubuntu 22.04 / Qt 6.12.1, Windows Server 2022 / Qt 6.12.1, and macOS 15 Intel / Qt 6.7.3. It does not prove full-app packaging or mobile runtime behavior.
+The focused test suite covers RIFF ancillary/odd-sized chunks and malformed chunk boundaries, complete data beyond the former 32 KB cap, malformed/non-WAV rejection, canonical frame alignment, device-specific frame-aligned trimming, and worker-thread decoding. CI run [#51032596526](https://github.com/DIME-TILL-DEATH/PangaeaApps/actions/runs/51032596526) passed configure, build, and tests on Ubuntu 22.04 / Qt 6.12.1, Windows Server 2022 / Qt 6.12.1, and macOS 15 Intel / Qt 6.7.3. It does not prove full-app packaging or mobile runtime behavior.
 
 ## Remaining work
 
