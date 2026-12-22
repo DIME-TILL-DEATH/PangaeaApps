@@ -29,7 +29,7 @@ Desktop platforms are macOS, Windows, and Linux. Android and iOS are first-class
 | macOS | Deployment target 11.0; universal arm64;x86_64; Qt 6.7.3; desktop QML entry point; Release packaging commands | Owner confirms the complete pre-migration Debug/Release and distribution acceptance flow on the designated Mac. Repeat clean-checkout validation after converter migration. |
 | Windows | WIN32 desktop configuration; Release staging under <build-dir>/bin/release; Inno Setup writes the installer to deploy_windows/artifacts; x64 installer embeds the tracked redistributable | Windows 10 version 1809 is the agreed build host, not the declared minimum end-user OS. The revised output-directory layout still requires an owner-side Release/installer recheck. |
 | Linux | CMAKE_SYSTEM_NAME=Linux; Release stages dependencies and Debian assembly under the build directory, then writes tar.gz and Debian packages to deploy_linux/artifacts using cqtdeployer | Owner reports successful Debug/Release builds and package generation on Ubuntu 24.04 / Qt 6.12.1. Runtime launch, archive extraction, Debian installation, and supported end-user distributions remain open. |
-| Android | Target SDK 36; minimum SDK 28 (Android 9 / API 28); Debug uses the selected Qt Kit ABI; Release packages armeabi-v7a + arm64-v8a; pinned KDAB Android OpenSSL source | Qt 6.12's Android support range includes Android 10 (API 29). Physical-device QAudioDecoder smoke tests passed on a modern Android device and on an Android 10 device (the latter on the preserved control branch). AAB signature and post-migration package validation remain open. |
+| Android | Target SDK 36; minimum SDK 28 (Android 9 / API 28); Debug uses the selected Qt Kit ABI; Release packages armeabi-v7a + arm64-v8a; pinned KDAB Android OpenSSL source | Earlier QAudioDecoder smoke tests passed on one modern device and one Android 10 device (Android 10 on the preserved control branch). On 2026-12-22, the owner reported that upload-time conversion on a modern device fails to open a WAV that passes format inspection; migration-branch Android acceptance is blocked pending diagnosis and retest. |
 | iOS | iOS-specific sources, custom Info.plist, launch screen and asset catalog; Xcode generator; Qt Multimedia FFmpeg frameworks embedded with qt_add_ios_ffmpeg_libraries() | A physical iPad QAudioDecoder smoke test passed with Qt 6.12.1 / FFmpeg 9.0.2. Post-migration Release Archive/IPA embedding and signing must be rechecked. Independent IPA verification remains open. |
 
 ## Qt Multimedia and FFmpeg
@@ -101,14 +101,12 @@ Backend tests are required on all target platforms, subject to practical test ex
 
 The focused .github/workflows/audio-converter-ci.yml workflow builds and runs tests/AudioConverter on Ubuntu 22.04 / Qt 6.12.1, Windows Server 2022 / Qt 6.12.1, and macOS 15 Intel / Qt 6.7.3. Run [#51028158559](https://github.com/DIME-TILL-DEATH/PangaeaApps/actions/runs/51028158559) passed configure, build, and tests on all three jobs. The suite covers WAV conversion, non-WAV/malformed rejection, ancillary/odd RIFF chunks, preservation beyond the former 32 KB limit, device-specific frame-aligned trimming, and worker-thread decoding. It does not configure or package the full Pangaea application and does not cover Android/iOS runtime or Release package validation.
 
-## Remaining platform acceptance
+## Remaining converter acceptance
 
-After migration, complete the physical-device/platform checklist in [`DEVICE_ACCEPTANCE_CHECKLIST.md`](DEVICE_ACCEPTANCE_CHECKLIST.md), repeating clean-checkout Debug/Release builds and required runtime/package checks on all five platforms. Android 10 converter smoke test is already passed on the preserved control branch. In particular:
+Use [DEVICE_ACCEPTANCE_CHECKLIST.md](DEVICE_ACCEPTANCE_CHECKLIST.md) as the minimum acceptance scope for the current migration milestone. Functional checks run in Debug only. Release is checked for successful configure/build; Release runtime behavior is not repeated.
 
-- macOS: universal architectures, macOS 11 minimum, both signed package types, notarization/stapling, installation, and runtime.
-- Windows: Release staging, Inno Setup installer, VC++ redistributable behavior, installation, and runtime.
-- Linux: Debug launch, tar.gz extraction/launch, Debian installation, and runtime.
-- Android: physical upload conversion, signed AAB containing both ARM ABIs, signature verification, and UI/insets checks.
-- iOS: physical upload conversion, Release Archive/export, FFmpeg framework embedding/signing, and IPA verification.
+The required result is a working converter on macOS, Windows, Linux, Android, and iOS, plus successful Release builds. Do not expand this milestone into device discovery, unrelated UI, packaging, installer, signing, notarization, or store-submission acceptance.
+
+The desktop converter CI validates the focused converter target on Ubuntu, Windows, and macOS, but the standalone QML workflow still needs a real application check. Android upload-time conversion and Windows second-conversion state have owner-reported failures and must be retested after fixes. iOS physical-device conversion and Linux/macOS desktop application paths remain to be confirmed on the migration branch.
 
 Do not infer full platform acceptance from the focused desktop converter CI.
