@@ -2,7 +2,7 @@
 
 Эта процедура предназначена только для **Standalone-пакета**, который распространяется вне Mac App Store.
 
-Release-сборка подписывает приложение сертификатом Developer ID Application, создаёт установочный пакет и подписывает его сертификатом Developer ID Installer. Нотариализация и stapling выполняются вручную после сборки.
+Release-сборка подписывает приложение как единый bundle сертификатом Developer ID Application с Hardened Runtime, создаёт установочный пакет и подписывает его сертификатом Developer ID Installer. Отдельного IR converter executable нет. Нотариализация и stapling выполняются вручную после сборки.
 
 Исходный подписанный пакет:
 
@@ -65,7 +65,6 @@ spctl --assess --type install --verbose=4 Pangaea-desktop-notarized.pkg
 | Developer name | `AMT corporation S.R.L.` |
 | Team ID | `4PGXCAZDT5` |
 | Application Bundle ID | `com.amtelectronics.pangaea-desktop` |
-| Helper executable | `IrConverter` |
 | Сертификат подписи приложения | `Developer ID Application: AMT corporation S.R.L. (4PGXCAZDT5)` |
 | Сертификат подписи установщика | `Developer ID Installer: AMT corporation S.R.L. (4PGXCAZDT5)` |
 | Профиль notarytool в Keychain | `AMT-Notarization` |
@@ -177,7 +176,6 @@ xcrun notarytool history --keychain-profile "AMT-Notarization"
 Выполни обычную macOS Release-сборку с включённым Release packaging. В ходе неё создаются и подписываются:
 
 - приложение Pangaea сертификатом Developer ID Application с Hardened Runtime;
-- helper executable `IrConverter` с Developer ID Application и Hardened Runtime;
 - установочный пакет сертификатом Developer ID Installer.
 
 После успешной сборки CMake копирует итоговый подписанный пакет сюда:
