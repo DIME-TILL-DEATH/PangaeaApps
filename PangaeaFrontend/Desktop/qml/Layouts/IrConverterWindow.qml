@@ -30,9 +30,22 @@ ApplicationWindow {
         property alias fileSuffix: suffixField.text
     }
 
+    // QML's url values are JavaScript strings, not QUrl instances. Convert the
+    // file URL explicitly instead of calling the C++ QUrl::toLocalFile() method.
+    function localFilePath(url) {
+        let value = String(url);
+        if (!value.startsWith("file://"))
+            return "";
+
+        value = decodeURIComponent(value.substring("file://".length));
+        if (Qt.platform.os === "windows" && /^\/[A-Za-z]:\//.test(value))
+            value = value.substring(1);
+        return value;
+    }
+
     function addSelectedFiles(urls) {
         for (let i = 0; i < urls.length; ++i) {
-            const path = urls[i].toLocalFile();
+            const path = localFilePath(urls[i]);
             if (!path.length)
                 continue;
 
@@ -45,7 +58,7 @@ ApplicationWindow {
             }
 
             if (!exists) {
-                const parts = path.split(/[\\/]/);
+                const parts = path.split(/[\\\\/]/);
                 sourceModel.append({
                     filePath: path,
                     fileName: parts[parts.length - 1]
@@ -57,7 +70,7 @@ ApplicationWindow {
 
     Component.onCompleted: {
         converter.prepareDefaultDestination();
-        const savedDestination = folderDialog.currentFolder.toLocalFile();
+        const savedDestination = localFilePath(folderDialog.currentFolder);
         destinationField.text = savedDestination.length
             ? savedDestination : converter.defaultDestinationPath;
     }
@@ -238,17 +251,17 @@ ApplicationWindow {
     FolderDialog {
         id: folderDialog
         currentFolder: converter.defaultDestinationUrl
-        onAccepted: destinationField.text = currentFolder.toLocalFile()
+        onAccepted: destinationField.text = root.localFilePath(currentFolder)
     }
 
     MessageDialog {
         id: resultDialog
         title: qsTr("Conversion finished")
         buttons: MessageDialog.Ok
-        text: qsTr("Converted: %1\nFailed: %2\nNot processed: %3")
+        text: qsTr("Converted: %1\\nFailed: %2\\nNot processed: %3")
             .arg(fileOkCount).arg(fileFailedCount)
             .arg(fileCount - fileOkCount - fileFailedCount)
-            + (failureDetails.length ? "\n\n" + failureDetails : "")
+            + (failureDetails.length ? "\\n\\n" + failureDetails : "")
     }
 
     MessageDialog {
@@ -268,7 +281,7 @@ ApplicationWindow {
         function onSgFileFailed(sourcePath, reason) {
             ++fileFailedCount;
             progress.value = fileOkCount + fileFailedCount;
-            failureDetails += sourcePath.split(/[\\/]/).pop() + ": " + reason + "\n";
+            failureDetails += sourcePath.split(/[\\\\/]/).pop() + ": " + reason + "\\n";
         }
 
         function onSgOperationFinished() {
