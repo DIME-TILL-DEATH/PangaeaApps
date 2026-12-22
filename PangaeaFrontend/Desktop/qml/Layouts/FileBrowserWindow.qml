@@ -406,7 +406,7 @@ Window{
     DialogCheckBox{
         id: _msgTrimFileDialog
 
-        chkBoxText: qsTr("Always trim WAV")
+        chkBoxText: qsTr("Always trim")
 
         anchors.centerIn: Overlay.overlay
 

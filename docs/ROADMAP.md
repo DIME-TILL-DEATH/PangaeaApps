@@ -172,7 +172,7 @@ The temporary startup smoke-test code, invocation path, plugin diagnostics, and 
 
 ## Task 2 — Replace the legacy audio converter stack with an in-app Qt converter
 
-**Status:** Implementation in progress on `refactor/audio-converter-migration`, forked from `refactor/in-app-audio-converter` at `b2351b7134721e0072e0d8f994f704e4ce8be1d8`. The original branch is intentionally preserved for the owner's Android 10 test.
+**Status:** Implementation is in place on `refactor/audio-converter-migration` (implementation commit: `7f825f0b391cd99cee1ab9baaad4711e6ef29f2f`). The branch was forked from `refactor/in-app-audio-converter` at `b2351b7134721e0072e0d8f994f704e4ce8be1d8`; the original branch remains unchanged for the owner's Android 10 test. Focused desktop converter CI passed on all three platforms; owner-side full-app and package validation remains outstanding.
 
 **Goal:** Replace SoX, `WavConverterLib`, `WavConverterShell`, and the standalone `IrConverter` executable with application-owned Qt Multimedia conversion. No merge into `dev` without an explicit owner request.
 
@@ -193,16 +193,16 @@ The temporary startup smoke-test code, invocation path, plugin diagnostics, and 
 - `IRWorker` parses RIFF chunks (including ancillary and odd-sized chunks), validates canonical PCM input, preserves complete data beyond the former 32 KB cap, and rewrites valid WAV sizes after device-specific trimming.
 - Upload-time conversion is asynchronous and checks that the same device remains connected before continuing. Desktop batch conversion is in-app, sequential, cancellable, and reports per-file success/failure.
 - CPModern and CP100FX preview paths use the same WAV converter. CP16 Legacy/Modern and CP100FX upload paths use the same canonical WAV parser and consent-gated device trimming.
-- Focused tests cover conversion, non-WAV rejection, ancillary RIFF chunks, data beyond the former cap, and frame-aligned device trimming.
+- Focused tests cover conversion, non-WAV/malformed rejection, ancillary and odd-sized RIFF chunks, data beyond the former cap, frame-aligned device trimming, and worker-thread decoding.
 
 ### Required completion and verification
 
-- [ ] Finish the source/build/deployment audit and remove all legacy SoX binaries/archives, OpenMP runtime files used only by SoX, converter source projects, helper executable assets, and obsolete package/signing/installer references.
-- [ ] Audit every application and device call site, including preview, import, upload, auto-convert, batch conversion, and failure/cancellation behavior.
+- [x] Finish the source/build/deployment audit and remove all legacy SoX binaries/archives, OpenMP runtime files used only by SoX, converter source projects, helper executable assets, and obsolete package/signing/installer references.
+- [x] Audit every application and device call site, including preview, import, upload, auto-convert, batch conversion, and failure/cancellation behavior.
 - [ ] Confirm temporary converted-file cleanup and overwrite/collision behavior on each platform.
-- [ ] Run the focused desktop converter CI matrix (Ubuntu / Qt 6.12.1, Windows / Qt 6.12.1, macOS / Qt 6.7.3) and resolve all failures. The workflow tests the converter target only, not the full application or mobile packages.
-- [ ] Perform a repository-wide audit for SoX, `converter-lib`, `IrConverter`, obsolete OpenMP libraries, smoke-test symbols, launch arguments, and test-only platform settings. Retain only user-facing in-app IR converter references and permanent test infrastructure.
-- [ ] Update README, architecture, platform support, roadmap, handoff, and affected platform release guides to match the final source/build graph.
+- [x] Run the focused desktop converter CI matrix (Ubuntu / Qt 6.12.1, Windows / Qt 6.12.1, macOS / Qt 6.7.3) and resolve all failures. Workflow run [#51028158559](https://github.com/DIME-TILL-DEATH/PangaeaApps/actions/runs/51028158559) passed configure, build, and tests on all three jobs. The workflow tests the converter target only, not the full application or mobile packages.
+- [x] Perform a repository-wide audit for SoX, `converter-lib`, `IrConverter`, obsolete OpenMP libraries, smoke-test symbols, launch arguments, and test-only platform settings. Legacy source/assets and package references are removed; only user-facing in-app IR converter references and permanent test infrastructure remain.
+- [x] Update README, architecture, platform support, roadmap, handoff, and affected platform release guides to match the final source/build graph.
 - [ ] Owner repeats clean-checkout Debug/Release and runtime/package validation on macOS, Windows, Linux, Android, and iOS after this migration. In particular inspect the Android signed AAB for both ARM ABIs and verify iOS Release Archive/IPA FFmpeg framework embedding and signing.
 
 Task 1's final five-platform acceptance remains after the migration is merged into `dev`; historical pre-migration results do not replace post-migration validation. Do not merge this branch unless the owner explicitly asks. Preferred merge strategy is squash.

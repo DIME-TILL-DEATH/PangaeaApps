@@ -210,7 +210,7 @@ Column
 
     DialogCheckBox {
         id: trimIrDialog
-        chkBoxText: qsTr("Always trim WAV")
+        chkBoxText: qsTr("Always trim")
         anchors.centerIn: Overlay.overlay
         width: mainUi.width / 2
         height: mainUi.height / 2

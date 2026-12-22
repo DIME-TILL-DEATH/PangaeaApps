@@ -99,7 +99,7 @@ Task 1 iOS acceptance targets a physical iPhone/iPad. Simulator support remains 
 
 Backend tests are required on all target platforms, subject to practical test execution capabilities. The inspected baseline still has root backend-test integration commented out; cross-platform backend test enablement remains separate refactoring work.
 
-The focused .github/workflows/audio-converter-ci.yml workflow builds and runs tests/AudioConverter on Ubuntu 22.04 / Qt 6.12.1, Windows Server 2022 / Qt 6.12.1, and macOS 15 Intel / Qt 6.7.3. It tests WAV conversion, RIFF chunk parsing, preservation beyond the former 32 KB limit, malformed/non-WAV rejection, and worker-thread decoding. It does not configure or package the full Pangaea application and does not cover Android/iOS runtime or release artifacts.
+The focused .github/workflows/audio-converter-ci.yml workflow builds and runs tests/AudioConverter on Ubuntu 22.04 / Qt 6.12.1, Windows Server 2022 / Qt 6.12.1, and macOS 15 Intel / Qt 6.7.3. Run [#51028158559](https://github.com/DIME-TILL-DEATH/PangaeaApps/actions/runs/51028158559) passed configure, build, and tests on all three jobs. The suite covers WAV conversion, non-WAV/malformed rejection, ancillary/odd RIFF chunks, preservation beyond the former 32 KB limit, device-specific frame-aligned trimming, and worker-thread decoding. It does not configure or package the full Pangaea application and does not cover Android/iOS runtime or Release package validation.
 
 ## Remaining platform acceptance
 

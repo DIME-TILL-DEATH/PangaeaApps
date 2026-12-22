@@ -388,7 +388,7 @@
     </message>
     <message>
         <location filename="../qml/Layouts/FileBrowserWindow.qml" line="409"/>
-        <source>Always trim WAV</source>
+        <source>Always trim</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -642,7 +642,7 @@
     </message>
     <message>
         <location filename="../qml/CP16/IrManagerWindow.qml" line="339"/>
-        <source>Always trim WAV</source>
+        <source>Always trim</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -942,7 +942,7 @@ WARNING!!! Updating firmware may take several minutes!</source>
     </message>
     <message>
         <location filename="../qml/Layouts/MainMenu.qml" line="203"/>
-        <source>Always trim WAV</source>
+        <source>Always trim</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
