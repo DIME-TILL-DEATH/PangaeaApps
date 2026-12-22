@@ -6,7 +6,7 @@
 **Integration branch:** refactor/audio-converter-migration  
 **Android 10 control branch:** refactor/in-app-audio-converter  
 **Migration base:** b2351b7134721e0072e0d8f994f704e4ce8be1d8  
-**Current migration commit:** pending
+**Current migration commit:** see branch HEAD
 
 ## Current priority
 
@@ -33,8 +33,8 @@ Upload-time conversion runs synchronously on the application thread on all platf
 
 ## Owner-reported findings — 2026-12-22
 
-1. **Android, modern device:** an ordinary target-format IR uploads, but an IR requiring conversion fails with “Could not open file”. The format inspection succeeds. Log includes Qt Multimedia FFmpeg 9.0.2 and “Could not open media. FFmpeg error description: Generic error in an external library”. Root cause is not yet established; the selected WAV and a more detailed decoder trace are needed to distinguish file/codec issues from Android file access or decoder source handling.
-2. **Windows multi-file upload:** the owner reports that the first file was converted but did not proceed to device upload; the flow queried information for the second file and then failed. The previous asynchronous upload-time conversion could interleave with the device's sequential upload/acknowledgement queue. Upload-time conversion is being made synchronous; device upload remains governed by its existing acknowledgement flow.
+1. **Android, modern device:** an ordinary target-format IR uploads, but an IR requiring conversion failed with “Could not open file”. The source path was an Android SAF `content://` URI. The old SoX path copied this URI through `QFile::copy()` before invoking SoX; the new decoder path had lost that local-copy step. The migration now restores the Qt copy to a unique app-private local file before format inspection/conversion. Modern-device retest is pending.
+2. **Windows multi-file upload:** the owner reports that the first file was converted but did not proceed to device upload; the flow queried information for the second file and then failed. Upload-time conversion no longer uses `QtConcurrent`/`QFutureWatcher`; it now runs synchronously before entering the existing device upload/acknowledgement sequence. This removes asynchronous conversion state from that flow, but the precise cause of the reported failure is not yet confirmed and runtime retest is pending.
 3. **Desktop standalone converter:** selected files were not added; QML logged “property toLocalFile is not a function”. The standalone QML was updated to convert QML url string values explicitly rather than calling a QUrl method from JavaScript. This source fix is committed, but still requires a Windows runtime retest.
 
 ## Remaining work
