@@ -122,7 +122,8 @@ void UiCore::uploadIr(QString srcFilePath, QString dstFilePath)
     const bool autoConvert = appSettings->value("auto_convert_wav", false).toBool();
     const stWavHeader header = IRWorker::getFormatWav(m_pickedIrPath);
     const bool canonical = header.audioFormat == 1 && header.sampleRate == 48000
-        && header.bitsPerSample == 24 && header.numChannels == 1;
+        && header.bitsPerSample == 24 && header.numChannels == 1
+        && header.blockAlign == 3 && header.subchunk2Size > 0 && header.subchunk2Size % 3 == 0;
 
     if (autoConvert && !canonical) {
         beginIrConversion(autoTrim);
@@ -242,7 +243,8 @@ void UiCore::continueIrUpload(bool trimConsent)
 
     const stWavHeader header = IRWorker::getFormatWav(m_pickedIrPath);
     const bool canonical = header.audioFormat == 1 && header.sampleRate == 48000
-        && header.bitsPerSample == 24 && header.numChannels == 1;
+        && header.bitsPerSample == 24 && header.numChannels == 1
+        && header.blockAlign == 3 && header.subchunk2Size > 0 && header.subchunk2Size % 3 == 0;
     const quint64 deviceLimit = m_currentDevice->maxIrSize();
     if (canonical && deviceLimit > 0
         && static_cast<quint64>(fileInfo.size()) > deviceLimit && !trimConsent) {

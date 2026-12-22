@@ -204,7 +204,22 @@ void TestAudioIrConverter::readsChunkedWavAndPreservesDataBeyondLegacyLimit()
     QCOMPARE(header.numChannels, quint16(1));
     QCOMPARE(header.sampleRate, quint32(48000));
     QCOMPARE(header.bitsPerSample, quint16(24));
+    QCOMPARE(header.blockAlign, quint16(3));
     QCOMPARE(header.subchunk2Size, quint32(36000));
+
+    const QString malformedCanonicalPath = directory.filePath(
+        QStringLiteral("misaligned-canonical.wav"));
+    QVERIFY(writeChunkedPcm24Wav(malformedCanonicalPath));
+    QFile malformedCanonical(malformedCanonicalPath);
+    QVERIFY(malformedCanonical.open(QIODevice::ReadWrite));
+    QVERIFY(malformedCanonical.seek(32));
+    QCOMPARE(malformedCanonical.write(QByteArray::fromHex("0200")), qint64(2));
+    malformedCanonical.close();
+
+    IRWorker malformedWorker;
+    QString malformedError;
+    QVERIFY(!malformedWorker.decodeWav(malformedCanonicalPath, &malformedError));
+    QVERIFY(!malformedError.isEmpty());
 
     IRWorker worker;
     QString error;

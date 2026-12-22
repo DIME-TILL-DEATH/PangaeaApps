@@ -271,7 +271,8 @@ void Cp100fx::previewIr(QUrl srcFilePath, quint8 cabNum)
         return;
 
     if (header.audioFormat != 1 || header.sampleRate != 48000
-        || header.bitsPerSample != 24 || header.numChannels != 1) {
+        || header.bitsPerSample != 24 || header.numChannels != 1
+        || header.blockAlign != 3 || header.subchunk2Size == 0 || header.subchunk2Size % 3 != 0) {
         QString conversionError;
         filePath = IRWorker::convertWav(filePath, &conversionError);
         if (filePath.isEmpty()) {
@@ -392,7 +393,8 @@ void Cp100fx::startIrUpload(QString srcFilePath, QString dstFilePath, bool trimF
 
     const stWavHeader header = IRWorker::getFormatWav(srcFilePath);
     if (header.audioFormat != 1 || header.sampleRate != 48000
-        || header.bitsPerSample != 24 || header.numChannels != 1) {
+        || header.bitsPerSample != 24 || header.numChannels != 1
+        || header.blockAlign != 3 || header.subchunk2Size == 0 || header.subchunk2Size % 3 != 0) {
         emit sgDeviceError(DeviceErrorType::IrFormatNotSupported,
                            QString::number(header.sampleRate) + " Hz/"
                            + QString::number(header.bitsPerSample) + " bits/"
