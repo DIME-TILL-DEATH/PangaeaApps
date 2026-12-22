@@ -5,6 +5,7 @@
 #include <QAudioFormat>
 #include <QDataStream>
 #include <QEventLoop>
+#include <QFile>
 #include <QFileInfo>
 #include <QSaveFile>
 #include <QUrl>
@@ -83,6 +84,16 @@ bool AudioIrConverter::convertWav(const QString &sourcePath,
         return fail(QStringLiteral("Source WAV file does not exist"));
     if (sourceInfo.suffix().compare(QStringLiteral("wav"), Qt::CaseInsensitive) != 0)
         return fail(QStringLiteral("Only WAV input files are supported"));
+    {
+        QFile sourceFile(sourceInfo.absoluteFilePath());
+        if (!sourceFile.open(QIODevice::ReadOnly))
+            return fail(QStringLiteral("Cannot open source WAV: %1").arg(sourceFile.errorString()));
+        const QByteArray riffHeader = sourceFile.read(12);
+        if (riffHeader.size() != 12 || riffHeader.left(4) != QByteArrayLiteral("RIFF")
+            || riffHeader.mid(8, 4) != QByteArrayLiteral("WAVE")) {
+            return fail(QStringLiteral("Input file is not a valid RIFF/WAVE file"));
+        }
+    }
     if (destinationPath.isEmpty())
         return fail(QStringLiteral("Destination path is empty"));
     if (sourceInfo.absoluteFilePath() == destinationInfo.absoluteFilePath())

@@ -109,6 +109,7 @@ class TestAudioIrConverter final : public QObject
 private slots:
     void convertsStereoPcmToMono48kSigned24();
     void rejectsNonWavInput();
+    void rejectsNonWavContentWithWavExtension();
     void readsChunkedWavAndPreservesDataBeyondLegacyLimit();
     void trimsOnlyOnExplicitDeviceLimitAndKeepsCompleteFrames();
     void rejectsMalformedWav();
@@ -168,6 +169,24 @@ void TestAudioIrConverter::rejectsNonWavInput()
                                            directory.filePath(QStringLiteral("out.wav")),
                                            &error));
     QVERIFY(!error.isEmpty());
+}
+
+void TestAudioIrConverter::rejectsNonWavContentWithWavExtension()
+{
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+
+    const QString inputPath = directory.filePath(QStringLiteral("renamed.wav"));
+    QFile input(inputPath);
+    QVERIFY(input.open(QIODevice::WriteOnly));
+    QCOMPARE(input.write("not actually a WAV"), qint64(18));
+    input.close();
+
+    QString error;
+    QVERIFY(!AudioIrConverter::convertWav(inputPath,
+                                           directory.filePath(QStringLiteral("out.wav")),
+                                           &error));
+    QVERIFY(error.contains(QStringLiteral("RIFF/WAVE")));
 }
 
 void TestAudioIrConverter::readsChunkedWavAndPreservesDataBeyondLegacyLimit()
