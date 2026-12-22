@@ -2,18 +2,17 @@
 #define AUDIOIRCONVERTER_H
 
 #include <QString>
+#include <atomic>
 
 class AudioIrConverter final
 {
 public:
-    // Converts a local WAV file to mono, 48 kHz, signed 24-bit PCM WAV.
-    // The complete decoded impulse response is preserved.
+    // Converts a WAV file to mono, 48 kHz, signed 24-bit PCM WAV and preserves its full duration.
+    // The optional cancellation flag may be set from another thread.
     static bool convertWav(const QString &sourcePath,
                            const QString &destinationPath,
-                           QString *errorMessage = nullptr);
-
-    // Runs an on-device decode/convert/verify cycle using a generated WAV fixture.
-    static bool runSmokeTest(QString *report = nullptr);
+                           QString *errorMessage = nullptr,
+                           const std::atomic_bool *cancelRequested = nullptr);
 };
 
 #endif // AUDIOIRCONVERTER_H

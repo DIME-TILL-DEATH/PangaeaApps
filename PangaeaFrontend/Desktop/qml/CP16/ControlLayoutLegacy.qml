@@ -208,6 +208,35 @@ Column
         }
     }
 
+    DialogCheckBox {
+        id: trimIrDialog
+        chkBoxText: qsTr("Always trim WAV")
+        anchors.centerIn: Overlay.overlay
+        width: mainUi.width / 2
+        height: mainUi.height / 2
+
+        property string sourcePath
+        property string destinationPath
+
+        onAccepted: {
+            UiSettings.saveSetting("auto_trim_wav", trimIrDialog.checked);
+            UiCore.currentDevice.startIrUpload(sourcePath, destinationPath, true);
+        }
+    }
+
+    Connections {
+        target: UiCore
+
+        function onSgUiMessage(type, message, params) {
+            if (type === UiMessageType.PROPOSE_IR_TRIM) {
+                trimIrDialog.text = message;
+                trimIrDialog.sourcePath = params[1];
+                trimIrDialog.destinationPath = params[2];
+                trimIrDialog.open();
+            }
+        }
+    }
+
 
     Connections{
         target: UiCore.currentDevice

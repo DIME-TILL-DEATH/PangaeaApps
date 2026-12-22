@@ -1,6 +1,6 @@
 # PangaeaApps
 
-PangaeaApps is a Qt/C++ and QML application suite for AMT Pangaea device families. The repository contains the desktop and mobile frontends, the device/backend layer, and the WAV/IR converter components.
+PangaeaApps is a Qt/C++ and QML application suite for AMT Pangaea device families. The repository contains desktop and mobile frontends, the device/backend layer, and an in-app WAV-to-IR conversion pipeline based on Qt Multimedia.
 
 The product targets macOS, Windows, Linux, Android, and iOS. The current desktop application version is **1.1.2612**; mobile versioning is independent. Android and iOS are distributed through their respective stores. This repository is entering an active refactoring cycle; the documentation records confirmed constraints and current source structure, not a promise that the current architecture is permanent.
 
@@ -8,8 +8,8 @@ The product targets macOS, Windows, Linux, Android, and iOS. The current desktop
 
 - `PangaeaBackend/` — device/domain logic, transport interfaces, models, modules, mock devices, and backend threading.
 - `PangaeaFrontend/` — Qt Quick/QML application, desktop and mobile presentation, UI-facing C++ facades, translations, manuals, and firmware resources.
-- `WavConverterLib/` — converter library.
-- `WavConverterShell/` — desktop converter shell (not added for Android/iOS by the root CMake configuration).
+- `PangaeaBackend/utils/audioirconverter.*` — Qt Multimedia WAV decoding and mono / 48 kHz / signed-24-bit PCM WAV output.
+- `PangaeaFrontend/irbatchconverter.*` and `PangaeaFrontend/Desktop/qml/Layouts/IrConverterWindow.qml` — desktop batch-conversion workflow.
 - `tests/Backend/` — backend Qt Test sources; currently not enabled by the root build.
 - `deploy_*/` — platform packaging inputs and deployment assets.
 - `deploy_windows/resources/` — tracked Windows installer resources, including the x64 VC++ redistributable and installer artwork.

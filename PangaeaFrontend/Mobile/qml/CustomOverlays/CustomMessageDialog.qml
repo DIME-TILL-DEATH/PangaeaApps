@@ -100,7 +100,7 @@ Dialog
                anchors.horizontalCenter: parent.horizontalCenter
 
                visible: false
-               checked: true
+               checked: false
 
                contentItem: MText{
                    id: _checkBoxText

@@ -2,7 +2,6 @@
 ; SEE THE DOCUMENTATION FOR DETAILS ON CREATING INNO SETUP SCRIPT FILES!
 
 #define MyAppName "AMT Pangaea desktop"
-#define ConverterName "IR converter tool"
 #define MyAppNameUn "Uninstall AMT Pangaea desktop"
 
 ;#define MyAppVersionREPLACE
@@ -10,7 +9,6 @@
 #define MyAppPublisher "AMT Electronics"
 #define MyAppURL "http://www.amtelectronics.com/"
 #define MyAppExeName "Pangaea-desktop.exe"
-#define ConverterAppExeName "IrConverter.exe"
 #define VCRedistFileName "@PANGAEA_VC_REDIST_NAME@"
 
 [Setup]
@@ -54,7 +52,6 @@ Source: "@PANGAEA_VC_REDIST_PATH@"; Flags: dontcopy
 [Icons]
 Name: {commondesktop}\{#MyAppName}; Filename: {app}\{#MyAppExeName}; Tasks: desktopicon
 Name: {group}\{#MyAppName}; Filename: {app}\{#MyAppExeName}
-Name: {group}\{#ConverterName}; Filename: {app}\{#ConverterAppExeName}
 Name: {group}\{cm:ProgramOnTheWeb,{#MyAppName}}; Filename: {#MyAppURL}
 Name: {group}\{cm:UninstallProgram,{#MyAppName}}; Filename: {uninstallexe}
 Name: {group}\{#MyAppNameUn}; Filename: "{app}\unins000.exe";

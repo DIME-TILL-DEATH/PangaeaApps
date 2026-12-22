@@ -4,14 +4,12 @@
 #include <QAudioDecoder>
 #include <QAudioFormat>
 #include <QDataStream>
-#include <QDebug>
 #include <QEventLoop>
-#include <QFile>
 #include <QFileInfo>
 #include <QSaveFile>
-#include <QTemporaryDir>
 #include <QUrl>
 
+#include <atomic>
 #include <limits>
 
 namespace
@@ -70,7 +68,8 @@ qint32 toSigned24(qint32 sample)
 
 bool AudioIrConverter::convertWav(const QString &sourcePath,
                                   const QString &destinationPath,
-                                  QString *errorMessage)
+                                  QString *errorMessage,
+                                  const std::atomic_bool *cancelRequested)
 {
     const auto fail = [errorMessage](const QString &message) {
         if (errorMessage)
@@ -88,6 +87,18 @@ bool AudioIrConverter::convertWav(const QString &sourcePath,
         return fail(QStringLiteral("Destination path is empty"));
     if (sourceInfo.absoluteFilePath() == destinationInfo.absoluteFilePath())
         return fail(QStringLiteral("Source and destination paths must be different"));
+    if (cancelRequested && cancelRequested->load())
+        return fail(QStringLiteral("Conversion cancelled"));
+
+    QAudioDecoder decoder;
+    if (!decoder.isSupported())
+        return fail(QStringLiteral("QAudioDecoder is not supported by the active Qt Multimedia backend"));
+
+    QAudioFormat outputFormat;
+    outputFormat.setSampleRate(static_cast<int>(kSampleRate));
+    outputFormat.setChannelCount(kChannels);
+    outputFormat.setSampleFormat(QAudioFormat::Int32);
+    decoder.setAudioFormat(outputFormat);
 
     QSaveFile output(destinationPath);
     if (!output.open(QIODevice::WriteOnly))
@@ -100,37 +111,22 @@ bool AudioIrConverter::convertWav(const QString &sourcePath,
         return fail(message);
     }
 
-    QAudioFormat outputFormat;
-    outputFormat.setSampleRate(static_cast<int>(kSampleRate));
-    outputFormat.setChannelCount(kChannels);
-    outputFormat.setSampleFormat(QAudioFormat::Int32);
-
-    QAudioDecoder decoder;
-    qInfo() << "AudioIrConverter: QT_MEDIA_BACKEND="
-            << qEnvironmentVariable("QT_MEDIA_BACKEND", QStringLiteral("<default>"))
-            << "QAudioDecoder::isSupported()=" << decoder.isSupported();
-    decoder.setAudioFormat(outputFormat);
-
     QEventLoop eventLoop;
     QString conversionError;
     quint64 pcmBytes = 0;
     bool decodingFinished = false;
-    bool actualFormatLogged = false;
 
     QObject::connect(&decoder, &QAudioDecoder::bufferReady, &eventLoop, [&] {
         if (!conversionError.isEmpty())
             return;
+        if (cancelRequested && cancelRequested->load()) {
+            conversionError = QStringLiteral("Conversion cancelled");
+            decoder.stop();
+            eventLoop.quit();
+            return;
+        }
 
         const QAudioBuffer buffer = decoder.read();
-        if (buffer.isValid() && !actualFormatLogged) {
-            const QAudioFormat actualFormat = buffer.format();
-            qInfo() << "AudioIrConverter: actual decoded buffer format:"
-                    << actualFormat.sampleRate() << "Hz,"
-                    << actualFormat.channelCount() << "channels, sample format enum"
-                    << static_cast<int>(actualFormat.sampleFormat())
-                    << ", bytes=" << buffer.byteCount();
-            actualFormatLogged = true;
-        }
         if (!buffer.isValid() || buffer.byteCount() <= 0
             || buffer.format().sampleFormat() != QAudioFormat::Int32
             || buffer.format().channelCount() != 1
@@ -143,18 +139,32 @@ bool AudioIrConverter::convertWav(const QString &sourcePath,
         }
 
         const auto *samples = buffer.constData<qint32>();
+        if (!samples) {
+            conversionError = QStringLiteral("Decoder returned an empty sample buffer");
+            decoder.stop();
+            eventLoop.quit();
+            return;
+        }
+
         const qsizetype sampleCount = buffer.byteCount() / static_cast<int>(sizeof(qint32));
         qsizetype offset = 0;
         while (offset < sampleCount) {
+            if (cancelRequested && cancelRequested->load()) {
+                conversionError = QStringLiteral("Conversion cancelled");
+                decoder.stop();
+                eventLoop.quit();
+                return;
+            }
+
             const qsizetype count = qMin(kSamplesPerWrite, sampleCount - offset);
             QByteArray packed;
             packed.reserve(static_cast<int>(count * 3));
 
             for (qsizetype i = 0; i < count; ++i) {
                 const quint32 sample = static_cast<quint32>(toSigned24(samples[offset + i]));
-                packed.append(static_cast<char>(sample & 0xff));
-                packed.append(static_cast<char>((sample >> 8) & 0xff));
-                packed.append(static_cast<char>((sample >> 16) & 0xff));
+                packed.append(static_cast<char>(sample & 0xffU));
+                packed.append(static_cast<char>((sample >> 8) & 0xffU));
+                packed.append(static_cast<char>((sample >> 16) & 0xffU));
             }
 
             if (pcmBytes + static_cast<quint64>(packed.size()) > kMaxPcmBytes) {
@@ -221,126 +231,5 @@ bool AudioIrConverter::convertWav(const QString &sourcePath,
 
     if (errorMessage)
         errorMessage->clear();
-    return true;
-}
-
-
-bool AudioIrConverter::runSmokeTest(QString *report)
-{
-    const auto fail = [report](const QString &message) {
-        if (report)
-            *report = QStringLiteral("AUDIO CONVERTER SMOKE TEST FAILED: %1").arg(message);
-        qCritical().noquote() << message;
-        return false;
-    };
-
-#if defined(Q_OS_ANDROID) || defined(Q_OS_IOS)
-    const QString backend = qEnvironmentVariable("QT_MEDIA_BACKEND");
-    if (backend.compare(QStringLiteral("ffmpeg"), Qt::CaseInsensitive) != 0)
-        return fail(QStringLiteral("Mobile smoke test requires QT_MEDIA_BACKEND=ffmpeg"));
-#else
-    const QString backend = qEnvironmentVariable("QT_MEDIA_BACKEND",
-                                                   QStringLiteral("<default>"));
-#endif
-
-    QAudioDecoder supportProbe;
-    if (!supportProbe.isSupported())
-        return fail(QStringLiteral("QAudioDecoder reports that decoding is unsupported"));
-
-    QTemporaryDir directory;
-    if (!directory.isValid())
-        return fail(QStringLiteral("Cannot create a temporary directory in the app sandbox"));
-
-    const QString sourcePath = directory.filePath(QStringLiteral("audio-converter-smoke-input.wav"));
-    const QString destinationPath = directory.filePath(QStringLiteral("audio-converter-smoke-output.wav"));
-
-    constexpr quint16 inputChannels = 2;
-    constexpr quint32 inputSampleRate = 16000;
-    constexpr quint16 inputBitsPerSample = 16;
-    constexpr quint16 inputBlockAlign = inputChannels * (inputBitsPerSample / 8);
-    constexpr quint32 inputFrames = 1600;
-    constexpr quint32 inputDataBytes = inputFrames * inputBlockAlign;
-
-    QFile input(sourcePath);
-    if (!input.open(QIODevice::WriteOnly))
-        return fail(QStringLiteral("Cannot create the generated WAV fixture: %1")
-                        .arg(input.errorString()));
-
-    QDataStream stream(&input);
-    stream.setByteOrder(QDataStream::LittleEndian);
-    stream.writeRawData("RIFF", 4);
-    stream << quint32(36 + inputDataBytes);
-    stream.writeRawData("WAVE", 4);
-    stream.writeRawData("fmt ", 4);
-    stream << quint32(16);
-    stream << quint16(1);
-    stream << inputChannels;
-    stream << inputSampleRate;
-    stream << quint32(inputSampleRate * inputBlockAlign);
-    stream << inputBlockAlign;
-    stream << inputBitsPerSample;
-    stream.writeRawData("data", 4);
-    stream << inputDataBytes;
-    for (quint32 frame = 0; frame < inputFrames; ++frame) {
-        const qint16 sample = (frame % 2 == 0) ? 12000 : -12000;
-        stream << sample << sample;
-    }
-    input.close();
-
-    if (stream.status() != QDataStream::Ok)
-        return fail(QStringLiteral("Failed to write the generated WAV fixture"));
-
-    QString conversionError;
-    if (!convertWav(sourcePath, destinationPath, &conversionError))
-        return fail(QStringLiteral("Conversion failed: %1").arg(conversionError));
-
-    QFile output(destinationPath);
-    if (!output.open(QIODevice::ReadOnly))
-        return fail(QStringLiteral("Cannot reopen the converted WAV: %1").arg(output.errorString()));
-    const QByteArray wav = output.readAll();
-    if (wav.size() <= 44 || wav.left(4) != QByteArrayLiteral("RIFF")
-        || wav.mid(8, 4) != QByteArrayLiteral("WAVE")
-        || wav.mid(12, 4) != QByteArrayLiteral("fmt ")
-        || wav.mid(36, 4) != QByteArrayLiteral("data"))
-        return fail(QStringLiteral("Converted output has an invalid or incomplete WAV header"));
-
-    const auto readLe16 = [&wav](qsizetype offset) {
-        return static_cast<quint16>(static_cast<quint8>(wav.at(offset))
-            | (static_cast<quint16>(static_cast<quint8>(wav.at(offset + 1))) << 8));
-    };
-    const auto readLe32 = [&wav](qsizetype offset) {
-        return static_cast<quint32>(static_cast<quint8>(wav.at(offset)))
-            | (static_cast<quint32>(static_cast<quint8>(wav.at(offset + 1))) << 8)
-            | (static_cast<quint32>(static_cast<quint8>(wav.at(offset + 2))) << 16)
-            | (static_cast<quint32>(static_cast<quint8>(wav.at(offset + 3))) << 24);
-    };
-    if (readLe16(22) != 1 || readLe32(24) != 48000 || readLe16(34) != 24
-        || readLe32(40) != static_cast<quint32>(wav.size() - 44)
-        || (wav.size() - 44) % 3 != 0)
-        return fail(QStringLiteral("Output is not mono, 48 kHz, signed 24-bit PCM WAV"));
-
-    const qsizetype outputFrames = (wav.size() - 44) / 3;
-    if (qAbs(outputFrames - qsizetype(4800)) > 64)
-        return fail(QStringLiteral("Unexpected converted duration: %1 frames").arg(outputFrames));
-
-    bool hasNonZeroSample = false;
-    for (qsizetype i = 44; i < wav.size(); ++i) {
-        if (wav.at(i) != 0) {
-            hasNonZeroSample = true;
-            break;
-        }
-    }
-    if (!hasNonZeroSample)
-        return fail(QStringLiteral("Converted PCM data is silent or empty"));
-
-    const QString success = QStringLiteral(
-        "AUDIO CONVERTER SMOKE TEST PASSED: backend=%1; QAudioDecoder supported; "
-        "stereo 16 kHz/16-bit WAV -> mono 48 kHz/signed 24-bit PCM WAV; "
-        "%2 output frames; %3 output bytes. Inspect Qt plugin-loader logs to confirm "
-        "that the FFmpeg multimedia plugin was actually loaded.")
-                                .arg(backend).arg(outputFrames).arg(wav.size());
-    if (report)
-        *report = success;
-    qInfo().noquote() << success;
     return true;
 }

@@ -11,6 +11,7 @@ This list tracks only decisions or implementation details that remain unresolved
 | Q-06 | Backend test matrix | Which concrete test subsets can run on Android and iOS, and what device or simulator environments are available? The requirement is cross-platform backend coverage; execution details need design. CI implementation remains out of scope until separately agreed. | `AGENTS.md`, `docs/PLATFORM_SUPPORT.md`, root `CMakeLists.txt` |
 | Q-07 | Store submission automation | The current build task ends with a signed Android AAB and, for iOS, a signed Xcode Archive/export plus upload instructions. Automated upload/publication is explicitly out of scope. Any future request to automate store submission should define credentials, approval gates, and exact desired steps. | `docs/PLATFORM_SUPPORT.md`, `HANDOFF.md` |
 | Q-09 | Firmware revisions | Which firmware tags/branches and hardware revisions should be treated as release-validation baselines for each device family? Legacy firmware can be supplied by the owner when needed. | `AGENTS.md`, `docs/AI_CONTEXT.md` |
+| Q-10 | Device IR capacity verification | Confirm source-observed trim limits against device firmware/hardware: CP16 Legacy/Modern `984 * 3 + 44` bytes and CP100FX `4096 * 3 * 2 + 44` bytes. The application uses these only after explicit user consent; source inspection alone is not firmware verification. | `docs/ROADMAP.md`, `HANDOFF.md` |
 
 ## Confirmed firmware source repositories
 
@@ -22,6 +23,8 @@ This list tracks only decisions or implementation details that remain unresolved
 Firmware for legacy devices is not publicly available. Ask the owner to provide it if a refactoring task requires inspection or behavior verification.
 
 ## Closed questions
+
+- **Converter product behavior (closed):** WAV-only input; mono / 48 kHz / signed-24-bit PCM output; full duration by default; no generic size cap; device-specific trim only after explicit confirmation; `auto_trim_wav` defaults false and persists only from the confirmation dialog. `auto_convert_wav` remains false by default. Desktop batch conversion retains underscore prefix/suffix defaults and the Documents destination convention; mobile keeps upload-time conversion only. Batch outputs remain user-owned; upload intermediates are app-local temporary files cleaned up on normal shutdown.
 
 - **Q-03 — iOS support baseline (closed):** use the minimum deployment target supplied by the selected Qt iOS toolchain. The project does not impose a separate fixed minimum; device compatibility follows the installed Qt version and requires runtime validation.
 
@@ -38,14 +41,3 @@ When an open question is answered:
 2. Replace uncertainty with the confirmed policy; do not leave contradictory wording elsewhere.
 3. If the answer changes implementation constraints, update `AGENTS.md`.
 4. Record validation evidence in `HANDOFF.md` or the relevant platform page, distinguishing source inspection, automated tests, manual tests, and release validation.
-
-## Converter replacement — remaining developer clarifications
-
-Owner decisions already recorded in `docs/ROADMAP.md`: WAV-only impulse-response input; no generic size/truncation caps; preserve full output by default; device-specific trim only after explicit user confirmation. The existing `auto_trim_wav` “Always trim” preference is saved only from the confirmation dialog and is treated as prior explicit consent when enabled. EgoApp's Qt Multimedia WAV pipeline has been reviewed and provides a Qt 6.7.3-compatible pattern, with a caveat that its separate `WavConverterLib/Resampler` still uses SoX.
-
-The following product questions remain open:
-
-- **Developer clarification required — naming and overwrite behavior:** Should the in-app batch converter preserve the current default prefix/suffix (`_` + filename + `_`), destination defaults, and overwrite/duplicate handling, or should the new UX change them?
-- **Developer clarification required — mobile conversion UX:** Should mobile expose the same multi-file conversion window as desktop, or should mobile retain only the automatic conversion flow used during IR upload? The current standalone shell is desktop-only, while backend conversion is shared by mobile.
-- **Developer clarification required — generated-file lifecycle:** Should converted files remain available to users after upload/application exit? Current code uses platform-specific converted-IR folders and `UiCore` removes the folder recursively during destruction on several platform paths; this behavior should not be preserved or changed accidentally.
-- **Developer clarification required — auto-convert policy:** Keep the existing `auto_convert_wav` setting and default (false), including its current device/upload prompts, or replace it with a different user-facing policy? Source shows the current behavior but does not establish the desired future UX.

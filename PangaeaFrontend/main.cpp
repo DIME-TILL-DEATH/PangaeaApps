@@ -24,7 +24,6 @@
 
 #include "uicore.h"
 #include "uisettings.h"
-#include "audioirconverter.h"
 
 void manageSegFailure(int signalCode);
 
@@ -35,12 +34,9 @@ int main(int argc, char *argv[])
     signal(SIGILL, manageSegFailure);
 
 #if defined(Q_OS_ANDROID) || defined(Q_OS_IOS)
-    // setAudioFormat() is required by the converter and unsupported by Qt's legacy native Android backend.
-    // The mobile build is temporarily dedicated to the converter smoke test.
+    // The native Android backend does not support QAudioDecoder::setAudioFormat().
+    // Force FFmpeg on both mobile platforms before QGuiApplication initializes Multimedia.
     qputenv("QT_MEDIA_BACKEND", QByteArrayLiteral("ffmpeg"));
-#if defined(QT_DEBUG)
-    qputenv("QT_DEBUG_PLUGINS", QByteArrayLiteral("1"));
-#endif
 #endif
 
     QGuiApplication app(argc, argv);
@@ -64,15 +60,7 @@ int main(int argc, char *argv[])
 
     qInfo() << "App version: " << app.applicationVersion();
 
-#if (defined(Q_OS_ANDROID) || defined(Q_OS_IOS)) && defined(QT_DEBUG)
-    QString report;
-    const bool passed = AudioIrConverter::runSmokeTest(&report);
-    if (passed)
-        qInfo().noquote() << report;
-    else
-        qCritical().noquote() << report;
-    return passed ? 0 : 1;
-#endif
+
 
     Core* core = new Core;
     NetCore* netCore = new NetCore;

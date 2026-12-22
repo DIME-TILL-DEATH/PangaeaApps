@@ -2,6 +2,11 @@
 #define UICORE_H
 
 #include <QQmlApplicationEngine>
+#include <QFutureWatcher>
+#include <QPointer>
+#include <QPair>
+
+#include "irbatchconverter.h"
 
 #include <QTimer>
 #include <QSettings>
@@ -25,6 +30,7 @@ class UiCore : public QObject
     Q_PROPERTY(AbstractDevice* currentDevice READ currentDevice NOTIFY currentDeviceChanged FINAL)
 
     Q_PROPERTY(quint16 apiVersion READ apiVersion CONSTANT)
+    Q_PROPERTY(IrBatchConverter* irBatchConverter READ irBatchConverter CONSTANT FINAL)
 public:
     explicit UiCore(QObject *parent = nullptr);
     ~UiCore();
@@ -34,7 +40,7 @@ public:
     Q_INVOKABLE void uploadIr(QUrl srcFilePath, QUrl dstFilePath = QUrl());
     Q_INVOKABLE void uploadIr(QList<QUrl> fileList, QUrl dstFilePath = QUrl());
 
-    Q_INVOKABLE void convertAndUploadIr();
+    Q_INVOKABLE void convertAndUploadIr(QString sourcePath = {}, QString destinationPath = {});
 
     Q_INVOKABLE void exportPreset(QUrl dstPath = QUrl());
     Q_INVOKABLE void importPreset(QString filePath);
@@ -50,6 +56,7 @@ public:
     void setModuleName(const QString &newModuleName);
 
     AbstractDevice *currentDevice() const {return m_currentDevice;};
+    IrBatchConverter *irBatchConverter() const { return m_irBatchConverter; }
 
     quint16 apiVersion();
 
@@ -91,6 +98,8 @@ signals:
     void sgCheckAppUpdates();
 
     void sgFirmwareFilePicked(QString filePath, QString fileName);
+    void sgIrConversionFailed(QString message);
+    void sgOpenIrConverterWindow();
 
 public slots:
     void slFirmwareFilePicked(QString filePath, QString fileName);
@@ -117,6 +126,12 @@ private:
 
     QString m_pickedIrPath;
     QString m_dstIrPath;
+    QFutureWatcher<QPair<QString, QString>> m_irConversionWatcher;
+    QPointer<AbstractDevice> m_conversionDevice;
+    bool m_conversionTrimConsent{false};
+
+    void beginIrConversion(bool trimConsent);
+    void continueIrUpload(bool trimConsent);
 
     AbstractDevice dummyDevice{nullptr};
 
@@ -126,6 +141,7 @@ private:
 #endif
 
     AbstractDevice *m_currentDevice = nullptr;
+    IrBatchConverter *m_irBatchConverter = nullptr;
 };
 
 #endif // UICORE_H

@@ -1,5 +1,7 @@
 #include "cpmodern.h"
 
+#include <cstring>
+
 #include <QDir>
 #include <QUrl>
 #include <QStandardPaths>
@@ -364,96 +366,91 @@ void CPModern::restoreValue(QString name)
 
 void CPModern::previewIr(QUrl filePath)
 {
-    QString srcFilePath =  filePath.path();
+    QString sourcePath = filePath.toLocalFile();
+    if (sourcePath.isEmpty())
+        sourcePath = filePath.path();
 #ifdef Q_OS_WINDOWS
-    srcFilePath.remove(0, 1); // remove first absolute '/' symbol
+    if (sourcePath.startsWith('/') && sourcePath.size() > 2 && sourcePath.at(2) == ':')
+        sourcePath.remove(0, 1);
 #endif
 
-    stWavHeader wavHead = IRWorker::getFormatWav(srcFilePath);
-
-    QString chunkId = QString::fromUtf8((const char*)wavHead.chunkId, 4);
-    if(chunkId != "RIFF")
+    const stWavHeader header = IRWorker::getFormatWav(sourcePath);
+    if (std::memcmp(header.chunkId, "RIFF", 4) != 0)
         return;
 
-    QByteArray impulseData;
-    if((wavHead.sampleRate != 48000) || (wavHead.bitsPerSample != 24) || (wavHead.numChannels != 1))
-    {
-        srcFilePath = irWorker.convertWav(srcFilePath);
+    if (header.audioFormat != 1 || header.sampleRate != 48000
+        || header.bitsPerSample != 24 || header.numChannels != 1) {
+        QString conversionError;
+        sourcePath = IRWorker::convertWav(sourcePath, &conversionError);
+        if (sourcePath.isEmpty()) {
+            qWarning() << Q_FUNC_INFO << conversionError;
+            return;
+        }
     }
 
-    irWorker.decodeWav(srcFilePath);
-    impulseData = irWorker.formFileData();
+    QString decodeError;
+    if (!irWorker.decodeWav(sourcePath, &decodeError)) {
+        qWarning() << Q_FUNC_INFO << decodeError;
+        return;
+    }
 
-    if(impulseData.isEmpty())
+    QByteArray impulseData = irWorker.formFileData();
+    impulseData = IRWorker::trimWav(impulseData, maxIrSize());
+    if (impulseData.isEmpty())
         return;
 
-    QByteArray baSend = QString("ir preview\r").toUtf8();
-    QByteArray irData = impulseData.left(maxIrSize());
-    irData = irData.mid(44); //cut wav header
-
+    const QByteArray command = QByteArray("ir preview\\r");
+    const QByteArray irData = impulseData.mid(44);
     m_presetManager.setCurrentState(PresetState::UploadingIr);
-    emit sgPushCommandToQueue(baSend + irData);
+    emit sgPushCommandToQueue(command + irData);
     emit sgProcessCommands();
 }
 
 void CPModern::startIrUpload(QString srcFilePath, QString dstFilePath, bool trimFile)
-{    
-    QString fileName;
-    QFileInfo fileInfo(srcFilePath);
-    
-
-    if(fileInfo.isFile())
-    {
-        fileInfo.absoluteDir();
-        fileName = fileInfo.fileName();
-    }
-    else
-    {
-        qWarning() << "Can't find file :" << srcFilePath;
-        emit sgDeviceError(DeviceErrorType::FileNotFound, "", {fileName});
+{
+    const QFileInfo fileInfo(srcFilePath);
+    const QString fileName = fileInfo.fileName();
+    if (!fileInfo.isFile()) {
+        emit sgDeviceError(DeviceErrorType::FileNotFound, QString(), {fileName});
         return;
     }
 
-    if(dstFilePath.indexOf("ir_library") != -1)
-    {
-        if(isFileInLibrary(fileName))
-        {
-            emit sgDeviceError(DeviceErrorType::FileExists, "", {fileName});
+    if (dstFilePath.contains("ir_library") ? isFileInLibrary(fileName) : isFileInFolder(fileName)) {
+        emit sgDeviceError(DeviceErrorType::FileExists, QString(), {fileName});
+        return;
+    }
+
+    const stWavHeader header = IRWorker::getFormatWav(srcFilePath);
+    if (header.audioFormat != 1 || header.sampleRate != 48000
+        || header.bitsPerSample != 24 || header.numChannels != 1) {
+        emit sgDeviceError(DeviceErrorType::IrFormatNotSupported,
+                           QString::number(header.sampleRate) + " Hz/"
+                           + QString::number(header.bitsPerSample) + " bits/"
+                           + QString::number(header.numChannels) + " channel");
+        return;
+    }
+
+    QString decodeError;
+    if (!irWorker.decodeWav(srcFilePath, &decodeError)) {
+        emit sgDeviceError(DeviceErrorType::NotIrFile, decodeError);
+        return;
+    }
+
+    QByteArray fileData = irWorker.formFileData();
+    if (fileData.isEmpty()) {
+        emit sgDeviceError(DeviceErrorType::NotIrFile, QStringLiteral("WAV sample data is empty or too large"));
+        return;
+    }
+    if (trimFile && fileData.size() > static_cast<qsizetype>(maxIrSize())) {
+        fileData = IRWorker::trimWav(fileData, maxIrSize());
+        if (fileData.isEmpty()) {
+            emit sgDeviceError(DeviceErrorType::NotIrFile, QStringLiteral("Device IR capacity is too small"));
             return;
         }
     }
-    else
-    {
-        if(isFileInFolder(fileName))
-        {
-            emit sgDeviceError(DeviceErrorType::FileExists, "", {fileName});
-            return;
-        }
-    }
 
-    stWavHeader wavHead = IRWorker::getFormatWav(srcFilePath);
-
-    if((wavHead.sampleRate != 48000) || (wavHead.bitsPerSample != 24) || (wavHead.numChannels != 1))
-    {
-        qWarning() << __FUNCTION__ << "Not supported wav format";
-        emit sgDeviceError(DeviceErrorType::IrFormatNotSupported, QString().setNum(wavHead.sampleRate)+" Hz/"+
-                                                                      QString().setNum(wavHead.bitsPerSample)+" bits/"+
-                                                                      QString().setNum(wavHead.numChannels)+" channel");
-    }
-    else
-    {
-        irWorker.decodeWav(srcFilePath);
-
-        // fileName.replace(QString(" "), QString("_"), Qt::CaseInsensitive);
-
-        QByteArray fileData = irWorker.formFileData();
-        if(trimFile)
-        {
-            if(fileData.size() > maxIrSize()) fileData = fileData.left(maxIrSize());
-        }
-        uploadIrData(fileName, dstFilePath, fileData);
-        m_presetManager.setCurrentState(PresetState::UploadingIr);
-    }
+    uploadIrData(fileName, dstFilePath, fileData);
+    m_presetManager.setCurrentState(PresetState::UploadingIr);
 }
 
 void CPModern::deleteIrFile(const IrFile &irFile)

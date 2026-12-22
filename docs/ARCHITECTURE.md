@@ -6,15 +6,24 @@ This document is a deliberately high-level map of the current source tree. It is
 
 - `PangaeaBackend/` — device-domain classes, protocol-facing logic, transport interfaces, models, modules, utilities, mock devices, and thread controller.
 - `PangaeaFrontend/` — application entry point, QML-facing C++ facades, QML modules, desktop/mobile UI, translations, manuals, and firmware resources.
-- `WavConverterLib/` — converter library.
-- `WavConverterShell/` — desktop shell added by the root build only when neither Android nor iOS is targeted.
+- `PangaeaBackend/utils/audioirconverter.*` — Qt Multimedia WAV decoding and signed-24-bit PCM output.
+- `PangaeaBackend/utils/irworker.*` — RIFF chunk parsing, canonical IR WAV handling, and device-specific frame-aligned trimming.
+- `PangaeaFrontend/irbatchconverter.*` — asynchronous desktop batch conversion; the QML window is in `Desktop/qml/Layouts/IrConverterWindow.qml`.
 - `tests/Backend/` — backend Qt Test targets and test sources; root integration is currently disabled by commented-out CMake lines.
 - `deploy_windows/`, `deploy_mac/`, `deploy_linux/` — packaging inputs and deployment assets.
 
-## Active converter replacement
+## WAV-to-IR conversion
 
-Owner-approved execution order: Task 2 converter replacement is active and precedes Task 1's final five-platform clean-checkout acceptance. The intended cleanup includes the SoX dependency, `WavConverterLib`, `WavConverterShell`, the standalone `IrConverter` target, and all deployment/package references. The current source tree still contains these legacy components; the detailed Qt API, format coverage, threading, and error-handling design must be established and tested before removal. See the verified inventory in [the roadmap](ROADMAP.md).
+The legacy SoX converter library and standalone converter executable have been removed from the `refactor/audio-converter-migration` source/build graph. The production paths use the application-owned `AudioIrConverter` through Qt Multimedia's `QAudioDecoder`.
 
+- Input is WAV-only. Output is mono, 48 kHz, signed 24-bit PCM WAV. Full decoded duration is preserved; no generic 30 KB / 32 KB cap remains.
+- `QAudioDecoder` requests mono / 48 kHz / Int32 buffers; the application packs signed little-endian 24-bit samples and writes a canonical 44-byte PCM WAV header.
+- Upload-time conversion runs asynchronously. It checks that the same device remains connected before continuing. Desktop batch conversion is in-app, sequential, cancellable, and reports per-file results.
+- RIFF parsing walks chunk headers and handles ancillary and odd-sized chunks. Device-specific trimming preserves complete 24-bit frames and updates RIFF/data sizes; it occurs only after explicit user confirmation or persisted “Always trim” consent.
+- Android/iOS set `QT_MEDIA_BACKEND=ffmpeg` before application initialization. iOS embeds Qt FFmpeg frameworks through `qt_add_ios_ffmpeg_libraries()`.
+- Converted upload intermediates use unique app-local per-process/per-conversion paths and are removed on normal application shutdown. Batch outputs remain in the user-selected destination folder.
+
+Physical-device QAudioDecoder smoke tests passed on one Android device and one iPad before the temporary smoke-test harness was removed. Android 10 is being checked separately on the preserved control branch. The desktop CI workflow tests the focused converter target only; full-app and five-platform package acceptance remains after migration. See [the roadmap](ROADMAP.md) and [platform support](PLATFORM_SUPPORT.md).
 ## Startup and major objects
 
 The inspected `PangaeaFrontend/main.cpp` currently:
@@ -54,8 +63,3 @@ CMake selects `Desktop/qml/Main.qml` for desktop builds and `Mobile/qml/Main.qml
 ## Documentation boundary
 
 Update this overview when major source boundaries, startup composition, or thread ownership change. Put detailed contracts in focused documents only when the corresponding subsystem has stabilized.
-
-
-## Converter prototype status
-
-An isolated `AudioIrConverter` prototype is present in `PangaeaBackend/utils`. It uses Qt Multimedia's `QAudioDecoder` for WAV decoding/resampling and owns the final signed 24-bit PCM packing and WAV container writing. It is not yet wired into existing upload or batch-conversion workflows. The legacy converter remains active until the prototype is built, tested, and compared against representative legacy outputs.

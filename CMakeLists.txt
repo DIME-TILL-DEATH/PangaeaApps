@@ -116,9 +116,7 @@ if(APPLE AND NOT IOS)
     endif()
 endif()
 
-add_subdirectory (WavConverterLib)
 if(NOT ANDROID AND NOT IOS)
-    add_subdirectory (WavConverterShell)
     set(QT_QML_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/Desktop/qml)
 else()
     set(QT_QML_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/Mobile/qml)
@@ -133,7 +131,7 @@ add_subdirectory (PangaeaFrontend)
 
 
 option(PANGAEA_BUILD_AUDIO_CONVERTER_TESTS
-    "Build the Qt Multimedia WAV-to-IR converter prototype tests" OFF
+    "Build focused Qt Multimedia WAV-to-IR converter tests" OFF
 )
 if(PANGAEA_BUILD_AUDIO_CONVERTER_TESTS)
     enable_testing()

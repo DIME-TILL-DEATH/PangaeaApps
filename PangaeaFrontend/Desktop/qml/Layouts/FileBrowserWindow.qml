@@ -418,11 +418,11 @@ Window{
 
         onAccepted: {
             UiCore.currentDevice.startIrUpload(srcPath, dstPath, true);
-            UiSettings.saveSetting("auto_trim_wav", msgIncorretIR.checked)
+            UiSettings.saveSetting("auto_trim_wav", _msgTrimFileDialog.checked)
         }
 
         onRejected: {
-            UiCore.currentDevice.startIrUpload(srcPath, dstPath, false);
+            // Declining the device-specific trim proposal cancels this upload.
         }
     }
 

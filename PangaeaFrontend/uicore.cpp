@@ -10,10 +10,11 @@
 #include <QQmlFile>
 
 #include <QSettings>
-
-// #include "resampler.h"
+#include <QFutureWatcher>
+#include <QtConcurrent/QtConcurrent>
 
 #include "irworker.h"
+#include "irbatchconverter.h"
 
 #include "uicore.h"
 
@@ -34,6 +35,25 @@ UiCore::UiCore(QObject *parent)
     : QObject{parent}
 {
     m_currentDevice = &dummyDevice;
+    m_irBatchConverter = new IrBatchConverter(this);
+
+    connect(&m_irConversionWatcher, &QFutureWatcher<QPair<QString, QString>>::finished,
+            this, [this] {
+        const auto result = m_irConversionWatcher.result();
+        if (!m_conversionDevice || m_currentDevice != m_conversionDevice.data()) {
+            emit sgIrConversionFailed(tr("The connected device changed during conversion. Please select the file again."));
+            m_conversionDevice.clear();
+            return;
+        }
+        if (result.first.isEmpty()) {
+            emit sgIrConversionFailed(result.second.isEmpty() ? tr("WAV conversion failed.") : result.second);
+            m_conversionDevice.clear();
+            return;
+        }
+        m_pickedIrPath = result.first;
+        m_conversionDevice.clear();
+        continueIrUpload(m_conversionTrimConsent);
+    });
 
 #if defined(Q_OS_ANDROID)
     appSettings = new QSettings(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
@@ -56,18 +76,12 @@ UiCore::UiCore(QObject *parent)
 
 UiCore::~UiCore()
 {
-#ifdef Q_OS_ANDROID
-    QString outFolder = QStandardPaths::standardLocations(QStandardPaths::GenericDataLocation).at(0) +
-                        "/AMT/pangaea_mobile/convertedIR/";
-#elif defined(Q_OS_MACOS)
-    QString outFolder = QDir::homePath() + "/Documents" + "/AMT/Pangaea-desktop/convertedIR/";
-#else
-    QString outFolder = QStandardPaths::standardLocations(QStandardPaths::DocumentsLocation).at(0) +
-                        "/AMT/Pangaea-desktop/convertedIR/";
-#endif
+    if (m_irConversionWatcher.isRunning())
+        m_irConversionWatcher.waitForFinished();
 
-    QDir tmpDir(outFolder);
-    tmpDir.removeRecursively();
+    const QString convertedRoot = IRWorker::convertedIrDirectory();
+    if (!convertedRoot.isEmpty())
+        QDir(convertedRoot).removeRecursively();
 }
 
 void UiCore::disconnectFromDevice()
@@ -81,10 +95,16 @@ void UiCore::disconnectFromDevice()
 
 void UiCore::uploadIr(QString srcFilePath, QString dstFilePath)
 {
-    qDebug() << __FUNCTION__ << "QString, QString" << srcFilePath << m_pickedIrPath;
+    if (m_irConversionWatcher.isRunning()) {
+        emit sgIrConversionFailed(tr("A WAV conversion is already running."));
+        return;
+    }
 
 #ifndef Q_OS_ANDROID
     m_dstIrPath = dstFilePath;
+#else
+    if (!dstFilePath.isEmpty())
+        m_dstIrPath = dstFilePath;
 #endif
 
 #ifdef Q_OS_IOS
@@ -92,32 +112,23 @@ void UiCore::uploadIr(QString srcFilePath, QString dstFilePath)
 #else
     m_pickedIrPath = srcFilePath;
 #endif
-    QFileInfo fileInfo(m_pickedIrPath);
-    QString fileName = fileInfo.fileName();
-
-    bool autoTrim = appSettings->value("auto_trim_wav", false).toBool();
-    bool autoConvert = appSettings->value("auto_convert_wav", false).toBool();
-
-    if(autoConvert)
-    {
-        stWavHeader wavHead = IRWorker::getFormatWav(srcFilePath);
-
-        if((wavHead.sampleRate != 48000) || (wavHead.bitsPerSample != 24) || (wavHead.numChannels != 1))
-        {
-            m_pickedIrPath = IRWorker::convertWav(m_pickedIrPath);
-        }
+    if (m_pickedIrPath.isEmpty() || !QFileInfo::exists(m_pickedIrPath)) {
+        emit sgIrConversionFailed(tr("The selected WAV file is not accessible."));
+        return;
     }
 
-    if((m_currentDevice->deviceType() > DeviceType::LEGACY_DEVICES) && !autoTrim)
-    {
-        if(fileInfo.size() > m_currentDevice->maxIrSize())
-        {
-            emit sgUiMessage(UiMessageType::PROPOSE_IR_TRIM, "File is bigger than processing IR", {fileName, m_pickedIrPath, m_dstIrPath});
-            return;
-        }
+    const bool autoTrim = appSettings->value("auto_trim_wav", false).toBool();
+    const bool autoConvert = appSettings->value("auto_convert_wav", false).toBool();
+    const stWavHeader header = IRWorker::getFormatWav(m_pickedIrPath);
+    const bool canonical = header.audioFormat == 1 && header.sampleRate == 48000
+        && header.bitsPerSample == 24 && header.numChannels == 1;
+
+    if (autoConvert && !canonical) {
+        beginIrConversion(autoTrim);
+        return;
     }
 
-    m_currentDevice->startIrUpload(m_pickedIrPath, m_dstIrPath, autoTrim);
+    continueIrUpload(autoTrim);
 }
 
 void UiCore::uploadIr(QUrl srcFilePath, QUrl dstFilePath)
@@ -154,11 +165,67 @@ void UiCore::uploadIr(QList<QUrl> fileList, QUrl dstFilePath)
     impulseUploaded();
 }
 
-void UiCore::convertAndUploadIr()
+void UiCore::convertAndUploadIr(QString sourcePath, QString destinationPath)
 {
-    QString outpuFilePath = IRWorker::convertWav(m_pickedIrPath);
+    if (!sourcePath.isEmpty())
+        m_pickedIrPath = sourcePath;
+    if (!destinationPath.isEmpty())
+        m_dstIrPath = destinationPath;
 
-    m_currentDevice->startIrUpload(outpuFilePath, m_dstIrPath);
+    beginIrConversion(appSettings->value("auto_trim_wav", false).toBool());
+}
+
+void UiCore::beginIrConversion(bool trimConsent)
+{
+    if (m_irConversionWatcher.isRunning()) {
+        emit sgIrConversionFailed(tr("A WAV conversion is already running."));
+        return;
+    }
+    if (!m_currentDevice || m_currentDevice == &dummyDevice) {
+        emit sgIrConversionFailed(tr("Connect to a device before converting an impulse response."));
+        return;
+    }
+    if (m_pickedIrPath.isEmpty() || !QFileInfo::exists(m_pickedIrPath)) {
+        emit sgIrConversionFailed(tr("The selected WAV file is not accessible."));
+        return;
+    }
+
+    m_conversionDevice = m_currentDevice;
+    m_conversionTrimConsent = trimConsent;
+    const QString sourcePath = m_pickedIrPath;
+    m_irConversionWatcher.setFuture(QtConcurrent::run([sourcePath] {
+        QString error;
+        const QString outputPath = IRWorker::convertWav(sourcePath, &error);
+        return qMakePair(outputPath, error);
+    }));
+}
+
+void UiCore::continueIrUpload(bool trimConsent)
+{
+    if (!m_currentDevice || m_currentDevice == &dummyDevice) {
+        emit sgIrConversionFailed(tr("Connect to a device before uploading an impulse response."));
+        return;
+    }
+
+    const QFileInfo fileInfo(m_pickedIrPath);
+    if (!fileInfo.isFile()) {
+        emit sgIrConversionFailed(tr("The selected WAV file is no longer available."));
+        return;
+    }
+
+    const stWavHeader header = IRWorker::getFormatWav(m_pickedIrPath);
+    const bool canonical = header.audioFormat == 1 && header.sampleRate == 48000
+        && header.bitsPerSample == 24 && header.numChannels == 1;
+    const quint64 deviceLimit = m_currentDevice->maxIrSize();
+    if (canonical && deviceLimit > 0
+        && static_cast<quint64>(fileInfo.size()) > deviceLimit && !trimConsent) {
+        emit sgUiMessage(UiMessageType::PROPOSE_IR_TRIM,
+                         tr("The selected impulse response exceeds this device's IR capacity. Do you want to trim it?"),
+                         {fileInfo.fileName(), m_pickedIrPath, m_dstIrPath});
+        return;
+    }
+
+    m_currentDevice->startIrUpload(m_pickedIrPath, m_dstIrPath, trimConsent);
 }
 
 void UiCore::exportPreset(QUrl dstPath)
@@ -392,27 +459,7 @@ void UiCore::pickFile(ActivityType fileType, QString filter, bool allowMultiple)
 
 void UiCore::runIrConvertor()
 {
-
-#ifdef Q_OS_WIN
-    QProcess irConvertorProcess;
-    irConvertorProcess.setWorkingDirectory(QCoreApplication::applicationDirPath());
-    irConvertorProcess.setProgram("IrConverter.exe");
-    irConvertorProcess.startDetached();
-#endif
-
-#ifdef Q_OS_MACOS
-    const QString converterExecutable = QDir(QCoreApplication::applicationDirPath())
-        .filePath("IrConverter");
-    qInfo() << "Run converter"
-            << QProcess::startDetached(converterExecutable, {},
-                                       QCoreApplication::applicationDirPath());
-#endif
-
-#ifdef Q_OS_LINUX
-    QProcess irConvertorProcess;
-    QString path = QCoreApplication::applicationDirPath() + "/IrConverter";
-    qDebug() << "Run converter, path" << path << "result:" << irConvertorProcess.startDetached(path);
-#endif
+    emit sgOpenIrConverterWindow();
 }
 
 quint16 UiCore::apiVersion()

@@ -56,41 +56,15 @@ adb install -r "$DEBUG_APK"
 
 Launch Pangaea on the device and verify that the application starts, renders its mobile UI, and is usable for debugging. Record the device model, Android version, build output, and runtime result. An APK compile alone does not satisfy the Debug acceptance criteria.
 
-## Qt Multimedia on-device smoke test
+## Qt Multimedia backend and on-device validation
 
-Qt 6.12 uses the FFmpeg multimedia backend on Android by default. The converter depends on QAudioDecoder::setAudioFormat(), which is not implemented by the legacy native Android backend. The application therefore selects QT_MEDIA_BACKEND=ffmpeg before constructing QGuiApplication. The smoke-test mode enables Qt plugin-loader diagnostics so the runtime log can be checked for the FFmpeg plugin rather than assuming that a successful app launch proves backend selection.
+Qt 6.12's Android native multimedia backend does not implement `QAudioDecoder::setAudioFormat()`, which the in-app converter needs to request mono / 48 kHz / Int32 decoded buffers. The application therefore sets `QT_MEDIA_BACKEND=ffmpeg` before constructing `QGuiApplication`. No test-only launch argument, startup smoke mode, or plugin-loader diagnostics remain in the application.
 
-Configure a dedicated Debug build with the smoke-test launch argument enabled:
+The owner previously ran the converter smoke scenario on a physical modern Android device. The FFmpeg backend initialized, `QAudioDecoder::isSupported()` returned true, actual decoded buffers were mono / 48 kHz / Int32, and stereo 16 kHz / 16-bit WAV converted to mono / 48 kHz / signed 24-bit PCM WAV. The smoke test passed. A SIGBUS occurred after `main() returned 0` during Qt main-loop shutdown; the owner deferred this separate lifecycle issue. It is not evidence of a converter failure or a resolved application crash.
 
-```bash
-"$QT_ANDROID_KIT/bin/qt-cmake" \
-    -S . -B build-android-audio-smoke -GNinja \
-    -DCMAKE_BUILD_TYPE=Debug \
-    -DPANGAEA_AUDIO_CONVERTER_SMOKE_TEST=ON \
-    -DANDROID_SDK_ROOT="$ANDROID_SDK_ROOT" \
-    -DANDROID_NDK_ROOT="$ANDROID_NDK_ROOT"
-cmake --build build-android-audio-smoke --target apk --parallel
-```
+A separate physical Android 10 device check is planned on the preserved control branch `refactor/in-app-audio-converter`. A successful result applies only to that device/configuration. It is not a blocker for migration implementation on `refactor/audio-converter-migration`.
 
-Install the generated APK on a physical Android device and launch it. With the option enabled, Qt passes --audio-converter-smoke-test to the application; it generates a short stereo 16 kHz/16-bit WAV in the app sandbox, decodes and converts it, validates the mono 48 kHz/signed 24-bit WAV header and duration, logs the actual decoded buffer format, then exits with status 0 on success or 1 on failure.
-
-Capture the runtime log:
-
-```bash
-adb logcat -c
-# Launch the app from Qt Creator or the device launcher.
-adb logcat | grep -iE "AudioIrConverter|QFactoryLoader|multimedia|ffmpeg"
-```
-
-Acceptance requires all of the following:
-- the log reports QT_MEDIA_BACKEND=ffmpeg;
-- Qt plugin-loader output confirms that the FFmpeg multimedia plugin was found and loaded (not merely discovered);
-- QAudioDecoder::isSupported() is true;
-- the actual decoded buffer is Int32, mono, and 48 kHz;
-- the smoke test reports AUDIO CONVERTER SMOKE TEST PASSED;
-- the application exits normally after the test.
-
-A Debug APK runtime check proves the tested ABI/device combination only. Also build the regular Release AAB for both configured ARM ABIs and inspect the archive for the FFmpeg multimedia plugin and its native dependencies. Do not remove SoX until a physical-device runtime test passes and the Release package audit is complete.
+After migration, validate the ordinary application on a physical device and inspect the Release AAB for the Qt Multimedia FFmpeg plugin and required native dependencies for both `armeabi-v7a` and `arm64-v8a`. The app package must not contain SoX or OpenMP converter libraries. A Debug runtime result alone does not establish Release package correctness.
 
 ## Release AAB and signing
 

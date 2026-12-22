@@ -411,41 +411,46 @@ void CPLegacy::restoreValue(QString name)
 
 void CPLegacy::startIrUpload(QString srcFilePath, QString dstFilePath, bool trimFile)
 {
-    QString fileName;
-    QFileInfo fileInfo(srcFilePath);
+    Q_UNUSED(dstFilePath)
 
-    if(fileInfo.isFile())
-    {
-        fileInfo.absoluteDir();
-        fileName = fileInfo.fileName();
-    }
-    else
-    {
-        qWarning() << __FUNCTION__ << "Path is not valid";
+    const QFileInfo fileInfo(srcFilePath);
+    const QString fileName = fileInfo.fileName();
+    if (!fileInfo.isFile()) {
+        emit sgDeviceError(DeviceErrorType::FileNotFound, QString(), {fileName});
         return;
     }
 
-    stWavHeader wavHead = IRWorker::getFormatWav(srcFilePath);
-
-    if((wavHead.sampleRate != 48000) || (wavHead.bitsPerSample != 24) || (wavHead.numChannels != 1))
-    {
-        qWarning() << __FUNCTION__ << "Not supported wav format";
-        emit sgDeviceError(DeviceErrorType::IrFormatNotSupported, QString().setNum(wavHead.sampleRate)+" Hz/"+
-                                                            QString().setNum(wavHead.bitsPerSample)+" bits/"+
-                                                            QString().setNum(wavHead.numChannels)+" channel");
+    const stWavHeader header = IRWorker::getFormatWav(srcFilePath);
+    if (header.audioFormat != 1 || header.sampleRate != 48000
+        || header.bitsPerSample != 24 || header.numChannels != 1) {
+        emit sgDeviceError(DeviceErrorType::IrFormatNotSupported,
+                           QString::number(header.sampleRate) + " Hz/"
+                           + QString::number(header.bitsPerSample) + " bits/"
+                           + QString::number(header.numChannels) + " channel");
+        return;
     }
-    else
-    {
-        irWorker.decodeWav(srcFilePath);
 
-        QByteArray fileData = irWorker.formFileData();
-        if(trimFile)
-        {
-            if(fileData.size() > maxIrSize()) fileData = fileData.left(maxIrSize());
+    QString decodeError;
+    if (!irWorker.decodeWav(srcFilePath, &decodeError)) {
+        emit sgDeviceError(DeviceErrorType::NotIrFile, decodeError);
+        return;
+    }
+
+    QByteArray fileData = irWorker.formFileData();
+    if (fileData.isEmpty()) {
+        emit sgDeviceError(DeviceErrorType::NotIrFile, QStringLiteral("WAV sample data is empty or too large"));
+        return;
+    }
+    if (trimFile && fileData.size() > static_cast<qsizetype>(maxIrSize())) {
+        fileData = IRWorker::trimWav(fileData, maxIrSize());
+        if (fileData.isEmpty()) {
+            emit sgDeviceError(DeviceErrorType::NotIrFile, QStringLiteral("Device IR capacity is too small"));
+            return;
         }
-        actualPresetLegacy->setWaveData(fileData);
-        uploadImpulseData(fileData, true, fileName);
     }
+
+    actualPresetLegacy->setWaveData(fileData);
+    uploadImpulseData(fileData, true, fileName);
 }
 
 void CPLegacy::uploadImpulseData(const QByteArray &impulseData, bool isPreview, QString impulseName)

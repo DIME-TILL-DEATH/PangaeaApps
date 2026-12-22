@@ -1,9 +1,11 @@
 #include "audioirconverter.h"
+#include "irworker.h"
 
 #include <QDataStream>
 #include <QFile>
 #include <QTemporaryDir>
 #include <QtTest>
+#include <QtConcurrent/QtConcurrent>
 
 namespace
 {
@@ -44,6 +46,47 @@ bool writeInputWav(const QString &path)
     return stream.status() == QDataStream::Ok;
 }
 
+
+bool writeChunkedPcm24Wav(const QString &path)
+{
+    QByteArray pcm;
+    constexpr quint32 frames = 12000;
+    pcm.reserve(static_cast<qsizetype>(frames) * 3);
+    for (quint32 i = 0; i < frames; ++i) {
+        const quint32 sample = static_cast<quint32>((i & 1U) ? -0x234567 : 0x234567)
+            & 0x00ffffffU;
+        const char bytes[3] = {
+            static_cast<char>(sample & 0xffU),
+            static_cast<char>((sample >> 8) & 0xffU),
+            static_cast<char>((sample >> 16) & 0xffU)
+        };
+        pcm.append(bytes, 3);
+    }
+
+    QFile file(path);
+    if (!file.open(QIODevice::WriteOnly))
+        return false;
+
+    const quint32 riffSize = 4 + 8 + 16 + 8 + 4 + 8
+        + static_cast<quint32>(pcm.size());
+    QDataStream stream(&file);
+    stream.setByteOrder(QDataStream::LittleEndian);
+    stream.writeRawData("RIFF", 4);
+    stream << riffSize;
+    stream.writeRawData("WAVE", 4);
+    stream.writeRawData("fmt ", 4);
+    stream << quint32(16) << quint16(1) << quint16(1) << quint32(48000);
+    stream << quint32(144000) << quint16(3) << quint16(24);
+    stream.writeRawData("JUNK", 4);
+    stream << quint32(3);
+    stream.writeRawData("xyz", 3);
+    stream << quint8(0);
+    stream.writeRawData("data", 4);
+    stream << static_cast<quint32>(pcm.size());
+    stream.writeRawData(pcm.constData(), static_cast<int>(pcm.size()));
+    return stream.status() == QDataStream::Ok && file.flush();
+}
+
 quint32 readLe32(const QByteArray &data, qsizetype offset)
 {
     return static_cast<quint8>(data.at(offset))
@@ -66,6 +109,10 @@ class TestAudioIrConverter final : public QObject
 private slots:
     void convertsStereoPcmToMono48kSigned24();
     void rejectsNonWavInput();
+    void readsChunkedWavAndPreservesDataBeyondLegacyLimit();
+    void trimsOnlyOnExplicitDeviceLimitAndKeepsCompleteFrames();
+    void rejectsMalformedWav();
+    void convertsOnWorkerThread();
 };
 
 void TestAudioIrConverter::convertsStereoPcmToMono48kSigned24()
@@ -121,6 +168,105 @@ void TestAudioIrConverter::rejectsNonWavInput()
                                            directory.filePath(QStringLiteral("out.wav")),
                                            &error));
     QVERIFY(!error.isEmpty());
+}
+
+void TestAudioIrConverter::readsChunkedWavAndPreservesDataBeyondLegacyLimit()
+{
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+
+    const QString inputPath = directory.filePath(QStringLiteral("chunked.wav"));
+    QVERIFY(writeChunkedPcm24Wav(inputPath));
+
+    const stWavHeader header = IRWorker::getFormatWav(inputPath);
+    QCOMPARE(QByteArray(reinterpret_cast<const char *>(header.chunkId), 4), QByteArray("RIFF"));
+    QCOMPARE(header.audioFormat, quint16(1));
+    QCOMPARE(header.numChannels, quint16(1));
+    QCOMPARE(header.sampleRate, quint32(48000));
+    QCOMPARE(header.bitsPerSample, quint16(24));
+    QCOMPARE(header.subchunk2Size, quint32(36000));
+
+    IRWorker worker;
+    QString error;
+    QVERIFY2(worker.decodeWav(inputPath, &error), qPrintable(error));
+    QCOMPARE(worker.decodedWavIr().size(), qsizetype(36000));
+
+    const QByteArray wav = worker.formFileData();
+    QCOMPARE(wav.size(), qsizetype(36044));
+    QCOMPARE(readLe32(wav, 4), quint32(36036));
+    QCOMPARE(readLe32(wav, 40), quint32(36000));
+
+    const QString convertedPath = directory.filePath(QStringLiteral("chunked-converted.wav"));
+    QVERIFY2(AudioIrConverter::convertWav(inputPath, convertedPath, &error), qPrintable(error));
+    QFile convertedFile(convertedPath);
+    QVERIFY(convertedFile.open(QIODevice::ReadOnly));
+    const QByteArray converted = convertedFile.readAll();
+    QCOMPARE(readLe32(converted, 24), quint32(48000));
+    QCOMPARE(readLe32(converted, 40), quint32(36000));
+}
+
+void TestAudioIrConverter::trimsOnlyOnExplicitDeviceLimitAndKeepsCompleteFrames()
+{
+    QByteArray wav(44, '\0');
+    wav.replace(0, 4, "RIFF");
+    wav.replace(8, 4, "WAVE");
+    wav.replace(36, 4, "data");
+    wav.append(QByteArray(36000, '\x7f'));
+    wav.replace(4, 4, QByteArray::fromHex("c48c0000")); // 36036
+    wav.replace(40, 4, QByteArray::fromHex("a08c0000")); // 36000
+
+    const QByteArray trimmed = IRWorker::trimWav(wav, 2996);
+    QVERIFY(!trimmed.isEmpty());
+    QCOMPARE(trimmed.size(), qsizetype(2996));
+    QCOMPARE(readLe32(trimmed, 4), quint32(2988));
+    QCOMPARE(readLe32(trimmed, 40), quint32(2952));
+    QCOMPARE((trimmed.size() - 44) % 3, 0);
+    QVERIFY(IRWorker::trimWav(wav, 46).isEmpty());
+}
+
+void TestAudioIrConverter::rejectsMalformedWav()
+{
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+
+    const QString inputPath = directory.filePath(QStringLiteral("malformed.wav"));
+    QFile input(inputPath);
+    QVERIFY(input.open(QIODevice::WriteOnly));
+    QCOMPARE(input.write(QByteArray::fromHex("524946461000000057415645666d7420")), qint64(16));
+    input.close();
+
+    QString error;
+    QVERIFY(!AudioIrConverter::convertWav(inputPath,
+                                           directory.filePath(QStringLiteral("out.wav")),
+                                           &error));
+    QVERIFY(!error.isEmpty());
+}
+
+void TestAudioIrConverter::convertsOnWorkerThread()
+{
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+
+    const QString inputPath = directory.filePath(QStringLiteral("worker-source.wav"));
+    const QString outputPath = directory.filePath(QStringLiteral("worker-output.wav"));
+    QVERIFY(writeInputWav(inputPath));
+
+    auto future = QtConcurrent::run([inputPath, outputPath] {
+        QString error;
+        const bool converted = AudioIrConverter::convertWav(inputPath, outputPath, &error);
+        return qMakePair(converted, error);
+    });
+    future.waitForFinished();
+
+    const auto result = future.result();
+    QVERIFY2(result.first, qPrintable(result.second));
+
+    QFile output(outputPath);
+    QVERIFY(output.open(QIODevice::ReadOnly));
+    const QByteArray wav = output.readAll();
+    QCOMPARE(wav.left(4), QByteArray("RIFF"));
+    QCOMPARE(readLe32(wav, 24), quint32(48000));
+    QCOMPARE(readLe32(wav, 40), static_cast<quint32>(wav.size() - 44));
 }
 
 QTEST_GUILESS_MAIN(TestAudioIrConverter)

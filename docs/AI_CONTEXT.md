@@ -11,7 +11,7 @@ This is a short entry point for coding agents, not a complete architecture manua
 
 ## Project summary
 
-PangaeaApps is a Qt 6 / C++17 / QML application suite for macOS, Windows, Linux, Android, and iOS. It contains a backend for device communication and device-domain behavior, desktop and mobile frontends, mock-device implementations, and WAV/IR converter components.
+PangaeaApps is a Qt 6 / C++17 / QML application suite for macOS, Windows, Linux, Android, and iOS. It contains a backend for device communication and device-domain behavior, desktop and mobile frontends, mock-device implementations, and an in-app Qt Multimedia WAV-to-IR conversion pipeline.
 
 ## Confirmed owner constraints
 
@@ -27,13 +27,13 @@ PangaeaApps is a Qt 6 / C++17 / QML application suite for macOS, Windows, Linux,
 
 ## Active refactoring order
 
-The owner-approved order is Task 2 first: replace the legacy WAV/IR converter stack with application-owned Qt conversion and a dedicated in-app window, removing SoX, `WavConverterLib`, `WavConverterShell`, the standalone `IrConverter` target, and obsolete deployment/package references. Only after that work is merged should Task 1 resume with fresh clean-checkout Debug/Release validation on all five platforms. See [the roadmap](ROADMAP.md); do not describe the replacement as complete until source and packaged-artifact audits pass.
+The active migration branch is `refactor/audio-converter-migration`, forked from `refactor/in-app-audio-converter` at `b2351b7134721e0072e0d8f994f704e4ce8be1d8`. Continue implementation on the migration branch. The original branch is intentionally preserved for the owner's Android 10 physical-device check. Do not merge into `dev` without an explicit owner request; prefer squash merge when requested.
 
 ## Important implementation baseline
 
 - The root test integration was disabled in the inspected baseline even though backend Qt Test sources exist. Treat cross-platform backend test enablement as a required refactoring task, not as an already satisfied property.
 - CMake platform conditionals describe configured build paths, not proof of a tested runtime or shippable package.
-- The macOS release pipeline follows EgoApp: IrConverter is a plain executable in `Contents/MacOS`, deployed together with the main app by `macdeployqt -executable` so Qt frameworks/plugins are shared. Release includes universal arm64/x86_64 validation, App Store and Developer ID + Hardened Runtime Standalone packages, and manual Standalone notarization/stapling. The owner confirms the complete macOS Debug/Release, signing, packaging, notarization, installation, Gatekeeper, and runtime acceptance flow is complete on the designated Mac. The Qt 6.7.3 icon workaround explicitly stages `pangaea.icns` in `Contents/Resources`. See [macOS build and release](macOS_BUILD.md) and [the Standalone notarization procedure](../deploy_mac/Standalone/manual_notarization.md).
+- The macOS release pipeline follows EgoApp and deploys/signs the Pangaea application as one bundle. No standalone IR converter executable or child-process entitlements are part of the application. Release includes universal arm64/x86_64 validation, App Store and Developer ID + Hardened Runtime Standalone packages, and manual Standalone notarization/stapling. The owner confirms the complete macOS Debug/Release, signing, packaging, notarization, installation, Gatekeeper, and runtime acceptance flow is complete on the designated Mac. The Qt 6.7.3 icon workaround explicitly stages `pangaea.icns` in `Contents/Resources`. See [macOS build and release](macOS_BUILD.md) and [the Standalone notarization procedure](../deploy_mac/Standalone/manual_notarization.md).
 - Android/iOS store release flows currently include manual final steps. Do not assume those steps are automated or that CMake alone can perform store submission.
 
 ## Source layout

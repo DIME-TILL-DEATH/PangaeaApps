@@ -71,19 +71,17 @@ cmake -S . -B build -G Ninja `
 The Release build stages these files in `build/bin/release`:
 
 - `Pangaea-desktop.exe` and its Qt/QML runtime dependencies.
-- `IrConverter.exe` and its Qt/QML runtime dependencies (legacy pre-Task-2 payload; scheduled for removal).
-- `WavConverterLib.dll` (legacy pre-Task-2 payload; scheduled for removal).
 - Application documentation.
 - The x64 VC++ redistributable is read directly from `deploy_windows/resources/vc_redist.x64.exe` and embedded as an Inno Setup temporary file; it is not copied into `build/bin/release`.
 
-The build runs `windeployqt` for both executables and invokes Inno Setup to create the installer under `deploy_windows/artifacts`. The installer checks the installed VC++ runtime and installs the bundled redistributable only when the required runtime is missing. It does not install a second copy when a sufficiently recent runtime is already present.
+The build runs `windeployqt` for Pangaea and invokes Inno Setup to create the installer under `deploy_windows/artifacts`. The installer checks the installed VC++ runtime and installs the bundled redistributable only when the required runtime is missing. It does not install a second copy when a sufficiently recent runtime is already present.
 
 ## Validation status
 
-The owner has confirmed that the original Windows clean Debug/Release and installer acceptance flow succeeds on the designated Windows PC. The following focused checks are required for the revised output layout before this follow-up change is merged:
+The owner confirmed the pre-migration Windows Debug/Release and installer flow on the designated PC. After the converter migration, repeat the focused checks below; the installer must contain only the in-app Pangaea application and its actual Qt/runtime dependencies:
 
 - [ ] Debug configuration and launch remain successful.
-- [ ] Release build stages both executables, deployed Qt/QML dependencies, the converter DLL, and documentation under `build/bin/release`.
+- [ ] Release build stages Pangaea, its deployed Qt/QML dependencies, and documentation under `build/bin/release`.
 - [ ] The generated Inno Setup script is located in `build/bin` and resolves the tracked installer artwork in `deploy_windows/resources`.
 - [ ] Inno Setup produces the installer under `deploy_windows/artifacts`.
 - [ ] The installer embeds the tracked redistributable from `deploy_windows/resources/vc_redist.x64.exe`, without adding it to the application payload.

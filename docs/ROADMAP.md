@@ -122,7 +122,7 @@ The owner intends to perform the clean Android build on Ubuntu 24.04. Windows-sp
 - [ ] Clean-checkout Debug build from Qt Creator using the iOS Device kit and Xcode generator.
 - [x] Feature-branch Debug build, local signing, physical-device deployment, and launch succeeded (owner-reported, 2026-12-17).
 - [ ] Confirm C++ debugging and the required mobile workflows on the physical device.
-- [ ] Simulator build/run validation is deferred until Task 2 removes the platform-specific SoX archive dependency; reassess Simulator support against the in-app converter.
+- [ ] Simulator build/run validation remains deferred; reassess Simulator support against the Qt Multimedia FFmpeg backend after converter migration.
 - [x] Feature-branch Release compilation completed successfully in Qt Creator (owner-reported, 2026-12-17).
 - [ ] Clean-checkout Release build from the integrated `dev` branch.
 - [ ] Sign using the locally available Apple certificates and provisioning profiles for distribution.
@@ -160,96 +160,52 @@ For each platform, record in the relevant documentation:
 
 Do not mark a platform complete based only on a successful compile. Do not claim a package is signed, notarized, installable, or distributable until that property has been checked on the produced artifact.
 
-### Task 2 mobile platform gate — Qt Multimedia runtime validation
+### Task 2 mobile runtime evidence
 
-**Priority:** first implementation and acceptance gate within Task 2. Do not expand converter coverage, migrate production call sites, or remove SoX until both Android and iOS pass.
+The QAudioDecoder runtime gate has passed on the physical Android and iOS configurations tested by the owner before migration:
 
-The prototype requires QAudioDecoder::setAudioFormat() to obtain mono 48 kHz Int32 buffers. Qt 6.12 documents that this operation is unsupported by the legacy Android backend; Android must run the FFmpeg backend. iOS requires the Qt Online Installer's FFmpeg frameworks to be embedded in the app bundle with qt_add_ios_ffmpeg_libraries() (CMake 3.28+). The application now selects FFmpeg on mobile and provides an opt-in --audio-converter-smoke-test launch path.
+- Android: Qt Multimedia FFmpeg backend initialized; `QAudioDecoder::isSupported()` returned true; decoded buffers were mono / 48 kHz / Int32; stereo 16 kHz / 16-bit WAV converted to mono / 48 kHz / signed 24-bit PCM WAV. The smoke test passed. A SIGBUS occurred after `main() returned 0` during Qt main-loop shutdown; the owner deferred this separate application-lifecycle issue.
+- iOS: physical iPad, FFmpeg 9.0.2; QAudioDecoder supported; actual decoded buffers mono / 48 kHz / Int32; the same output-format and duration test passed.
+- Android 10: a separate physical-device check remains planned on the preserved control branch `refactor/in-app-audio-converter`. It validates that device/OS configuration only and does not block implementation on `refactor/audio-converter-migration`.
 
-- [ ] Android Debug APK builds with PANGAEA_AUDIO_CONVERTER_SMOKE_TEST=ON.
-- [ ] On a physical Android device, plugin-loader logs prove the FFmpeg multimedia plugin is loaded; QAudioDecoder::isSupported() is true.
-- [ ] Android reports actual Int32 / mono / 48 kHz decoded buffers and the smoke test passes, producing mono 48 kHz signed 24-bit PCM WAV with the expected duration.
-- [ ] Android Release AAB contains the FFmpeg multimedia plugin and all required native runtime dependencies for both armeabi-v7a and arm64-v8a; inspect the package rather than relying on CMake target linkage.
-- [ ] iOS Debug configures with CMake 3.28+, and the Qt FFmpeg embedding helper is available and executes.
-- [ ] The iOS .app embeds the FFmpeg frameworks; embedded code and the outer application are signed correctly.
-- [ ] On a physical iPhone/iPad, plugin-loader logs prove the FFmpeg multimedia plugin is loaded; QAudioDecoder::isSupported() is true.
-- [ ] iOS reports actual Int32 / mono / 48 kHz decoded buffers and the smoke test passes with the same output format/duration checks.
-- [ ] iOS Release Archive/export retains the FFmpeg frameworks and valid signatures.
-- [ ] Record device model, OS version, Qt/CMake/Xcode versions, plugin-loader evidence, actual buffer format, smoke-test output, and package inspection in the platform guides and handoff.
-
-**Decision:** if either mobile platform cannot use this backend reliably, keep SoX for that platform. Do not proceed to full call-site migration or legacy dependency removal until the owner has reviewed the evidence from both devices.
+The temporary startup smoke-test code, invocation path, plugin diagnostics, and test-only platform configuration have been removed. The permanent focused converter tests remain under `tests/AudioConverter`.
 
 ## Task 2 — Replace the legacy audio converter stack with an in-app Qt converter
 
-**Status:** Active — this is the current priority and must be completed before restarting Task 1 platform clean-checkout acceptance.
+**Status:** Implementation in progress on `refactor/audio-converter-migration`, forked from `refactor/in-app-audio-converter` at `b2351b7134721e0072e0d8f994f704e4ce8be1d8`. The original branch is intentionally preserved for the owner's Android 10 test.
 
-**CI evidence (2026-12-18):** The first desktop CI run configured successfully on Windows / Qt 6.12.1, macOS / Qt 6.7.3, and Linux / Qt 6.12.1, but all three builds stopped at the same ambiguous `qBound<qint64>` call in `audioirconverter.cpp:65`. The test executable was not produced and no tests ran. See [run #50266955155](https://github.com/DIME-TILL-DEATH/PangaeaApps/actions/runs/50266955155).
+**Goal:** Replace SoX, `WavConverterLib`, `WavConverterShell`, and the standalone `IrConverter` executable with application-owned Qt Multimedia conversion. No merge into `dev` without an explicit owner request.
 
-**Goal:** Remove the external/legacy audio-conversion application and its native SoX dependency. Implement conversion inside Pangaea through an application-owned converter class and a dedicated window integrated into the existing application UI.
+### Confirmed conversion contract
 
-This is the agreed current work direction; the legacy implementation remains in the source tree until its replacement has been validated. Product decisions: inputs are WAV files only (impulse responses, not general music/audio); converted files are full-length by default with no generic 30,000-byte cap; trimming is device-specific and may happen only after explicit user confirmation. When the connected device has a maximum IR size, offer a trim to that device's limit and preserve the existing explicit confirmation/trim flow. The exact Qt API, 24-bit PCM handling, resampling, threading model, progress reporting, cancellation, error handling, and UI interaction must still be verified.
+- Input: WAV only.
+- Output: mono, 48,000 Hz, signed 24-bit PCM WAV.
+- Preserve full decoded duration by default. There is no generic 30 KB / 32 KB cap; only the RIFF 32-bit container limit applies.
+- Trimming is a separate device-capacity operation and requires explicit confirmation. The persisted `auto_trim_wav` / “Always trim” preference defaults to false and represents prior consent only when enabled.
+- Source-observed device capacities: CP16 Legacy/Modern `984 * 3 + 44` bytes; CP100FX `4096 * 3 * 2 + 44` bytes. Firmware/hardware confirmation remains open in Q-10; these source values must not be described as firmware-verified.
+- Existing `auto_convert_wav` behavior and false default are retained. The desktop batch converter keeps the underscore prefix/suffix defaults and the Documents/AMT/Pangaea-desktop/convertedIR destination convention. Mobile retains upload-time conversion and does not expose the desktop batch window.
+- Converted upload intermediates are stored in unique per-process/per-conversion app-local directories and removed on normal application shutdown. Batch outputs remain in the user-selected destination folder. Existing output files are atomically replaced.
 
-### Verified legacy implementation inventory (source review on `dev`)
+### Implementation in this change set
 
-This inventory is source-observed, not a claim that every behavior is desirable or must be preserved unchanged. Any intentional behavior change must be called out and agreed rather than silently lost.
+- `AudioIrConverter` uses `QAudioDecoder` to decode/resample WAV input to mono / 48 kHz / Int32 buffers, then packs signed little-endian 24-bit PCM and writes the WAV through `QSaveFile`.
+- Android and iOS select the FFmpeg multimedia backend before `QGuiApplication` construction. iOS continues to embed FFmpeg frameworks through `qt_add_ios_ffmpeg_libraries()`.
+- `IRWorker` parses RIFF chunks (including ancillary and odd-sized chunks), validates canonical PCM input, preserves complete data beyond the former 32 KB cap, and rewrites valid WAV sizes after device-specific trimming.
+- Upload-time conversion is asynchronous and checks that the same device remains connected before continuing. Desktop batch conversion is in-app, sequential, cancellable, and reports per-file success/failure.
+- CPModern and CP100FX preview paths use the same WAV converter. CP16 Legacy/Modern and CP100FX upload paths use the same canonical WAV parser and consent-gated device trimming.
+- Focused tests cover conversion, non-WAV rejection, ancillary RIFF chunks, data beyond the former cap, and frame-aligned device trimming.
 
-#### Components and execution paths
+### Required completion and verification
 
-- `WavConverterLib/` builds the `converter-lib` library (shared on Windows/macOS/Linux/Android; static on iOS). It contains `Resampler`, SoX integration, and WAV header utilities. The root `CMakeLists.txt` unconditionally adds this project.
-- `WavConverterShell/` builds the desktop-only `IrConverter` executable (Windows, macOS, Linux). It owns a separate Qt Quick/QML application and is launched by `UiCore::runIrConvertor()` from both the desktop start layout and main menu. Android/iOS do not build this shell, but still link the conversion library because the in-app IR upload path uses it.
-- `PangaeaBackend/utils/irworker.cpp` uses `Resampler` from `IRWorker::convertWav()`. It is reached from `UiCore::uploadIr()` when the persisted `auto_convert_wav` setting is enabled and the input is not already mono/48 kHz/24-bit; `UiCore::convertAndUploadIr()` also calls it directly. Device-side paths in `CPModern` and `Cp100fx` independently call `IRWorker::convertWav()` when the selected WAV header does not match that target format. This path is distinct from the desktop batch-converter window and must remain functional on mobile as well as desktop.
-- `PangaeaFrontend/CMakeLists.txt`, root `CMakeLists.txt`, `PangaeaBackend/CMakeLists.txt`, and `PangaeaFrontend/Mobile/CMakeLists.txt` contain converter include/link, packaging, or SoX references. `PangaeaFrontend` links `converter-lib`; `PangaeaBackend` exposes the legacy converter include directory; several backend test target CMake files also link `converter-lib`. The desktop release flows stage/deploy the helper: Linux copies the converter executable/library and SoX runtime files, Windows stages both executables and the converter DLL, and macOS bundles/signs the helper executable. Android adds the ABI-specific SoX library to `QT_ANDROID_EXTRA_LIBS` (alongside OpenMP, whose independent use must be checked). iOS links the device SoX static archive; Simulator currently has a separate legacy archive path.
-- Additional references exist in `deploy_windows/template_script.iss` (it creates a Start Menu shortcut to `IrConverter.exe`), `deploy_mac/entitlements_converter.xml` (child-process sandbox inheritance), macOS CMake signing/package steps, desktop translations, and converter QML/resources. `deploy_mac/Standalone/pkg.plist` on current `dev` only lists the outer Pangaea bundle; an old nested-app package path must not be reintroduced. Search all repository paths, not only the CMake files, before deletion.
+- [ ] Finish the source/build/deployment audit and remove all legacy SoX binaries/archives, OpenMP runtime files used only by SoX, converter source projects, helper executable assets, and obsolete package/signing/installer references.
+- [ ] Audit every application and device call site, including preview, import, upload, auto-convert, batch conversion, and failure/cancellation behavior.
+- [ ] Confirm temporary converted-file cleanup and overwrite/collision behavior on each platform.
+- [ ] Run the focused desktop converter CI matrix (Ubuntu / Qt 6.12.1, Windows / Qt 6.12.1, macOS / Qt 6.7.3) and resolve all failures. The workflow tests the converter target only, not the full application or mobile packages.
+- [ ] Perform a repository-wide audit for SoX, `converter-lib`, `IrConverter`, obsolete OpenMP libraries, smoke-test symbols, launch arguments, and test-only platform settings. Retain only user-facing in-app IR converter references and permanent test infrastructure.
+- [ ] Update README, architecture, platform support, roadmap, handoff, and affected platform release guides to match the final source/build graph.
+- [ ] Owner repeats clean-checkout Debug/Release and runtime/package validation on macOS, Windows, Linux, Android, and iOS after this migration. In particular inspect the Android signed AAB for both ARM ABIs and verify iOS Release Archive/IPA FFmpeg framework embedding and signing.
 
-#### Current conversion behavior
-
-- `Resampler` defaults to mono, 48,000 Hz, signed 24-bit PCM, and a maximum output file size of 30,000 bytes. Owner decision: remove this generic size cap entirely. Normal conversion preserves the full IR; only device-specific trimming is permitted, and only after explicit user confirmation.
-- SoX currently opens input files and applies sample-rate/channel conversion. Owner decision narrows the supported input contract to WAV only; no MP3/FLAC/general codec support is required. The replacement must handle the WAV encodings actually needed by IR files and reject malformed/unsupported WAVs clearly.
-- The batch UI selects multiple WAV files, selects an existing destination directory, and supports filename prefix/suffix (default `_` for each). The QML currently defaults to 48 kHz, mono, 24-bit, and 30,000 bytes. Owner decision removes the size field/control from the new UI and conversion API; do not retain a hidden generic cap. Device upload may offer a separate, device-aware trim operation after confirmation.
-- The UI remembers source/destination folders, prefix/suffix, max size, sample rate, channel count, bit depth, and window geometry through `QtCore.Settings`. It displays per-file completion count and a final converted/not-converted summary.
-- The batch worker uses `QtConcurrent::run`, processes files sequentially, and emits a success signal only when `Resampler::convertFile` returns true. It does not currently emit progress for each failed file beyond the final count, does not expose cancellation, and has no robust single-operation guard. The worker calls a member function using a raw `Core*`; closing/destroying the shell while work is running needs a lifetime/shutdown audit. Configuration and destination members are read by the worker without an explicit immutable job snapshot.
-- `IRWorker::convertWav()` copies the source into a fixed `tmp.wav` in the converted-IR folder, calls a default-constructed `Resampler`, removes the temporary copy, and returns the output path without checking the copy or conversion result. This creates a potential collision for concurrent calls and must be replaced with unique temporary storage and explicit error propagation. `IRWorker::decodeWav()` is a separate hand-written WAV reader used after conversion and must be reviewed/tested as a consumer, not accidentally removed with `Resampler`.
-- `Resampler::convertFile()` currently uses static SoX input/output pointers, writes through a temporary WAV whose name is derived from the input filename, locates the first literal `data` marker within the first 1,024 bytes, truncates sample data according to `maxFileSize - 44`, and writes a new PCM WAV header. It returns `true` even when the temporary file cannot be opened or the final output cannot be created; several SoX effect/flow return values are ignored or only logged. It also assumes a conventional 44-byte output header for the size cap and does not explicitly align truncation to complete frames. The static pointers and temporary naming need concurrency/collision review.
-- The desktop UI exposes only WAV in its file picker filter. Do not interpret that picker filter as proof that SoX accepts only WAV, or infer a broader supported format matrix without testing.
-- The batch converter creates its default converted-IR folder under the user's Documents location (macOS uses a hard-coded Documents path); the device-upload conversion uses platform-specific Documents/GenericData locations. Cleanup currently removes the entire converted-IR folder in `UiCore` destruction on some platform paths; preserve or deliberately redesign file lifecycle and user-data expectations.
-
-#### Required follow-up inventory before implementation/removal
-
-- [x] Inspect `WavConverterShell/main.qml`, `qml.qrc`, `core.h/.cpp`, `resampler.h/.cpp`, `wavutils.h/.cpp`, `IRWorker`, desktop launch points, upload conversion call sites, converter-related translation entries, `deploy_windows/template_script.iss`, and macOS converter entitlements. Record the current UI settings, launch points, and build/deploy graph in this inventory.
-- [ ] Finish the broader audit of every macOS/Linux/Windows deployment script and package input, and verify all tracked SoX binaries/archive artifacts and their license/notice obligations before deletion.
-- [ ] Build a representative WAV fixture matrix and establish accepted WAV encodings (PCM integer widths, IEEE float if required), channel counts, sample rates, malformed/truncated input behavior, and exact output semantics on each relevant platform. Non-WAV codecs are out of scope.
-- [ ] Record expected output byte layout, WAV chunk handling (including non-44-byte headers), PCM signedness/endianness, resampling/channel-mix behavior, clipping/rounding, and device-specific trim semantics. Normal conversion and IR parsing must process the complete file. Trim must preserve complete PCM frames and produce a valid RIFF/WAVE file within the selected device's limit.
-- [ ] Trace every QML/UI entry point (`StartLayout.qml`, `MainMenu.qml`), persisted setting (`auto_convert_wav`), and backend/device upload path (`UiCore::uploadIr()`, `UiCore::convertAndUploadIr()`, `CPModern`, `Cp100fx`, and Mock/device test paths). Confirm when conversion is automatic versus user-triggered and whether each path can run concurrently.
-- [ ] Determine whether the legacy `maxFileSize` limit is a strict total-file-size limit (including WAV header) and whether output truncation must align to complete sample frames.
-- [ ] Confirm destination collision/overwrite policy, duplicate source handling, prefix/suffix edge cases, permissions, storage paths, and cleanup behavior.
-- [ ] Check the actual SoX build/license notices and all tracked binary artifacts before removal; preserve required third-party notices if any source/license material remains.
-- [ ] Audit every platform-specific SoX artifact family before deletion: Android ABI `.so`, Linux `.so`/symlinks, Windows `.lib` archives (including bundled codec libraries), macOS `.a`, iOS device `.a`, and iOS Simulator `.a`. Verify no unrelated target consumes any of them.
-
-#### EgoApp implementation review and Qt API feasibility
-
-- Qt Multimedia's `QAudioDecoder` is a decode-to-memory API, not a complete file-to-file transcoder/encoder. It can expose decoded buffers; the application still needs to perform any remaining sample conversion and write the target WAV itself. See [Qt 6.12 Audio Overview](https://doc.qt.io/qt-6.12/audiooverview.html) and [QAudioDecoder](https://doc.qt.io/qt-6.12/qaudiodecoder.html).
-- The repository's EgoApp implementation uses `QAudioDecoder::setAudioFormat()` and its CI includes Qt 6.7.3 on macOS; the owner also confirms that this path worked with Qt 6.7.3. This is stronger project-specific evidence than relying on the current Qt documentation status label alone. It does not prove that every decoder backend/platform combination behaves identically; the Pangaea prototype must still be exercised on each selected Qt kit.
-- Qt's `QAudioFormat` sample formats are UInt8, Int16, Int32, and Float; there is no 24-bit sample format. The existing target output is signed 24-bit PCM, so any decoder-based design must implement and test the final Int32/Float-to-packed-24-bit conversion itself. See [QAudioFormat](https://doc.qt.io/qt-6.12/qaudioformat.html).
-- The Qt documentation warns that codec/container support depends on the active backend and may vary by platform. Qt 6.12 defaults to its FFmpeg backend on most target platforms; the packaged FFmpeg libraries are dynamically linked, Qt deployment tools do not automatically deploy them for Linux/X11, and iOS builds using the FFmpeg-enabled Qt Multimedia package require explicit FFmpeg linking (for example `qt_add_ios_ffmpeg_libraries()`). See [Qt Multimedia overview](https://doc.qt.io/qt-6.12/qtmultimedia-index.html) and [Qt for iOS Multimedia notes](https://doc.qt.io/qt-6/qtmultimedia-apple.html).
-- `QAudioDecoder::setAudioFormat()` is not supported by the Android native backend, although it works with the default FFmpeg backend. This makes backend selection and packaged plugin availability part of the compatibility contract, not an implementation detail. See [QAudioDecoder](https://doc.qt.io/qt-6.12/qaudiodecoder.html).
-- WAV-only input is confirmed by the owner. The prototype now evaluates `QAudioDecoder` as the decode/resample stage, with application-owned packing and WAV writing. Backend selection, decoder plugin availability, and FFmpeg/runtime packaging remain explicit validation items; no cross-platform runtime claim is made yet.
-
-### Scope
-
-- [ ] Complete the required follow-up inventory above and attach fixture-based evidence for supported input/output formats, conversion parameters, error cases, and every call site before removing the old implementation.
-- [x] Inspect EgoApp's existing `QAudioDecoder` WAV pipeline and Qt Multimedia CMake/CI integration. It provides a concrete Qt 6.7.3-compatible implementation pattern, but does not replace EgoApp's separate SoX resampler.
-- [x] Add an isolated `AudioIrConverter` prototype using `QAudioDecoder::setAudioFormat()` for mono/48 kHz Int32 output and application-owned signed packed-24-bit WAV writing. Add a focused Qt Test fixture and an opt-in CMake test target; implementation is not yet build- or runtime-validated.
-- [ ] Run the prototype through the desktop GitHub Actions matrix (macOS Qt 6.7.3; Windows/Linux Qt 6.12.1) and resolve build/runtime failures. Separately validate decoder backend/plugin behavior on Android and iOS; desktop CI does not establish mobile compatibility. Then review its synchronous event-loop API and move long-running conversion into a worker with progress, cancellation, and error reporting before production integration.
-- [ ] Add a dedicated conversion window to the Pangaea application and integrate its entry point into the appropriate desktop/mobile UI without creating a separate converter application.
-- [x] Add a focused desktop GitHub Actions workflow that builds and runs `TestAudioIrConverter` on Ubuntu 22.04 / Qt 6.12.1, Windows Server 2022 / Qt 6.12.1, and macOS 15 Intel / Qt 6.7.3. It uses the FFmpeg multimedia backend, retains configure/build/test logs, and runs for `refactor/*` pushes and PRs targeting `dev`. The first workflow run is still pending.
-- [ ] Expand automated fixtures for supported WAV encodings, invalid/corrupt input, output failures, cancellation, and relevant boundary cases. Use representative fixtures and compare output behavior with the legacy converter where applicable.
-- [ ] Migrate every existing WAV/IR conversion workflow to the in-app converter and verify that no user-facing path still launches or depends on the standalone converter.
-- [ ] Remove the SoX source/binaries and dependency wiring, `WavConverterLib`, `WavConverterShell`, the `IrConverter` executable/target, and obsolete converter-specific deployment, packaging, resource, and documentation references after their responsibilities have been migrated.
-- [ ] Remove obsolete CMake options, platform-specific SoX libraries, scripts, and generated/package staging rules. Confirm that no target platform still references the retired components.
-- [ ] Remove stale converter/SoX references from platform build guides and packaging docs, then rebuild and run focused Debug/Release checks on every affected target as part of this task. Full clean-checkout acceptance on all five platforms remains Task 1 and happens after this task is merged into `dev`. Include physical-device validation for mobile and reassess iOS/Android Simulator/emulator support against the new implementation.
-- [ ] Update architecture, platform, build, and user documentation; remove stale references to the retired converter stack.
-
-**Completion criteria:** Pangaea performs the required user-facing and automatic IR conversions through application-owned Qt code on all supported target platforms; conversion tests pass; no build graph, executable, package, installer, app bundle, or runtime dependency contains/references SoX or the retired converter projects/executable; the repository-wide reference audit is clean apart from explicitly retained historical documentation. After merge to `dev`, restart Task 1 and complete its five-platform clean-checkout Debug/Release acceptance.
+Task 1's final five-platform acceptance remains after the migration is merged into `dev`; historical pre-migration results do not replace post-migration validation. Do not merge this branch unless the owner explicitly asks. Preferred merge strategy is squash.
 
 ### Final build-system maintenance
 
