@@ -1,6 +1,7 @@
 #include "abstractdevice.h"
 
 #include "core.h"
+#include "controlvalue.h"
 #include <QStandardPaths>
 
 AbstractDevice::AbstractDevice(Core *owner)
@@ -78,6 +79,21 @@ void AbstractDevice::userModifiedModules()
 void AbstractDevice::undefinedCommandCommHandler(const QString &command, const QByteArray &arguments)
 {
     emit sgDeviceError(DeviceErrorType::UndefinedCommand, "", {command, arguments});
+}
+
+void AbstractDevice::setParametersReady(bool ready)
+{
+    if(m_parametersReady == ready)
+        return;
+
+    if(ready)
+    {
+        const auto controls = findChildren<ControlValue*>();
+        for(ControlValue *control : controls)
+            control->flushPending();
+    }
+
+    m_parametersReady = ready;
 }
 
 bool AbstractDevice::deviceParamsModified() const

@@ -53,7 +53,7 @@ The only active cross-thread data boundary is OfflineInterface ↔ MockThread:
 ## 5. Initialization and parameter buffering
 
 - The duplicate Offline `msleep(100)` delays in `Core::slDeviceInstanciated()` are removed. Parameter buffering is released once after device instantiation.
-- `ControlValue::delayedSend` remains a global static bool. It is still not scoped to a device instance; its semantics need dedicated tests before redesign.
+- The global static `ControlValue::delayedSend` flag is removed. Buffering is now per AbstractDevice via `parametersReady`; when initialization completes, each ControlValue flushes its pending frame before later changes are sent immediately.
 
 ## 6. Automated tests added
 

@@ -3,6 +3,9 @@
 #include <QTimer>
 
 #include "core.h"
+#include "abstractdevice.h"
+#include "abstractmodule.h"
+#include "controlvalue.h"
 
 class CoreTests : public QObject
 {
@@ -10,6 +13,7 @@ class CoreTests : public QObject
 
 private slots:
     void largeBleCommandIsChunkedWithoutBlocking();
+    void controlValueInitializationBufferingIsPerDevice();
 };
 
 void CoreTests::largeBleCommandIsChunkedWithoutBlocking()
@@ -45,6 +49,45 @@ void CoreTests::largeBleCommandIsChunkedWithoutBlocking()
 
     QCOMPARE(core.commAwaitsAnswer().size(), 1);
     QCOMPARE(core.commAwaitsAnswer().first(), command);
+}
+
+void CoreTests::controlValueInitializationBufferingIsPerDevice()
+{
+    AbstractDevice firstDevice(nullptr);
+    auto *firstModule = new AbstractModule(
+        &firstDevice, static_cast<ModuleType>(0), "First module", "");
+    auto *firstControl = new ControlValue(
+        firstModule, nullptr, "first", "First control", "", 0, 31, 0, 31);
+    firstControl->modifyDisplayValue(0);
+
+    QSignalSpy firstWrites(&firstDevice, &AbstractDevice::sgWriteToInterface);
+    QVERIFY(firstWrites.isValid());
+
+    firstControl->setDisplayValue(10);
+    QCOMPARE(firstWrites.count(), 0);
+
+    firstDevice.setParametersReady(true);
+    QCOMPARE(firstWrites.count(), 1);
+
+    firstControl->setDisplayValue(11);
+    QCOMPARE(firstWrites.count(), 2);
+
+    // A second device remains in its own initialization phase; readiness of
+    // the first device must not release its buffered parameter changes.
+    AbstractDevice secondDevice(nullptr);
+    auto *secondModule = new AbstractModule(
+        &secondDevice, static_cast<ModuleType>(0), "Second module", "");
+    auto *secondControl = new ControlValue(
+        secondModule, nullptr, "second", "Second control", "", 0, 31, 0, 31);
+    secondControl->modifyDisplayValue(0);
+
+    QSignalSpy secondWrites(&secondDevice, &AbstractDevice::sgWriteToInterface);
+    QVERIFY(secondWrites.isValid());
+
+    secondControl->setDisplayValue(5);
+    QCOMPARE(secondWrites.count(), 0);
+    secondDevice.setParametersReady(true);
+    QCOMPARE(secondWrites.count(), 1);
 }
 
 QTEST_GUILESS_MAIN(CoreTests)

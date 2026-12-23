@@ -127,7 +127,7 @@ void Core::slDeviceInstanciated()
     // Parameter changes made during device construction are buffered until the
     // device has completed instantiation. Mock responses are delivered through
     // their own event loop, so UI startup does not require a blocking delay.
-    ControlValue::delayedSend = false;
+    currentDevice->setParametersReady(true);
 
     currentDevice->readFullState();
 
