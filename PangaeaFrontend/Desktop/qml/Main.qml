@@ -54,6 +54,30 @@ ApplicationWindow
         id: startUi
     }
 
+    IrConverterWindow {
+        id: irConverterWindow
+    }
+
+    NativeMessageDialog {
+        id: irConversionErrorDialog
+        title: qsTr("IR conversion failed")
+    }
+
+    Connections {
+        target: UiCore
+
+        function onSgOpenIrConverterWindow() {
+            irConverterWindow.show();
+            irConverterWindow.raise();
+            irConverterWindow.requestActivate();
+        }
+
+        function onSgIrConversionFailed(message) {
+            irConversionErrorDialog.text = message;
+            irConversionErrorDialog.open();
+        }
+    }
+
     Loader{
         id: controlLayoutLoader
 

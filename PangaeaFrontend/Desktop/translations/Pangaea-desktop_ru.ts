@@ -391,8 +391,8 @@
     </message>
     <message>
         <location filename="../qml/Layouts/FileBrowserWindow.qml" line="409"/>
-        <source>Always trim WAV</source>
-        <translation>Всегда обрезать WAV</translation>
+        <source>Always trim</source>
+        <translation>Всегда обрезать</translation>
     </message>
     <message>
         <location filename="../qml/Layouts/FileBrowserWindow.qml" line="385"/>
@@ -645,8 +645,8 @@
     </message>
     <message>
         <location filename="../qml/CP16/IrManagerWindow.qml" line="339"/>
-        <source>Always trim WAV</source>
-        <translation>Всегда обрезать WAV</translation>
+        <source>Always trim</source>
+        <translation>Всегда обрезать</translation>
     </message>
     <message>
         <location filename="../qml/CP16/IrManagerWindow.qml" line="363"/>
@@ -947,8 +947,8 @@ WARNING!!! Updating firmware may take several minutes!</source>
     </message>
     <message>
         <location filename="../qml/Layouts/MainMenu.qml" line="203"/>
-        <source>Always trim WAV</source>
-        <translation>Всегда обрезать WAV</translation>
+        <source>Always trim</source>
+        <translation>Всегда обрезать</translation>
     </message>
     <message>
         <location filename="../qml/Layouts/MainMenu.qml" line="213"/>

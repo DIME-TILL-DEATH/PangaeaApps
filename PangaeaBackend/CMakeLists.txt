@@ -6,7 +6,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(QT_QML_GENERATE_QMLLS_INI ON)
 
-find_package(Qt6 REQUIRED COMPONENTS Core Quick)
+find_package(Qt6 REQUIRED COMPONENTS Core Quick Multimedia)
 
 if(NOT IOS)
     set(USB_INTERFACE_SOURCES
@@ -58,6 +58,7 @@ qt_add_library(PangaeaBackend STATIC
     models/filebrowsermodel.h models/filebrowsermodel.cpp
 
     utils/irworker.cpp utils/irworker.h
+    utils/audioirconverter.cpp utils/audioirconverter.h
     utils/presetmanager.cpp utils/presetmanager.h
     utils/maskedparser.cpp utils/maskedparser.h
     utils/parser.h utils/parser.cpp
@@ -137,8 +138,6 @@ target_include_directories(PangaeaBackend PUBLIC
     models
     uihelpers
     utils
-
-    ../WavConverterLib/
 )
 
 
@@ -150,6 +149,7 @@ if(NOT IOS)
         Qt6::Network
         Qt6::Concurrent
         Qt6::Quick
+        Qt6::Multimedia
 
         Qt6::SerialPort
         Qt6::Positioning
@@ -164,6 +164,7 @@ else()
         Qt6::Positioning
         Qt6::Concurrent
         Qt6::Quick
+        Qt6::Multimedia
     )
 endif()
 

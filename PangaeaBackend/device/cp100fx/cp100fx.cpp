@@ -1,5 +1,7 @@
 #include "cp100fx.h"
 
+#include <cstring>
+
 #include <QDir>
 
 #include "core.h"
@@ -253,40 +255,48 @@ void Cp100fx::restoreValue(QString name)
 
 void Cp100fx::previewIr(QUrl srcFilePath, quint8 cabNum)
 {
-    QString filePath =  srcFilePath.path();
+    QString filePath = srcFilePath.toLocalFile();
+    if (filePath.isEmpty())
+        filePath = srcFilePath.path();
 #ifdef Q_OS_WINDOWS
-    filePath.remove(0, 1); // remove first absolute '/' symbol
+    if (filePath.startsWith('/') && filePath.size() > 2 && filePath.at(2) == ':')
+        filePath.remove(0, 1);
 #endif
 
-    QFileInfo fileInfo(filePath);
+    if (!QFileInfo(filePath).isFile())
+        return;
 
-    if(!fileInfo.isFile()) return;
+    const stWavHeader header = IRWorker::getFormatWav(filePath);
+    if (std::memcmp(header.chunkId, "RIFF", 4) != 0)
+        return;
 
-    fileInfo.absoluteDir();
-
-    stWavHeader wavHead = IRWorker::getFormatWav(filePath);
-
-    QByteArray fileData;
-
-    QString chunkId = QString::fromUtf8((const char*)wavHead.chunkId, 4);
-    if(chunkId != "RIFF") return;
-
-    if((wavHead.sampleRate != 48000) || (wavHead.bitsPerSample != 24) || (wavHead.numChannels != 1))
-    {
-        filePath = irWorker.convertWav(filePath);
+    if (header.audioFormat != 1 || header.sampleRate != 48000
+        || header.bitsPerSample != 24 || header.numChannels != 1
+        || header.blockAlign != 3 || header.subchunk2Size == 0 || header.subchunk2Size % 3 != 0) {
+        QString conversionError;
+        filePath = IRWorker::convertWav(filePath, &conversionError);
+        if (filePath.isEmpty()) {
+            qWarning() << Q_FUNC_INFO << conversionError;
+            return;
+        }
     }
 
-    irWorker.decodeWav(filePath);
-    fileData = irWorker.formFileData();
+    QString decodeError;
+    if (!irWorker.decodeWav(filePath, &decodeError)) {
+        qWarning() << Q_FUNC_INFO << decodeError;
+        return;
+    }
 
-    m_previewIrData = fileData.mid(sizeof(stWavHeader), 4096 * 3);
+    const QByteArray fileData = irWorker.formFileData();
+    if (fileData.isEmpty())
+        return;
+    m_previewIrData = fileData.mid(44, 4096 * 3);
+    const QByteArray command = QByteArray("ir ") + QByteArray::number(cabNum)
+        + " preview_start\r\n";
 
-    QByteArray command = QByteArray("ir ") + QByteArray::number(cabNum) + " preview_start\r\n";
-
-    qint64 symbolsToSend = command.size() + m_previewIrData.size() + 20 * (m_previewIrData.size() / uploadBlockSize + 1); // header: ir part_upload\r*\n = 16
-    qint32 symbolsToRecieve = 0;
-
-    emit sgSendWithoutConfirmation(command, symbolsToSend, symbolsToRecieve);
+    const qint64 symbolsToSend = command.size() + m_previewIrData.size()
+        + 20 * (m_previewIrData.size() / uploadBlockSize + 1);
+    emit sgSendWithoutConfirmation(command, symbolsToSend, 0);
     emit sgProcessCommands();
 }
 
@@ -372,43 +382,47 @@ void Cp100fx::deleteFsObject(QString name)
 
 void Cp100fx::startIrUpload(QString srcFilePath, QString dstFilePath, bool trimFile)
 {
-    QString fileName;
-    QFileInfo fileInfo(srcFilePath);
+    Q_UNUSED(dstFilePath)
 
-    if(fileInfo.isFile())
-    {
-        fileInfo.absoluteDir();
-        fileName = fileInfo.fileName();
-    }
-    else
-    {
-        qWarning() << "Can't find file :" << srcFilePath;
-        emit sgDeviceError(DeviceErrorType::FileNotFound, "", {fileName});
+    const QFileInfo fileInfo(srcFilePath);
+    const QString fileName = fileInfo.fileName();
+    if (!fileInfo.isFile()) {
+        emit sgDeviceError(DeviceErrorType::FileNotFound, QString(), {fileName});
         return;
     }
 
-    stWavHeader wavHead = IRWorker::getFormatWav(srcFilePath);
-
-    if((wavHead.sampleRate != 48000) || (wavHead.bitsPerSample != 24) || (wavHead.numChannels != 1))
-    {
-        qWarning() << __FUNCTION__ << "Not supported wav format";
-        emit sgDeviceError(DeviceErrorType::IrFormatNotSupported, QString().setNum(wavHead.sampleRate)+" Hz/"+
-                                                                      QString().setNum(wavHead.bitsPerSample)+" bits/"+
-                                                                      QString().setNum(wavHead.numChannels)+" channel");
+    const stWavHeader header = IRWorker::getFormatWav(srcFilePath);
+    if (header.audioFormat != 1 || header.sampleRate != 48000
+        || header.bitsPerSample != 24 || header.numChannels != 1
+        || header.blockAlign != 3 || header.subchunk2Size == 0 || header.subchunk2Size % 3 != 0) {
+        emit sgDeviceError(DeviceErrorType::IrFormatNotSupported,
+                           QString::number(header.sampleRate) + " Hz/"
+                           + QString::number(header.bitsPerSample) + " bits/"
+                           + QString::number(header.numChannels) + " channel");
+        return;
     }
-    else
-    {
-        irWorker.decodeWav(srcFilePath);
 
-        QByteArray fileData = irWorker.formFileData();
-        if(trimFile)
-        {
-            if(fileData.size() > maxIrSize()) fileData = fileData.left(maxIrSize());
+    QString decodeError;
+    if (!irWorker.decodeWav(srcFilePath, &decodeError)) {
+        emit sgDeviceError(DeviceErrorType::NotIrFile, decodeError);
+        return;
+    }
+
+    QByteArray fileData = irWorker.formFileData();
+    if (fileData.isEmpty()) {
+        emit sgDeviceError(DeviceErrorType::NotIrFile, QStringLiteral("WAV sample data is empty or too large"));
+        return;
+    }
+    if (trimFile && fileData.size() > static_cast<qsizetype>(maxIrSize())) {
+        fileData = IRWorker::trimWav(fileData, maxIrSize());
+        if (fileData.isEmpty()) {
+            emit sgDeviceError(DeviceErrorType::NotIrFile, QStringLiteral("Device IR capacity is too small"));
+            return;
         }
-
-        uploadIrData(fileName, fileData);
-        m_presetManager.setCurrentState(PresetState::UploadingIr);
     }
+
+    uploadIrData(fileName, fileData);
+    m_presetManager.setCurrentState(PresetState::UploadingIr);
 }
 
 void Cp100fx::uploadIrData(const QString& irName, const QByteArray& irData)

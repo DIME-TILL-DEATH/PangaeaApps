@@ -129,6 +129,16 @@ ApplicationWindow
         buttons: Dialog.Ok
     }
 
+    Connections {
+        target: UiCore
+
+        function onSgIrConversionFailed(message) {
+            _msgCommon.headerText = qsTr("IR conversion failed");
+            _msgCommon.text = message;
+            _msgCommon.open();
+        }
+    }
+
 
     CustomMessageDialog
     {

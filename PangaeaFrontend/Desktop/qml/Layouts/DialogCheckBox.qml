@@ -61,7 +61,7 @@ Dialog {
 
                 anchors.horizontalCenter: parent.horizontalCenter
 
-                checked: true
+                checked: false
             }
         }
     }

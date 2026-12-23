@@ -33,6 +33,12 @@ int main(int argc, char *argv[])
     signal(SIGFPE, manageSegFailure);
     signal(SIGILL, manageSegFailure);
 
+#if defined(Q_OS_ANDROID) || defined(Q_OS_IOS)
+    // The native Android backend does not support QAudioDecoder::setAudioFormat().
+    // Force FFmpeg on both mobile platforms before QGuiApplication initializes Multimedia.
+    qputenv("QT_MEDIA_BACKEND", QByteArrayLiteral("ffmpeg"));
+#endif
+
     QGuiApplication app(argc, argv);
 
     app.setOrganizationName("AMT");
@@ -53,6 +59,8 @@ int main(int argc, char *argv[])
     log.setAsMessageHandlerForApp();
 
     qInfo() << "App version: " << app.applicationVersion();
+
+
 
     Core* core = new Core;
     NetCore* netCore = new NetCore;

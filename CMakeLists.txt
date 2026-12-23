@@ -31,6 +31,13 @@ unset(_PANGAEA_IOS_SDK_SELECTED)
 
 project(PangaeaApp LANGUAGES CXX)
 
+# Qt 6.12's qt_add_ios_ffmpeg_libraries() requires CMake 3.28+.
+if(CMAKE_SYSTEM_NAME STREQUAL "iOS" AND CMAKE_VERSION VERSION_LESS "3.28")
+    message(FATAL_ERROR
+        "iOS builds using Qt Multimedia's FFmpeg backend require CMake 3.28 or newer "
+        "to embed the FFmpeg frameworks. Current CMake: ${CMAKE_VERSION}.")
+endif()
+
 # The Qt iOS toolchain is loaded as part of project(). Only now is
 # CMAKE_SYSTEM_NAME known to be iOS and CMAKE_OSX_DEPLOYMENT_TARGET populated.
 # Set the Xcode target attribute before any application/Qt QML targets exist.
@@ -109,9 +116,7 @@ if(APPLE AND NOT IOS)
     endif()
 endif()
 
-add_subdirectory (WavConverterLib)
 if(NOT ANDROID AND NOT IOS)
-    add_subdirectory (WavConverterShell)
     set(QT_QML_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/Desktop/qml)
 else()
     set(QT_QML_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/Mobile/qml)
@@ -123,3 +128,12 @@ add_subdirectory (PangaeaFrontend)
 # if(BUILD_BACKEND_TESTS)
 #     add_subdirectory(tests/Backend)
 # endif()
+
+
+option(PANGAEA_BUILD_AUDIO_CONVERTER_TESTS
+    "Build focused Qt Multimedia WAV-to-IR converter tests" OFF
+)
+if(PANGAEA_BUILD_AUDIO_CONVERTER_TESTS)
+    enable_testing()
+    add_subdirectory(tests/AudioConverter)
+endif()

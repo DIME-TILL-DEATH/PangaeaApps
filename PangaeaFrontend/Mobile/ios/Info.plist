@@ -16,6 +16,10 @@
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
 	<string>${MACOSX_BUNDLE_SHORT_VERSION_STRING}</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Pangaea uses Qt Multimedia for audio processing and does not access the camera for IR conversion.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Pangaea uses Qt Multimedia for audio processing and does not record microphone input during IR conversion.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Pangaea-mobile needs BLE for connect to devices</string>
 	<key>CFBundleInfoDictionaryVersion</key>
