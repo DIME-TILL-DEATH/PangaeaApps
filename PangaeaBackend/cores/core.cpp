@@ -254,7 +254,11 @@ void Core::updateProgressBar()
     if(currentDevice) symbolsToRecieve = currentDevice->symbolsToRecieve();
 
 
-    float fVal = (double)(symbolsSended+symbolsRecieved) / (double)(symbolsToSend+symbolsToRecieve);
+    const qint64 totalSymbols = symbolsToSend + symbolsToRecieve;
+    const qint64 completedSymbols = symbolsSended + symbolsRecieved;
+    const float fVal = totalSymbols > 0
+        ? static_cast<float>(completedSymbols) / static_cast<float>(totalSymbols)
+        : 0.0f;
 
     // qDebug() << Q_FUNC_INFO << "send:" << symbolsSended << symbolsToSend << "recieved:" << symbolsRecieved << symbolsToRecieve << "fval:" << fVal;
     emit sgSetProgress(fVal, "");

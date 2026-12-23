@@ -27,7 +27,7 @@
 - `MockCP16Modern` and `MockCP100fx` contain IR-upload loops waiting for shared UART-buffer length and sleeping. These loops block MockThread and rely on the shared buffer/mutex protocol. Legacy/Modern Mock receive paths also read and clear that shared buffer.
 - `OfflineInterface::write()` appends to the shared buffer under a mutex and emits a parameterless queued notification. The worker does not receive an immutable byte message.
 - `UsbInterface::write()` discards pending input with `readAll()`, calls `QSerialPort::write()`, and does not account for partial acceptance or later `bytesWritten` completion.
-- `Core::updateProgressBar()` divides by `symbolsToSend + symbolsToRecieve` without guarding a zero denominator.
+- `Core::updateProgressBar()` originally divided by `symbolsToSend + symbolsToRecieve` without guarding a zero denominator. The first implementation patch now reports 0 progress when the total symbol count is zero.
 - `ControlValue::delayedSend` is a global static bool changed by Core during device initialization; its buffering/timer behavior is not scoped to a device instance.
 
 ## 3. Architectural decision at this stage
