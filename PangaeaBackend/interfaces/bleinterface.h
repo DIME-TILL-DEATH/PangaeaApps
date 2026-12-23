@@ -71,6 +71,7 @@ private slots:
     void updateData(const QLowEnergyCharacteristic &c, const QByteArray &value);
     void confirmedDescriptorWrite(const QLowEnergyDescriptor &d, const QByteArray &value);
     void characteristicWritten(const QLowEnergyCharacteristic &characteristic, const QByteArray &newValue);
+    void processWriteQueue();
 
     /* Slots for user */
     void slStartConnect(QString address);
@@ -81,8 +82,11 @@ private slots:
 private:
     bool isAvaliable;
 
-    int mtu;
+    int mtu{0};
     QQueue<QByteArray> dataToWrite;
+    qint64 m_queuedWriteBytes{0};
+    bool m_writeInFlight{false};
+    static constexpr qint64 MaxQueuedWriteBytes = 1024 * 1024;
 
     QBluetoothDeviceDiscoveryAgent *m_deviceDiscoveryAgent{nullptr};
 

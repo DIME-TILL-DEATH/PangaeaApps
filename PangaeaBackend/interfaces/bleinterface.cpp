@@ -4,7 +4,6 @@
 
 #include <QGuiApplication>
 
-#include <QThread>
 
 #ifdef Q_OS_ANDROID
 #include <QGeoPositionInfoSource>
@@ -477,6 +476,8 @@ void BleInterface::deviceConnected()
 #endif
 
     dataToWrite.clear();
+    m_queuedWriteBytes = 0;
+    m_writeInFlight = false;
 
     setState(Connected);
     m_control->discoverServices();
@@ -528,6 +529,9 @@ void BleInterface::deviceDisconnected()
 {
     qWarning() << "Remote device disconnected(UART service disconnected)";
 
+    dataToWrite.clear();
+    m_queuedWriteBytes = 0;
+    m_writeInFlight = false;
     rssiUpdateTimer->stop();
     emit sgInterfaceDisconnected(m_connectedDevice);
     emit sgInterfaceError("Remote device disconnected");
@@ -552,8 +556,9 @@ void BleInterface::serviceStateChanged(QLowEnergyService::ServiceState s)
        const QLowEnergyDescriptor m_notificationDescTx = TxChar.clientCharacteristicConfiguration();
        if (m_notificationDescTx.isValid())
        {
-           m_service->writeDescriptor(m_notificationDescTx, QByteArray::fromHex("0100"));           
+           m_service->writeDescriptor(m_notificationDescTx, QByteArray::fromHex("0100"));
        }
+       processWriteQueue();
        break;
     }
     default:
@@ -600,42 +605,76 @@ void BleInterface::connectionParametersUpdated(const QLowEnergyConnectionParamet
 
 void BleInterface::write(const QByteArray &data)
 {
-#if defined(Q_OS_IOS)
-    if(dataToWrite.empty()){
-        const QLowEnergyCharacteristic rxChar = m_service->characteristic(QBluetoothUuid(QUuid(RXUUID)));
-        m_service->writeCharacteristic(rxChar, data, QLowEnergyService::WriteWithResponse);
+    if(data.isEmpty())
+        return;
+
+    if(m_queuedWriteBytes + data.size() > MaxQueuedWriteBytes)
+    {
+        emit sgInterfaceError(tr("Bluetooth write queue limit exceeded"));
+        return;
     }
 
     dataToWrite.enqueue(data);
-
-    if(data.size() >= 100) QThread::msleep(150);
-#else
-    const QLowEnergyCharacteristic rxChar = m_service->characteristic(QBluetoothUuid(QUuid(RXUUID)));
-    m_service->writeCharacteristic(rxChar, data, QLowEnergyService::WriteWithResponse);
-#endif
+    m_queuedWriteBytes += data.size();
+    processWriteQueue();
 }
 
-void BleInterface::characteristicWritten(const QLowEnergyCharacteristic &characteristic, const QByteArray &newValue)
+void BleInterface::processWriteQueue()
 {
-#if defined(Q_OS_IOS)
-    if(!dataToWrite.empty()) dataToWrite.dequeue();
+    if(m_writeInFlight || dataToWrite.isEmpty() || !m_service)
+        return;
 
-    if(!dataToWrite.empty()){
-        // qInfo() << "dataToWrite not empty" << dataToWrite.size();
-        const QLowEnergyCharacteristic rxChar = m_service->characteristic(QBluetoothUuid(QUuid(RXUUID)));
-        m_service->writeCharacteristic(rxChar, dataToWrite.head(), QLowEnergyService::WriteWithResponse);
+    if(m_service->state() != QLowEnergyService::RemoteServiceDiscovered)
+        return;
+
+    const QLowEnergyCharacteristic rxChar =
+        m_service->characteristic(QBluetoothUuid(QUuid(RXUUID)));
+    if(!rxChar.isValid())
+    {
+        dataToWrite.clear();
+        m_queuedWriteBytes = 0;
+        emit sgInterfaceError(tr("Bluetooth UART write characteristic is unavailable"));
+        return;
     }
-#endif
+
+    m_writeInFlight = true;
+    m_service->writeCharacteristic(rxChar, dataToWrite.head(),
+                                   QLowEnergyService::WriteWithResponse);
+}
+
+void BleInterface::characteristicWritten(const QLowEnergyCharacteristic &characteristic,
+                                         const QByteArray &newValue)
+{
+    Q_UNUSED(newValue)
+
+    if(characteristic.uuid() != QBluetoothUuid(QUuid(RXUUID)) || !m_writeInFlight)
+        return;
+
+    if(!dataToWrite.isEmpty())
+    {
+        const QByteArray completed = dataToWrite.dequeue();
+        m_queuedWriteBytes -= completed.size();
+    }
+    m_writeInFlight = false;
+    processWriteQueue();
 }
 
 void BleInterface::serviceError(QLowEnergyService::ServiceError newError)
 {
     qWarning() << "UART BLE service error: " << newError;
+    dataToWrite.clear();
+    m_queuedWriteBytes = 0;
+    m_writeInFlight = false;
+    emit sgInterfaceError(tr("Bluetooth UART service write failed"));
 }
 
 void BleInterface::disconnectFromDevice()
 {
     qDebug() << "BLE disconnecting from device";
+
+    dataToWrite.clear();
+    m_queuedWriteBytes = 0;
+    m_writeInFlight = false;
 
     if (m_control)
     {

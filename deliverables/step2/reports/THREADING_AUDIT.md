@@ -23,7 +23,7 @@
 
 - `Core::processCommands()` originally sent long commands in chunks with `QThread::msleep(50/150)`. The first async-transport patch replaces this loop with a single-shot QTimer-driven chunk state machine, preserving the existing USB/default (512 bytes / 50 ms) and BLE (120 bytes / 150 ms) pacing without blocking BackendThread. The delay remains a protocol-compatibility throttle pending transport-completion queues.
 - `Core::slDeviceInstanciated()` contains two Offline-path `msleep(100)` calls (one in an earlier conditional and one in the switch). They are UI-startup timing workarounds, not protocol events.
-- `BleInterface::write()` on iOS calls `QThread::msleep(150)` for payloads of at least 100 bytes. BleInterface and its transport objects live in the main thread, so this blocks UI event processing.
+- `BleInterface::write()` originally called `QThread::msleep(150)` on iOS and wrote immediately on other platforms. The current patch replaces this split behavior with a bounded 1 MiB queue, one WriteWithResponse operation in flight, and `characteristicWritten`-driven progression on all platforms. Service errors and disconnects clear the queue and surface an interface error.
 - `MockCP16Modern` and `MockCP100fx` contain IR-upload loops waiting for shared UART-buffer length and sleeping. These loops block MockThread and rely on the shared buffer/mutex protocol. Legacy/Modern Mock receive paths also read and clear that shared buffer.
 - `OfflineInterface::write()` appends to the shared buffer under a mutex and emits a parameterless queued notification. The worker does not receive an immutable byte message.
 - `UsbInterface::write()` discards pending input with `readAll()`, calls `QSerialPort::write()`, and does not account for partial acceptance or later `bytesWritten` completion.
@@ -36,7 +36,7 @@
 
 1. Core's blocking chunk loop has been replaced with a timer/event-driven chunk state machine. Add queue bounds and tie pacing to transport completion where supported.
 2. Make USB writes account for accepted bytes and bytesWritten, with explicit queue bounds and disconnect handling.
-3. Make BLE writes serialized by transport completion on all platforms, with explicit queue bounds and error/disconnect handling; remove the iOS sleep only with this replacement.
+3. BLE writes now serialize on `characteristicWritten` on all platforms, use a 1 MiB pending-data bound, and clear/report failures on service error or disconnect. Validate payload/MTU and platform signal behavior on physical hardware.
 4. Isolate Mock parsing and protocol state behind queued QByteArray messages; eliminate shared UART storage, mutex, sleeps, and polling.
 5. Resolve device/QML affinity by moving Core and its QML-facing device tree together to Main thread only after Core operations are non-blocking, or by introducing a complete value-based facade if a backend thread remains necessary.
 6. Reassess BackendThread after the above and test evidence. Do not retain or remove it for cosmetic reasons.
