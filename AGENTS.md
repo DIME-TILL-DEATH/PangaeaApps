@@ -6,6 +6,16 @@ Before working, read `docs/AI_CONTEXT.md`. For architecture changes, read `docs/
 
 This repository is entering an active refactoring phase. Keep the documentation deliberately concise and evidence-based. Do not design or document a future architecture as if it were already implemented. When a behavior or policy cannot be established from source or owner clarification, write **"Developer clarification required."** and record the question in `docs/OPEN_QUESTIONS.md`.
 
+## Task scope and change discipline
+
+- Treat the task explicitly stated by the owner as the complete authorized scope. Work only on that task; do not opportunistically optimize, refactor, redesign, rename, reorganize, or otherwise alter adjacent code or workflows.
+- Do not generate additional code, helper abstractions, cleanup, or "quality of life" changes unless they are necessary to complete the explicitly requested task. A change being useful, cleaner, safer, or apparently related is not sufficient authorization.
+- Preserve existing application workflows, behavior, sequencing, UI interactions, protocol interactions, and platform-specific handling unless the owner explicitly asks to change them. For a component replacement, replace only that component and the strictly necessary integration points. For example, replacing an audio converter and its shell does not authorize changing the IR selection, conversion-consent, trimming, upload, acknowledgement, or multi-file queue workflow.
+- If an adjacent part of the code appears optimizable, defective, fragile, or insufficiently tested, do not change it as part of the current task. Briefly report the location, observed concern, and potential benefit to the owner, and wait for explicit approval before modifying it.
+- Do not infer permission to change untested behavior from the absence of tests. Missing regression coverage increases the obligation to preserve behavior; it is not permission to redesign it. If tests are absent, identify the gap and propose focused coverage, but do not silently broaden implementation scope to compensate.
+- Before editing, identify the minimal files and behavior that the requested task requires. After editing, review the diff specifically for unrelated changes and revert any changes outside that scope. Keep documentation updates limited to documenting the requested change and any directly affected behavior.
+- If completing the requested task appears to require changing an adjacent workflow, stop and explain the dependency and ask the owner before proceeding.
+
 ## Engineering priorities
 
 1. Preserve device communication correctness and user/device data.
