@@ -1,9 +1,3 @@
-## IR upload conversion diagnostics — 2026-12-23
-
-- Added application logs at IR selection/preparation, conversion start and completion, output-WAV validation, and handoff to the device upload method. Failures are logged with their error reason.
-- Connected `sgIrConversionFailed` to visible error dialogs in the mobile CP16 Modern/Legacy modules and the desktop CP16 IR manager. Conversion and upload workflow sequencing is unchanged.
-- Source changes are committed; platform build and runtime verification are pending.
-
 # Engineering handoff
 
 > Engineering rules and owner constraints are in AGENTS.md; this file records current work and evidence.
@@ -19,6 +13,12 @@
 Task 2 — validate and stabilize the in-app Qt Multimedia converter migration. Keep the work on refactor/audio-converter-migration; the original refactor/in-app-audio-converter branch remains the preserved Android 10 control branch.
 
 No merge into dev is authorized. Prefer one coherent change set and a squash merge after review and owner validation.
+
+## IR upload conversion diagnostics — 2026-12-23
+
+- Added application logs at IR selection/preparation, conversion start and completion, output-WAV validation, and handoff to the device upload method. Failures are logged with their error reason.
+- Connected `sgIrConversionFailed` to visible error dialogs in the mobile CP16 Modern/Legacy modules and the desktop CP16 IR manager. Conversion and upload workflow sequencing is unchanged.
+- Source changes are committed; platform build and runtime verification are pending.
 
 ## Existing evidence
 
