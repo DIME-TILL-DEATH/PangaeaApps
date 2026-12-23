@@ -101,8 +101,21 @@ void UiCore::uploadIr(QString srcFilePath, QString dstFilePath, QString original
         return;
     }
 
+    const QFileInfo sourceInfo(m_pickedIrPath);
+    const QString fileName = sourceInfo.fileName();
     const bool autoTrim = appSettings->value("auto_trim_wav", false).toBool();
     const bool autoConvert = appSettings->value("auto_convert_wav", false).toBool();
+
+    // Preserve the release workflow: apply the device capacity gate before handing
+    // a non-canonical source to the device for its format validation.
+    if (m_currentDevice->deviceType() > DeviceType::LEGACY_DEVICES
+        && !autoTrim && sourceInfo.size() > m_currentDevice->maxIrSize()) {
+        emit sgUiMessage(UiMessageType::PROPOSE_IR_TRIM,
+                         tr("File is bigger than processing IR"),
+                         {fileName, m_pickedIrPath, m_dstIrPath});
+        return;
+    }
+
     const stWavHeader header = IRWorker::getFormatWav(m_pickedIrPath);
     const bool canonical = header.audioFormat == 1 && header.sampleRate == 48000
         && header.bitsPerSample == 24 && header.numChannels == 1
@@ -113,7 +126,9 @@ void UiCore::uploadIr(QString srcFilePath, QString dstFilePath, QString original
         return;
     }
 
-    continueIrUpload(autoTrim);
+    // With auto-conversion disabled, keep the original device/QML format-consent
+    // path instead of routing the source through a new upload state machine.
+    m_currentDevice->startIrUpload(m_pickedIrPath, m_dstIrPath, autoTrim);
 }
 
 void UiCore::uploadIr(QUrl srcFilePath, QUrl dstFilePath)
