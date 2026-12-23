@@ -58,6 +58,7 @@ public slots:
 
 private slots:
     void recieveTimeout();
+    void sendNextChunk();
 
 private:
     MaskedParser amtDevParser{"amtdev\rX\n", "1111111X1"};
@@ -69,6 +70,13 @@ private:
     QList<QByteArray> commandsPending;
     QList<QByteArray> commandsSended;
     quint16 commandCount;
+
+    QTimer *m_chunkTimer{nullptr};
+    QByteArray m_activeCommand;
+    qint64 m_activeCommandOffset{0};
+    int m_chunkSize{512};
+    int m_chunkDelayMs{50};
+    bool m_hasActiveCommand{false};
 
     qint64 symbolsToSend{0};
     qint64 symbolsSended{0};

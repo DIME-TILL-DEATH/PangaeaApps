@@ -21,7 +21,7 @@
 
 ## 2. Confirmed blocking and shared-state sites
 
-- `Core::processCommands()` sends long commands in chunks and calls `QThread::msleep(50)` for USB/default or `msleep(150)` for BLE between chunks. This blocks BackendThread today, not the GUI thread, but prevents Core from being a main-thread event-driven object.
+- `Core::processCommands()` originally sent long commands in chunks with `QThread::msleep(50/150)`. The first async-transport patch replaces this loop with a single-shot QTimer-driven chunk state machine, preserving the existing USB/default (512 bytes / 50 ms) and BLE (120 bytes / 150 ms) pacing without blocking BackendThread. The delay remains a protocol-compatibility throttle pending transport-completion queues.
 - `Core::slDeviceInstanciated()` contains two Offline-path `msleep(100)` calls (one in an earlier conditional and one in the switch). They are UI-startup timing workarounds, not protocol events.
 - `BleInterface::write()` on iOS calls `QThread::msleep(150)` for payloads of at least 100 bytes. BleInterface and its transport objects live in the main thread, so this blocks UI event processing.
 - `MockCP16Modern` and `MockCP100fx` contain IR-upload loops waiting for shared UART-buffer length and sleeping. These loops block MockThread and rely on the shared buffer/mutex protocol. Legacy/Modern Mock receive paths also read and clear that shared buffer.
@@ -34,7 +34,7 @@
 
 **Do not remove BackendThread yet.** The current command sender still performs blocking inter-fragment delays, so moving Core to Main thread before replacing that sender would transfer the freeze to the UI. NetCore's QNetworkAccessManager is asynchronous and is not, by itself, a reason to retain BackendThread. The intended decision gate is:
 
-1. Replace Core's blocking chunk loop with a bounded, timer/event-driven send state machine.
+1. Core's blocking chunk loop has been replaced with a timer/event-driven chunk state machine. Add queue bounds and tie pacing to transport completion where supported.
 2. Make USB writes account for accepted bytes and bytesWritten, with explicit queue bounds and disconnect handling.
 3. Make BLE writes serialized by transport completion on all platforms, with explicit queue bounds and error/disconnect handling; remove the iOS sleep only with this replacement.
 4. Isolate Mock parsing and protocol state behind queued QByteArray messages; eliminate shared UART storage, mutex, sleeps, and polling.

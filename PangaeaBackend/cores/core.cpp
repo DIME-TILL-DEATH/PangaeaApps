@@ -17,11 +17,19 @@ Core::Core(QObject *parent) : QObject(parent)
 {
     timeoutTimer = new QTimer(this);
     connect(timeoutTimer, &QTimer::timeout, this, &Core::recieveTimeout);
+
+    m_chunkTimer = new QTimer(this);
+    m_chunkTimer->setSingleShot(true);
+    connect(m_chunkTimer, &QTimer::timeout, this, &Core::sendNextChunk);
 }
 
 void Core::disconnectFromDevice()
 {
     timeoutTimer->stop();
+    m_chunkTimer->stop();
+    m_activeCommand.clear();
+    m_activeCommandOffset = 0;
+    m_hasActiveCommand = false;
 
     commandsPending.clear();
     commandsSended.clear();
@@ -177,68 +185,72 @@ void Core::calculateSendVolume()
 
 void Core::processCommands()
 {
-    if(commandsSended.count()>0) return;
+    if(m_hasActiveCommand || commandsSended.count() > 0)
+        return;
 
-    if(commandsPending.size()>0)
-    {
-        QByteArray commandToSend = commandsPending.takeFirst();
-
-        int chunckSize;
-        int sleepTime;
-
-
-        switch(m_currentConnectionType)
-        {
-        // case DeviceDescription::DeviceConnectionType::USBManual:
-        case DeviceConnectionType::USB:
-        {
-            chunckSize=512;
-            sleepTime=50;
-            break;
-        }
-        case DeviceConnectionType::BLE:
-        {
-            chunckSize= 120;
-            sleepTime=150;
-            break;
-        }
-
-        default:
-        {
-            chunckSize=512;
-            sleepTime=50;
-        }
-        }
-
-        if((commandToSend.length() > chunckSize))
-        {
-            if(currentDevice)
-            {
-                for(int sendPosition=0; sendPosition < commandToSend.length(); sendPosition += chunckSize)
-                {
-                    timeoutTimer->stop();
-                    sendCommand(commandToSend.mid(sendPosition, chunckSize));
-                    // QCoreApplication::processEvents();
-                    QThread::msleep(sleepTime);
-                    timeoutTimer->start();
-                }
-            }
-        }
-        else
-        {
-            sendCommand(commandToSend);
-        }
-
-        emit sgInterfaceTransmittingData();
-        commandsSended.append(commandToSend);
-    }
-    else
+    if(commandsPending.isEmpty())
     {
         if(symbolsSended >= symbolsToSend)
-        {
             emit sgInterfaceTransmittingDataFinished();
-        }
+        return;
     }
+
+    m_activeCommand = commandsPending.takeFirst();
+    m_activeCommandOffset = 0;
+
+    switch(m_currentConnectionType)
+    {
+    case DeviceConnectionType::USB:
+        m_chunkSize = 512;
+        m_chunkDelayMs = 50;
+        break;
+    case DeviceConnectionType::BLE:
+        m_chunkSize = 120;
+        m_chunkDelayMs = 150;
+        break;
+    default:
+        m_chunkSize = 512;
+        m_chunkDelayMs = 50;
+        break;
+    }
+
+    m_hasActiveCommand = true;
+    emit sgInterfaceTransmittingData();
+    sendNextChunk();
+}
+
+void Core::sendNextChunk()
+{
+    if(!m_hasActiveCommand)
+        return;
+
+    const qint64 remaining = m_activeCommand.size() - m_activeCommandOffset;
+    if(remaining <= 0)
+    {
+        commandsSended.append(m_activeCommand);
+        m_activeCommand.clear();
+        m_activeCommandOffset = 0;
+        m_hasActiveCommand = false;
+        return;
+    }
+
+    const qint64 chunkLength = qMin<qint64>(m_chunkSize, remaining);
+    sendCommand(m_activeCommand.mid(m_activeCommandOffset, chunkLength));
+    m_activeCommandOffset += chunkLength;
+
+    // Restart the protocol response timeout for each accepted application chunk.
+    timeoutTimer->start();
+
+    if(m_activeCommandOffset < m_activeCommand.size())
+    {
+        m_chunkTimer->start(m_chunkDelayMs);
+        return;
+    }
+
+    commandsSended.append(m_activeCommand);
+    m_activeCommand.clear();
+    m_activeCommandOffset = 0;
+    m_hasActiveCommand = false;
 }
 
 void Core::sendCommand(QByteArray val)
