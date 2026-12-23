@@ -76,8 +76,15 @@ void UiCore::disconnectFromDevice()
 
 void UiCore::uploadIr(QString srcFilePath, QString dstFilePath, QString originalFileName)
 {
+    const auto reportFailure = [this](const QString &message) {
+        qWarning().noquote() << "IR upload preparation failed:" << message;
+        emit sgIrConversionFailed(message);
+    };
+    qInfo().noquote() << "IR upload selected:"
+                      << QFileInfo(originalFileName.isEmpty() ? srcFilePath : originalFileName).fileName()
+                      << "destination:" << dstFilePath;
     if (m_irConversionInProgress) {
-        emit sgIrConversionFailed(tr("A WAV conversion is already running."));
+        reportFailure(tr("A WAV conversion is already running."));
         return;
     }
 
@@ -87,7 +94,7 @@ void UiCore::uploadIr(QString srcFilePath, QString dstFilePath, QString original
     QString copyError;
     m_pickedIrPath = IRWorker::copySourceToLocalFile(srcFilePath, originalFileName, &copyError);
     if (m_pickedIrPath.isEmpty()) {
-        emit sgIrConversionFailed(copyError.isEmpty()
+        reportFailure(copyError.isEmpty()
             ? tr("The selected WAV file could not be copied to app storage.") : copyError);
         return;
     }
@@ -97,7 +104,7 @@ void UiCore::uploadIr(QString srcFilePath, QString dstFilePath, QString original
     m_pickedIrPath = srcFilePath;
 #endif
     if (m_pickedIrPath.isEmpty() || !QFileInfo::exists(m_pickedIrPath)) {
-        emit sgIrConversionFailed(tr("The selected WAV file is not accessible."));
+        reportFailure(tr("The selected WAV file is not accessible."));
         return;
     }
 
@@ -105,6 +112,9 @@ void UiCore::uploadIr(QString srcFilePath, QString dstFilePath, QString original
     const QString fileName = sourceInfo.fileName();
     const bool autoTrim = appSettings->value("auto_trim_wav", false).toBool();
     const bool autoConvert = appSettings->value("auto_convert_wav", false).toBool();
+    qInfo().noquote() << "IR upload source ready:" << sourceInfo.fileName()
+                      << "bytes:" << sourceInfo.size()
+                      << "auto-convert:" << autoConvert << "auto-trim:" << autoTrim;
 
     // Preserve the release workflow: apply the device capacity gate before handing
     // a non-canonical source to the device for its format validation.
@@ -121,13 +131,19 @@ void UiCore::uploadIr(QString srcFilePath, QString dstFilePath, QString original
         && header.bitsPerSample == 24 && header.numChannels == 1
         && header.blockAlign == 3 && header.subchunk2Size > 0 && header.subchunk2Size % 3 == 0;
 
+    qInfo() << "IR upload source format:"
+            << "canonical:" << canonical << "sample rate:" << header.sampleRate
+            << "channels:" << header.numChannels << "bits:" << header.bitsPerSample
+            << "data bytes:" << header.subchunk2Size;
     if (autoConvert && !canonical) {
+        qInfo() << "IR upload requires WAV conversion";
         beginIrConversion(autoTrim);
         return;
     }
 
     // With auto-conversion disabled, keep the original device/QML format-consent
     // path instead of routing the source through a new upload state machine.
+    qInfo().noquote() << "Passing IR file to device upload:" << sourceInfo.fileName();
     m_currentDevice->startIrUpload(m_pickedIrPath, m_dstIrPath, autoTrim);
 }
 
@@ -167,6 +183,7 @@ void UiCore::uploadIr(QList<QUrl> fileList, QUrl dstFilePath)
 
 void UiCore::convertAndUploadIr(QString sourcePath, QString destinationPath)
 {
+    qInfo() << "IR conversion requested; explicit source:" << !sourcePath.isEmpty();
     if (!sourcePath.isEmpty())
         m_pickedIrPath = sourcePath;
     if (!destinationPath.isEmpty())
@@ -177,19 +194,26 @@ void UiCore::convertAndUploadIr(QString sourcePath, QString destinationPath)
 
 void UiCore::beginIrConversion(bool trimConsent)
 {
+    const auto reportFailure = [this](const QString &message) {
+        qWarning().noquote() << "IR conversion failed:" << message;
+        emit sgIrConversionFailed(message);
+    };
     if (m_irConversionInProgress) {
-        emit sgIrConversionFailed(tr("A WAV conversion is already running."));
+        reportFailure(tr("A WAV conversion is already running."));
         return;
     }
     if (!m_currentDevice || m_currentDevice == &dummyDevice) {
-        emit sgIrConversionFailed(tr("Connect to a device before converting an impulse response."));
+        reportFailure(tr("Connect to a device before converting an impulse response."));
         return;
     }
     if (m_pickedIrPath.isEmpty() || !QFileInfo::exists(m_pickedIrPath)) {
-        emit sgIrConversionFailed(tr("The selected WAV file is not accessible."));
+        reportFailure(tr("The selected WAV file is not accessible."));
         return;
     }
 
+    const QFileInfo sourceInfo(m_pickedIrPath);
+    qInfo().noquote() << "Starting IR WAV conversion:" << sourceInfo.fileName()
+                      << "bytes:" << sourceInfo.size() << "trim consent:" << trimConsent;
     m_irConversionInProgress = true;
     QPointer<AbstractDevice> conversionDevice = m_currentDevice;
 
@@ -198,29 +222,36 @@ void UiCore::beginIrConversion(bool trimConsent)
     m_irConversionInProgress = false;
 
     if (!conversionDevice || m_currentDevice != conversionDevice.data()) {
-        emit sgIrConversionFailed(tr("The connected device changed during conversion. Please select the file again."));
+        reportFailure(tr("The connected device changed during conversion. Please select the file again."));
         return;
     }
     if (outputPath.isEmpty()) {
-        emit sgIrConversionFailed(conversionError.isEmpty()
+        reportFailure(conversionError.isEmpty()
             ? tr("WAV conversion failed.") : conversionError);
         return;
     }
 
+    const QFileInfo outputInfo(outputPath);
+    qInfo().noquote() << "IR WAV conversion succeeded:" << outputInfo.fileName()
+                      << "bytes:" << outputInfo.size();
     m_pickedIrPath = outputPath;
     continueIrUpload(trimConsent);
 }
 
 void UiCore::continueIrUpload(bool trimConsent)
 {
+    const auto reportFailure = [this](const QString &message) {
+        qWarning().noquote() << "Converted IR upload preparation failed:" << message;
+        emit sgIrConversionFailed(message);
+    };
     if (!m_currentDevice || m_currentDevice == &dummyDevice) {
-        emit sgIrConversionFailed(tr("Connect to a device before uploading an impulse response."));
+        reportFailure(tr("Connect to a device before uploading an impulse response."));
         return;
     }
 
     const QFileInfo fileInfo(m_pickedIrPath);
     if (!fileInfo.isFile()) {
-        emit sgIrConversionFailed(tr("The selected WAV file is no longer available."));
+        reportFailure(tr("The selected WAV file is no longer available."));
         return;
     }
 
@@ -228,6 +259,14 @@ void UiCore::continueIrUpload(bool trimConsent)
     const bool canonical = header.audioFormat == 1 && header.sampleRate == 48000
         && header.bitsPerSample == 24 && header.numChannels == 1
         && header.blockAlign == 3 && header.subchunk2Size > 0 && header.subchunk2Size % 3 == 0;
+    qInfo().noquote() << "Converted IR ready for device:" << fileInfo.fileName()
+                      << "bytes:" << fileInfo.size() << "canonical:" << canonical
+                      << "sample rate:" << header.sampleRate
+                      << "channels:" << header.numChannels << "bits:" << header.bitsPerSample;
+    if (!canonical) {
+        reportFailure(tr("The converted WAV file is not in the required mono, 48 kHz, 24-bit PCM format."));
+        return;
+    }
     const quint64 deviceLimit = m_currentDevice->maxIrSize();
     if (canonical && deviceLimit > 0
         && static_cast<quint64>(fileInfo.size()) > deviceLimit && !trimConsent) {
@@ -237,6 +276,8 @@ void UiCore::continueIrUpload(bool trimConsent)
         return;
     }
 
+    qInfo().noquote() << "Starting device IR upload:" << fileInfo.fileName()
+                      << "destination:" << m_dstIrPath;
     m_currentDevice->startIrUpload(m_pickedIrPath, m_dstIrPath, trimConsent);
 }
 

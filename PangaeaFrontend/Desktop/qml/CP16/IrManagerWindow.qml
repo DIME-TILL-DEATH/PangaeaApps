@@ -367,6 +367,13 @@ Window{
         }
     }
 
+    MessageDialog
+    {
+        id: _msgIrConversionError
+        title: qsTr("IR conversion failed")
+        buttons: MessageDialog.Ok
+    }
+
     Connections{
         target: UiCore.currentDevice
 
@@ -396,6 +403,12 @@ Window{
     Connections
     {
         target: UiCore
+
+        function onSgIrConversionFailed(message)
+        {
+            _msgIrConversionError.text = message;
+            _msgIrConversionError.open();
+        }
 
         function onSgUiMessage(type, message, messageParams)
         {

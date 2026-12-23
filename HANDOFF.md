@@ -1,8 +1,14 @@
+## IR upload conversion diagnostics — 2026-12-23
+
+- Added application logs at IR selection/preparation, conversion start and completion, output-WAV validation, and handoff to the device upload method. Failures are logged with their error reason.
+- Connected `sgIrConversionFailed` to visible error dialogs in the mobile CP16 Modern/Legacy modules and the desktop CP16 IR manager. Conversion and upload workflow sequencing is unchanged.
+- Source changes are committed; platform build and runtime verification are pending.
+
 # Engineering handoff
 
 > Engineering rules and owner constraints are in AGENTS.md; this file records current work and evidence.
 
-**Updated:** 2026-12-22  
+**Updated:** 2026-12-23  
 **Integration branch:** refactor/audio-converter-migration  
 **Android 10 control branch:** refactor/in-app-audio-converter  
 **Migration base:** b2351b7134721e0072e0d8f994f704e4ce8be1d8  
