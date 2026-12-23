@@ -1,65 +1,39 @@
 # Architecture
 
-This document is a deliberately high-level map of the current source tree. It is not a complete call graph, and it must not be read as a target architecture for the refactoring.
+This document is a concise map of the current source tree and execution boundaries. It is not a target architecture for the ongoing refactoring.
 
 ## Source layout
 
-- `PangaeaBackend/` — device-domain classes, protocol-facing logic, transport interfaces, models, modules, utilities, mock devices, and thread controller.
+- `PangaeaBackend/` — device-domain classes, protocol-facing logic, transport interfaces, models, modules, utilities, Mock devices, and thread controller.
 - `PangaeaFrontend/` — application entry point, QML-facing C++ facades, QML modules, desktop/mobile UI, translations, manuals, and firmware resources.
-- `PangaeaBackend/utils/audioirconverter.*` — Qt Multimedia WAV decoding and signed-24-bit PCM output.
-- `PangaeaBackend/utils/irworker.*` — RIFF chunk parsing, canonical IR WAV handling, and device-specific frame-aligned trimming.
-- `PangaeaFrontend/irbatchconverter.*` — asynchronous desktop batch conversion; the QML window is in `Desktop/qml/Layouts/IrConverterWindow.qml`.
-- `tests/Backend/` — backend Qt Test targets and test sources; root integration is currently disabled by commented-out CMake lines.
-- `deploy_windows/`, `deploy_mac/`, `deploy_linux/` — packaging inputs and deployment assets.
+- `tests/Backend/` — backend Qt Test sources.
+- `tests/AudioConverter/` — focused conversion test sources.
+- `deploy_windows/`, `deploy_mac/`, `deploy_linux/`, `deploy_android/`, `deploy_ios/` — packaging inputs and deployment assets.
 
-## WAV-to-IR conversion
+## Startup overview
 
-The legacy SoX converter library and standalone converter executable have been removed from the `refactor/audio-converter-migration` source/build graph. The production paths use the application-owned `AudioIrConverter` through Qt Multimedia's `QAudioDecoder`.
+The current `PangaeaFrontend/main.cpp`:
 
-- Input is WAV-only. Output is mono, 48 kHz, signed 24-bit PCM WAV. Full decoded duration is preserved; no generic 30 KB / 32 KB cap remains.
-- `QAudioDecoder` requests mono / 48 kHz / Int32 buffers; the application packs signed little-endian 24-bit samples and writes a canonical 44-byte PCM WAV header.
-- Upload-time conversion runs synchronously in the application thread on every platform. The files are small, and this keeps conversion in the same sequential control flow as device upload/acknowledgement and the next queued file. The decoder's nested event loop continues dispatching application events. Desktop batch conversion remains sequential on a worker thread, is cancellable, and reports per-file results.
-- RIFF parsing walks chunk headers and handles ancillary and odd-sized chunks. Device-specific trimming preserves complete 24-bit frames and updates RIFF/data sizes; it occurs only after explicit user confirmation or persisted “Always trim” consent.
-- Android/iOS set `QT_MEDIA_BACKEND=ffmpeg` before application initialization. iOS embeds Qt FFmpeg frameworks through `qt_add_ios_ffmpeg_libraries()`.
-- Converted upload intermediates use unique app-local per-process/per-conversion paths and are removed on normal application shutdown. Batch outputs remain in the user-selected destination folder.
-
-Physical-device QAudioDecoder smoke tests passed on one Android device and one iPad before the temporary smoke-test harness was removed. Android 10 is being checked separately on the preserved control branch. The desktop CI workflow tests the focused converter target only; full-app and five-platform package acceptance remains after migration. See [the roadmap](ROADMAP.md) and [platform support](PLATFORM_SUPPORT.md).
-## Startup and major objects
-
-The inspected `PangaeaFrontend/main.cpp` currently:
-
-1. Creates `QGuiApplication` and configures organization/application metadata.
+1. Creates `QGuiApplication` and configures application metadata.
 2. Creates `Core`, `NetCore`, and `InterfaceManager`.
-3. Creates a `ThreadController`, then moves `Core` and `NetCore` to its backend thread.
-4. Creates UI-facing facades (`UiCore`, `UiSettings`, `UiInterfaceManager`) and registers them as QML singletons.
+3. Creates a `ThreadController` and moves `Core` and `NetCore` to the backend thread.
+4. Creates UI-facing facades and registers them as QML singletons.
 5. Connects UI, core, network, and interface signals/slots.
-6. Loads the `PangaeaFrontend.Main` QML module with `loadFromModule`.
+6. Loads the platform-specific QML application module.
 
-This is a source-level outline, not a complete ownership or shutdown description. In particular, the exact thread affinity of transport objects and the lifecycle of all heap-allocated objects need a dedicated review.
+This is a source-level outline, not a complete ownership or shutdown description. Trace construction, parenting, affinity, and connections before changing lifecycle behavior.
 
-## Threading overview
+## Threading and Mock-device boundary
 
-The current `ThreadController` creates and starts two worker threads named `Backend thread` and `Connections thread`, and its destructor calls `quit()`/`wait()` on both.
+- The backend command-processing context is distinct from the Mock-device worker context.
+- A dedicated Mock worker thread exists only while a Mock device is connected. It is stopped on disconnect and created again for a subsequent Mock connection.
+- Mock replies and shared UART-buffer updates use asynchronous cross-thread communication; the shared buffer is mutex-protected.
+- Mock-device processing must remain independent of the backend command-processing loop.
 
-The startup code explicitly moves `Core` and `NetCore` to the backend thread. `InterfaceManager` is constructed without a parent and is not explicitly moved in `main.cpp`. The owner confirms that the `Connections thread` is currently not used; do not assign responsibilities or infer object affinity from its existence. Its future removal or reuse is an architectural decision to make deliberately during refactoring.
-
-## Offline / Mock Device boundary
-
-The Offline interface is implemented in `PangaeaBackend/interfaces/offlineinterface.cpp` and `offlineinterface.h`.
-
-- A dedicated `QThread` named `Mock thread` is created for the selected mock device.
-- The mock worker thread must be active only while a Mock device is connected; it may be stopped/destroyed on disconnect and recreated on the next connection.
-- A selected `AbstractMockDevice` implementation is moved to that thread.
-- Mock replies and UART-buffer updates are connected using `Qt::QueuedConnection`.
-- The shared UART `QByteArray` is protected by a `QMutex` when the interface appends outgoing data.
-- The current mock inventory includes CP16 Legacy, CP16 Modern, LA3, and (outside Android/iOS) CP100FX mono and stereo variants.
-
-**Required invariant:** mock-device processing simulates an independent physical device and must not depend on the backend command-processing loop. Preserve a separate execution context and asynchronous communication across this boundary. The thread's connect/disconnect and shutdown implementation must safely account for queued events, QObject ownership/affinity, and thread termination.
+Preserve QObject affinity, queued signal/slot delivery, ownership, pending-event handling, and safe thread shutdown when changing this boundary.
 
 ## Frontend variants
 
-CMake selects `Desktop/qml/Main.qml` for desktop builds and `Mobile/qml/Main.qml` for Android/iOS. Desktop and mobile QML component sets are configured in separate CMake subdirectories. Keep platform-specific changes localized and verify resource/QML module registration after restructuring.
+CMake selects Desktop QML for desktop builds and Mobile QML for Android/iOS. Their component sets are configured in separate subdirectories. Keep platform-specific changes localized and verify resource/QML module registration after restructuring.
 
-## Documentation boundary
-
-Update this overview when major source boundaries, startup composition, or thread ownership change. Put detailed contracts in focused documents only when the corresponding subsystem has stabilized.
+Update this overview only when major source boundaries, startup composition, or thread ownership change. Detailed implementation history belongs in Git commits, not here.
