@@ -26,7 +26,7 @@
 - `BleInterface::write()` originally called `QThread::msleep(150)` on iOS and wrote immediately on other platforms. The current patch replaces this split behavior with a bounded 1 MiB queue, one WriteWithResponse operation in flight, and `characteristicWritten`-driven progression on all platforms. Service errors and disconnects clear the queue and surface an interface error.
 - `MockCP16Modern` and `MockCP100fx` contain IR-upload loops waiting for shared UART-buffer length and sleeping. These loops block MockThread and rely on the shared buffer/mutex protocol. Legacy/Modern Mock receive paths also read and clear that shared buffer.
 - `OfflineInterface::write()` appends to the shared buffer under a mutex and emits a parameterless queued notification. The worker does not receive an immutable byte message.
-- `UsbInterface::write()` discards pending input with `readAll()`, calls `QSerialPort::write()`, and does not account for partial acceptance or later `bytesWritten` completion.
+- `UsbInterface::write()` originally discarded pending input with `readAll()` and ignored the result of `QSerialPort::write()`. The current patch adds a bounded 1 MiB queue, tracks partial write acceptance and outstanding `bytesWritten` bytes, serializes active payloads, and clears pending state on disconnect or serial error.
 - `Core::updateProgressBar()` originally divided by `symbolsToSend + symbolsToRecieve` without guarding a zero denominator. The first implementation patch now reports 0 progress when the total symbol count is zero.
 - `ControlValue::delayedSend` is a global static bool changed by Core during device initialization; its buffering/timer behavior is not scoped to a device instance.
 
@@ -35,7 +35,7 @@
 **Do not remove BackendThread yet.** The current command sender still performs blocking inter-fragment delays, so moving Core to Main thread before replacing that sender would transfer the freeze to the UI. NetCore's QNetworkAccessManager is asynchronous and is not, by itself, a reason to retain BackendThread. The intended decision gate is:
 
 1. Core's blocking chunk loop has been replaced with a timer/event-driven chunk state machine. Add queue bounds and tie pacing to transport completion where supported.
-2. Make USB writes account for accepted bytes and bytesWritten, with explicit queue bounds and disconnect handling.
+2. USB now uses a bounded 1 MiB queue and accounts for partial write acceptance and `bytesWritten` completion. Verify behavior on each supported QSerialPort implementation, especially Android.
 3. BLE writes now serialize on `characteristicWritten` on all platforms, use a 1 MiB pending-data bound, and clear/report failures on service error or disconnect. Validate payload/MTU and platform signal behavior on physical hardware.
 4. Isolate Mock parsing and protocol state behind queued QByteArray messages; eliminate shared UART storage, mutex, sleeps, and polling.
 5. Resolve device/QML affinity by moving Core and its QML-facing device tree together to Main thread only after Core operations are non-blocking, or by introducing a complete value-based facade if a backend thread remains necessary.
