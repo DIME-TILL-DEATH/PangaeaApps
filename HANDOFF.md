@@ -14,6 +14,13 @@ Task 2 — validate and stabilize the in-app Qt Multimedia converter migration. 
 
 No merge into dev is authorized. Prefer one coherent change set and a squash merge after review and owner validation.
 
+## Windows CP16 Modern duplicate trim prompt — 2026-12-23
+
+- Owner reported that a non-canonical IR larger than device capacity prompted for trimming before the format-conversion dialog and prompted again after conversion.
+- Root cause: the upload entry point checked the original source file size before identifying whether conversion would change its size; the converted output was then checked again.
+- The early capacity prompt now applies only to already-canonical WAV files. Non-canonical files are converted first and checked against device capacity once, using the converted output.
+- Windows runtime retest is pending.
+
 ## WAV RIFF odd-length data padding — 2026-12-23
 
 - Fixed the converter to append the mandatory RIFF pad byte when the 24-bit PCM data chunk has an odd byte count, and include that byte in the RIFF container size without changing the data chunk size.

@@ -116,20 +116,21 @@ void UiCore::uploadIr(QString srcFilePath, QString dstFilePath, QString original
                       << "bytes:" << sourceInfo.size()
                       << "auto-convert:" << autoConvert << "auto-trim:" << autoTrim;
 
-    // Preserve the release workflow: apply the device capacity gate before handing
-    // a non-canonical source to the device for its format validation.
-    if (m_currentDevice->deviceType() > DeviceType::LEGACY_DEVICES
+    const stWavHeader header = IRWorker::getFormatWav(m_pickedIrPath);
+    const bool canonical = header.audioFormat == 1 && header.sampleRate == 48000
+        && header.bitsPerSample == 24 && header.numChannels == 1
+        && header.blockAlign == 3 && header.subchunk2Size > 0 && header.subchunk2Size % 3 == 0;
+
+    // Check capacity before device validation only for an already canonical WAV.
+    // A non-canonical source changes size during conversion, so its capacity must
+    // be checked against the converted output in continueIrUpload().
+    if (canonical && m_currentDevice->deviceType() > DeviceType::LEGACY_DEVICES
         && !autoTrim && sourceInfo.size() > m_currentDevice->maxIrSize()) {
         emit sgUiMessage(UiMessageType::PROPOSE_IR_TRIM,
                          tr("File is bigger than processing IR"),
                          {fileName, m_pickedIrPath, m_dstIrPath});
         return;
     }
-
-    const stWavHeader header = IRWorker::getFormatWav(m_pickedIrPath);
-    const bool canonical = header.audioFormat == 1 && header.sampleRate == 48000
-        && header.bitsPerSample == 24 && header.numChannels == 1
-        && header.blockAlign == 3 && header.subchunk2Size > 0 && header.subchunk2Size % 3 == 0;
 
     qInfo() << "IR upload source format:"
             << "canonical:" << canonical << "sample rate:" << header.sampleRate

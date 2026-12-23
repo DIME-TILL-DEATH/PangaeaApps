@@ -4,7 +4,7 @@ This checklist answers one question: **does the in-app converter work on each ta
 
 Run functional checks in **Debug only**. Release is a build-integrity check only; do not repeat functional scenarios in Release. The desktop converter CI already covers the converter's focused unit/integration suite, so this checklist covers the real application entry points and platform runtime.
 
-Do not test device discovery, connecting/disconnecting different device families, Preview, trim/capacity policy, unrelated UI, packaging, signing, notarization, installers, or store submission here.
+Do not test device discovery, connecting/disconnecting different device families, Preview, general trim/capacity policy, unrelated UI, packaging, signing, notarization, installers, or store submission here. The targeted Windows CP16 Modern duplicate-trim regression below is the sole exception.
 
 ## macOS
 
@@ -20,6 +20,7 @@ Do not test device discovery, connecting/disconnecting different device families
 - [ ] In the standalone IR converter, select and convert two non-canonical WAV files sequentially; confirm both are added and both conversions complete.
 - [ ] Check one output WAV: mono, 48 kHz, signed 24-bit PCM; audio duration is preserved.
 - [ ] Try one malformed or non-WAV input; it must fail cleanly, and a subsequent valid conversion must still start and finish. Specifically confirm the second conversion does not report that a conversion is already running.
+- [ ] In CP16 Modern, upload a non-canonical WAV whose converted output exceeds device capacity; confirm format-conversion consent is followed by only one trim-consent prompt.
 - [ ] Release configure/build succeeds. No Release runtime test is required.
 
 ## Linux
