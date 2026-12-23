@@ -125,29 +125,10 @@ void Core::slDeviceInstanciated()
     connect(currentDevice, &AbstractDevice::sgDisconnect, this, &Core::disconnectFromDevice, Qt::QueuedConnection);
     connect(currentDevice, &AbstractDevice::sgRequestNewestFirmware, this, &Core::sgRequestNewestFirmware, Qt::QueuedConnection);
 
-    if(m_currentConnectionType == DeviceConnectionType::Offline)
-    {
-        // Подождать пока прогрузится интерфейс, тк MOCK устройства отвечают слишком быстро в том же потоке
-        // TODO возможно нужны сигналы подтверждения от loader
-        QThread::msleep(100);
-
-        ControlValue::delayedSend = false;
-    }
-    switch(m_currentConnectionType)
-    {
-    case DeviceConnectionTypeEnum::USB:
-    {
-        ControlValue::delayedSend = false;
-        break;
-    }
-    case DeviceConnectionTypeEnum::Offline:
-    {
-        QThread::msleep(100);
-        ControlValue::delayedSend = false;
-        break;
-    }
-    default: ControlValue::delayedSend = false;
-    }
+    // Parameter changes made during device construction are buffered until the
+    // device has completed instantiation. Mock responses are delivered through
+    // their own event loop, so UI startup does not require a blocking delay.
+    ControlValue::delayedSend = false;
 
     currentDevice->readFullState();
 

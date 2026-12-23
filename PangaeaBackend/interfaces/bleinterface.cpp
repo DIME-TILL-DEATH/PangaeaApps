@@ -645,7 +645,7 @@ void BleInterface::processWriteQueue()
 void BleInterface::characteristicWritten(const QLowEnergyCharacteristic &characteristic,
                                          const QByteArray &newValue)
 {
-    Q_UNUSED(newValue)
+    Q_UNUSED(newValue);
 
     if(characteristic.uuid() != QBluetoothUuid(QUuid(RXUUID)) || !m_writeInFlight)
         return;

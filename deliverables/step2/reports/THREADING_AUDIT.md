@@ -22,7 +22,7 @@
 ## 2. Confirmed blocking and shared-state sites
 
 - `Core::processCommands()` originally sent long commands in chunks with `QThread::msleep(50/150)`. The first async-transport patch replaces this loop with a single-shot QTimer-driven chunk state machine, preserving the existing USB/default (512 bytes / 50 ms) and BLE (120 bytes / 150 ms) pacing without blocking BackendThread. The delay remains a protocol-compatibility throttle pending transport-completion queues.
-- `Core::slDeviceInstanciated()` contains two Offline-path `msleep(100)` calls (one in an earlier conditional and one in the switch). They are UI-startup timing workarounds, not protocol events.
+- `Core::slDeviceInstanciated()` originally contained two Offline-path `msleep(100)` calls as UI-startup workarounds. The current patch removes both; the existing parameter-buffering flag is released once after device instantiation, without tying Mock progress to UI startup.
 - `BleInterface::write()` originally called `QThread::msleep(150)` on iOS and wrote immediately on other platforms. The current patch replaces this split behavior with a bounded 1 MiB queue, one WriteWithResponse operation in flight, and `characteristicWritten`-driven progression on all platforms. Service errors and disconnects clear the queue and surface an interface error.
 - `MockCP16Modern` and `MockCP100fx` contain IR-upload loops waiting for shared UART-buffer length and sleeping. These loops block MockThread and rely on the shared buffer/mutex protocol. Legacy/Modern Mock receive paths also read and clear that shared buffer.
 - `OfflineInterface::write()` appends to the shared buffer under a mutex and emits a parameterless queued notification. The worker does not receive an immutable byte message.
