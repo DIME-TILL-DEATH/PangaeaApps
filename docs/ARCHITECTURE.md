@@ -7,7 +7,6 @@ This document is a concise map of the current source tree and execution boundari
 - `PangaeaBackend/` — device-domain classes, protocol-facing logic, transport interfaces, models, modules, utilities, Mock devices, and thread controller.
 - `PangaeaFrontend/` — application entry point, QML-facing C++ facades, QML modules, desktop/mobile UI, translations, manuals, and firmware resources.
 - `tests/Backend/` — backend Qt Test sources.
-- `tests/AudioConverter/` — focused conversion test sources.
 - `deploy_windows/`, `deploy_mac/`, `deploy_linux/`, `deploy_android/`, `deploy_ios/` — packaging inputs and deployment assets.
 
 ## Startup overview

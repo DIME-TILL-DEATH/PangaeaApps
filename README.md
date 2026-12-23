@@ -9,7 +9,6 @@ The product targets macOS, Windows, Linux, Android, and iOS. Android and iOS are
 - `PangaeaBackend/` — device/domain logic, protocol handling, transport interfaces, models, modules, utilities, mock devices, and backend threading.
 - `PangaeaFrontend/` — Qt Quick/QML application, desktop and mobile presentation, UI-facing C++ facades, translations, manuals, and firmware resources.
 - `tests/Backend/` — backend Qt Test sources.
-- `tests/AudioConverter/` — focused audio conversion tests.
 - `deploy_*/` — platform packaging inputs and deployment assets.
 
 ## Product and toolchain constraints
