@@ -98,7 +98,7 @@ BaseModule{
         }
 
         onRejected:{
-            // Declining the device-specific trim proposal cancels this upload.
+            UiCore.currentDevice.startIrUpload(srcPath, dstPath, false);
         }
     }
 
