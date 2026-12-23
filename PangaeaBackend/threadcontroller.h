@@ -4,20 +4,19 @@
 #include <QObject>
 #include <QThread>
 
-class ThreadController:public QObject
+class ThreadController : public QObject
 {
     Q_OBJECT
 public:
-    ThreadController(QThread* mainThread);
+    explicit ThreadController(QThread *mainThread);
     ~ThreadController();
+
     QThread *mainThread() const;
     QThread *backendThread() const;
-    QThread *connectionsThread() const;
 
 private:
-    QThread* m_mainThread;
-    QThread* m_backendThread;
-    QThread* m_connectionsThread;
+    QThread *m_mainThread;
+    QThread *m_backendThread;
 };
 
 #endif // THREADCONTROLLER_H

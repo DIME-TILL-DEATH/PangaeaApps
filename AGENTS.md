@@ -40,7 +40,7 @@ The UART buffer is shared between the interface and mock device and is guarded b
 - Before moving or deleting a QObject, trace its parent, ownership, affinity, pending events, and thread shutdown sequence.
 - Do not infer the affinity of an object from the name of its owning class; inspect construction, `moveToThread`, and connections.
 - Avoid blocking the UI thread with device/network operations.
-- `ThreadController` currently creates a `Connections thread`, but the owner confirms it is not currently used. Do not assign new responsibilities to it or assume objects belong to it without an explicit design decision.
+- The unused `Connections thread` has been removed. Do not reintroduce a second infrastructure thread or assign new responsibilities to `ThreadController` without an explicit design decision.
 
 ## Device and protocol behavior
 
