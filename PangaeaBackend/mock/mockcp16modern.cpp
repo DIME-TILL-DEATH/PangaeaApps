@@ -4,10 +4,9 @@
 
 #include <QStandardPaths>
 #include <QDir>
-#include <QThread>
 
-MockCP16Modern::MockCP16Modern(QMutex *mutex, QByteArray *uartBuffer, QObject *parent)
-    : AbstractMockDevice{mutex, uartBuffer, parent}
+MockCP16Modern::MockCP16Modern(QObject *parent)
+    : AbstractMockDevice{parent}
 {
     m_mockDeviceType = MockDeviceType::Mock_CPModern;
 
@@ -133,6 +132,39 @@ MockCP16Modern::MockCP16Modern(QMutex *mutex, QByteArray *uartBuffer, QObject *p
 
 void MockCP16Modern::writeToDevice(const QByteArray &data)
 {
+    Q_ASSERT(QThread::currentThread() == thread());
+    if(m_pendingIrPartSize >= 0)
+    {
+        m_pendingIrPart.append(data);
+        const qint64 expectedSize = m_pendingIrPartSize + 1;
+        if(m_pendingIrPart.size() < expectedSize)
+            return;
+
+        const QByteArray receivedPart = m_pendingIrPart.left(m_pendingIrPartSize);
+        const bool hasTerminator = m_pendingIrPart.at(m_pendingIrPartSize) == '\n';
+        const QByteArray remaining = m_pendingIrPart.mid(expectedSize);
+        m_pendingIrPart.clear();
+        m_pendingIrPartSize = -1;
+
+        if(!hasTerminator)
+            emit answerReady("ir error\rINVALID_PART_TERMINATOR\n");
+        else if(uploadingIrFile.open(QIODevice::Append))
+        {
+            const qint64 written = uploadingIrFile.write(receivedPart);
+            uploadingIrFile.close();
+            if(written == receivedPart.size())
+                emit answerReady("ir request_part\r\n");
+            else
+                emit answerReady("ir error\rWRITE_FAILED\n");
+        }
+        else
+            emit answerReady("ir error\rCANNOT_OPEN_FILE\n");
+
+        if(!remaining.isEmpty())
+            writeToDevice(remaining);
+        return;
+    }
+
     if(fwUpdateMode)
     {
         fwPart.append(data);
@@ -164,44 +196,6 @@ void MockCP16Modern::writeToDevice(const QByteArray &data)
     {
         m_parser.parseNewData(data);
     }
-}
-
-void MockCP16Modern::newDataRecieved()
-{
-    if(fwUpdateMode) // TODO change to threaded loading
-    {
-        fwPart.append(*m_uartBuffer);
-        if(fwPart.indexOf('\n') != -1)
-        {
-            qint64 separatorPos = fwPart.indexOf('\n');
-            fwChunkSize = QString(fwPart.left(separatorPos)).toInt();
-            fwPart.remove(0, separatorPos + 1);
-        }
-
-        if(fwChunkSize == 0)
-        {
-            fwFile.close();
-            fwUpdateMode = false;
-            emit answerReady("FR_OK\n");
-        }
-        else
-        {
-            if(fwPart.size() >= fwChunkSize)
-            {
-                qint64 written = fwFile.write(fwPart);
-                qDebug() << "Bytes written: " << written << "file size" << fwFile.size();
-                fwPart.clear();
-                emit answerReady("REQUEST_CHUNK_SIZE\n");
-            }
-        }
-    }
-    else
-    {
-        m_parser.parseNewData(*m_uartBuffer);
-    }
-
-    QMutexLocker locker(m_mutex);
-    m_uartBuffer->clear();
 }
 
 void MockCP16Modern::initFolders()
@@ -500,36 +494,18 @@ void MockCP16Modern::irCommHandler(const QString &command, const QByteArray &arg
         }
     }
 
-    QStringList argsList = QString(arguments).split(" ");
-    if(argsList.size() > 1)
+    const QStringList argsList = QString(arguments).split(" ");
+    if(argsList.size() > 1 && argsList.at(0) == "part_upload")
     {
-        quint16 partSize = argsList.at(1).toInt();
-
-        if(argsList.at(0) == "part_upload")
+        bool sizeIsValid = false;
+        const qint64 partSize = argsList.at(1).toLongLong(&sizeIsValid);
+        if(sizeIsValid && partSize > 0 && partSize <= 65535)
         {
-            QStringList argsList = QString(arguments).split(" ");
-
-            quint16 partSize;
-            if(argsList.size() > 1)
-                partSize = argsList.at(1).toInt();
-
-            while (m_uartBuffer->size() < partSize)
-            {
-                QThread::sleep(100);
-            }
-            QMutexLocker locker(m_mutex);
-
-            QByteArray recievedPart = m_uartBuffer->right(partSize+1);
-            recievedPart.chop(1); // remove \n
-            m_uartBuffer->clear();
-
-            if(uploadingIrFile.open(QIODevice::Append))
-            {
-                uploadingIrFile.write(recievedPart);
-                uploadingIrFile.close();
-                emit answerReady("ir request_part\r\n");
-            }
+            m_pendingIrPartSize = partSize;
+            m_pendingIrPart.clear();
         }
+        else
+            emit answerReady("ir error\rINVALID_PART_SIZE\n");
     }
 
     if(arguments == "link")
@@ -1044,13 +1020,11 @@ void MockCP16Modern::startFwUpdateCommHandler(const QString &command, const QByt
     emit answerReady("fwu\rCHUNK_MAX_SIZE_4096\n");
     emit answerReady("REQUEST_CHUNK_SIZE\n");
 
-    // while (m_uartBuffer->size() < fwChunkSize)
     // {
-    //     QThread::sleep(100);
-    // }
-    // QMutexLocker locker(m_mutex);
 
-    // QByteArray recievedPart = m_uartBuffer->right(partSize+1);
+    // }
+
+
     // recievedPart.chop(1); // remove \n
-    // m_uartBuffer->clear();
+
 }

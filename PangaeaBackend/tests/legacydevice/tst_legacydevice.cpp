@@ -1,7 +1,7 @@
 #include <QtTest>
 #include <QCoreApplication>
 
-#include "threadcontroller.h"
+#include <QThread>
 #include "core.h"
 
 #include "cplegacy.h"
@@ -42,22 +42,17 @@ private:
     CPLegacy* cpLegacy;
     MockCP16Legacy* mockDevice;
 
-    ThreadController* threadController;
-
     void copyPaste(quint8 bankFrom, quint8 presetFrom, quint8 bankTo, quint8 presetTo);
 };
 
 void LegacyDevice::initTestCase()
 {
-    threadController = new ThreadController(QThread::currentThread());
-
     core = new Core;
-    core->moveToThread(threadController->backendThread());
 
     mockDevice = new MockCP16Legacy;
 
-    connect(core, &Core::sgWriteToInterface, mockDevice, &AbstractMockDevice::writeToDevice);
-    connect(mockDevice, &AbstractMockDevice::answerReady, core, &Core::parseInputData);
+    connect(core, &Core::sgWriteToInterface, mockDevice, &AbstractMockDevice::writeToDevice, Qt::QueuedConnection);
+    connect(mockDevice, &AbstractMockDevice::answerReady, core, &Core::parseInputData, Qt::QueuedConnection);
 
     connect(this, &LegacyDevice::deviceConnected, core, &Core::slInterfaceConnected);
 
@@ -94,6 +89,11 @@ void LegacyDevice::cleanupTestCase()
 {
     QDir dir(mockDevice->basePath());
     // dir.removeRecursively();
+
+    delete core;
+    core = nullptr;
+    delete mockDevice;
+    mockDevice = nullptr;
 }
 
 

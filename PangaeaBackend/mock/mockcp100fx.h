@@ -15,10 +15,9 @@ class MockCP100fx : public AbstractMockDevice
 {
     Q_OBJECT
 public:
-    explicit MockCP100fx(QMutex *mutex, QByteArray *uartBuffer, Cp100fx::Modification modification, QObject *parent = nullptr);
+    explicit MockCP100fx(Cp100fx::Modification modification, QObject *parent = nullptr);
 
     void writeToDevice(const QByteArray& data) override;
-    void newDataRecieved() override;
 
     static QString mockName() {return "offline CP100FX";};
 
@@ -33,6 +32,8 @@ private:
     QString m_lastPath;
 
     QFile uploadingIrFile;
+    qint64 m_pendingUploadPartSize{-1};
+    QByteArray m_pendingUploadPart;
 
     QMap<QString, quint8*> paramsByteMap;
     QMap<QString, quint16*> paramsWordMap;

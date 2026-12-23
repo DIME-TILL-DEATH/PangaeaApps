@@ -1,17 +1,17 @@
 #include "mockcp100fx.h"
 
 #include <QDebug>
+#include <QThread>
 #include <QStandardPaths>
 
 #include <qendian.h>
-#include <qthread.h>
 
 #include "irworker.h"
 #include "presetfx.h"
 
 
-MockCP100fx::MockCP100fx(QMutex *mutex, QByteArray *uartBuffer, Cp100fx::Modification modification, QObject *parent)
-    : AbstractMockDevice{mutex, uartBuffer, parent},
+MockCP100fx::MockCP100fx(Cp100fx::Modification modification, QObject *parent)
+    : AbstractMockDevice{parent},
     m_modification{modification}
 {
     switch(m_modification)
@@ -305,15 +305,40 @@ MockCP100fx::MockCP100fx(QMutex *mutex, QByteArray *uartBuffer, Cp100fx::Modific
 
 void MockCP100fx::writeToDevice(const QByteArray &data)
 {
+    Q_ASSERT(QThread::currentThread() == thread());
+    if(m_pendingUploadPartSize >= 0)
+    {
+        m_pendingUploadPart.append(data);
+        const qint64 expectedSize = m_pendingUploadPartSize + 1;
+        if(m_pendingUploadPart.size() < expectedSize)
+            return;
+
+        const QByteArray receivedPart = m_pendingUploadPart.left(m_pendingUploadPartSize);
+        const bool hasTerminator = m_pendingUploadPart.at(m_pendingUploadPartSize) == '\n';
+        const QByteArray remaining = m_pendingUploadPart.mid(expectedSize);
+        m_pendingUploadPart.clear();
+        m_pendingUploadPartSize = -1;
+
+        if(!hasTerminator)
+            emit answerReady("upload error\rINVALID_PART_TERMINATOR\n");
+        else if(uploadingIrFile.open(QIODevice::Append))
+        {
+            const qint64 written = uploadingIrFile.write(receivedPart);
+            uploadingIrFile.close();
+            if(written == receivedPart.size())
+                emit answerReady("upload request_part\r\n");
+            else
+                emit answerReady("upload error\rWRITE_FAILED\n");
+        }
+        else
+            emit answerReady("upload error\rCANNOT_OPEN_FILE\n");
+
+        if(!remaining.isEmpty())
+            writeToDevice(remaining);
+        return;
+    }
+
     m_parser.parseNewData(data);
-}
-
-void MockCP100fx::newDataRecieved()
-{
-    m_parser.parseNewData(*m_uartBuffer);
-
-    QMutexLocker locker(m_mutex);
-    m_uartBuffer->clear();
 }
 
 QByteArray MockCP100fx::intToBa(quint8 val)
@@ -763,39 +788,24 @@ void MockCP100fx::uploadCommHandler(const QString &command, const QByteArray &ar
         emit answerReady(answer);
     }
 
-    QStringList argsList = QString(arguments).split(" ");
-    if(argsList.size() > 1)
+    const QStringList argsList = QString(arguments).split(" ");
+    if(argsList.size() > 1 && argsList.at(0) == "part")
     {
-        if(argsList.at(0) == "part")
+        bool sizeIsValid = false;
+        const qint64 partSize = argsList.at(1).toLongLong(&sizeIsValid);
+        if(sizeIsValid && partSize > 0 && partSize <= 65535)
         {
-            quint16 partSize;
-            if(argsList.size() > 1)
-                partSize = argsList.at(1).toInt();
-
-            while(m_uartBuffer->size() < partSize)
-            {
-                QThread::sleep(100);
-            }
-            QMutexLocker locker(m_mutex);
-
-            QByteArray recievedPart = m_uartBuffer->right(partSize+1);
-            recievedPart.chop(1); // remove \n
-            m_uartBuffer->clear();
-
-            if(uploadingIrFile.open(QIODevice::Append))
-            {
-                uploadingIrFile.write(recievedPart);
-                uploadingIrFile.close();
-                emit answerReady("upload request_part\r\n");
-            }
+            m_pendingUploadPartSize = partSize;
+            m_pendingUploadPart.clear();
         }
+        else
+            emit answerReady("upload error\rINVALID_PART_SIZE\n");
     }
 }
 
 void MockCP100fx::mkdirCommHandler(const QString &command, const QByteArray &arguments, const QByteArray &data)
 {
     m_currentDir.mkdir(data);
-    QThread::yieldCurrentThread();
     emit answerReady(command.toUtf8() + "\r" + data + "\n");
 }
 

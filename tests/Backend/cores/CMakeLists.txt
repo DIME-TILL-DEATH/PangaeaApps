@@ -46,3 +46,46 @@ target_link_libraries(TestInterfaceManager PRIVATE
 )
 
 add_test(NAME TestInterfaceManager COMMAND TestInterfaceManager)
+
+# Core command queue / responsiveness tests
+add_executable(TestCore
+    tst_core.cpp
+)
+
+target_include_directories(TestCore PUBLIC
+    ${PANGAEA_BACKEND_DIR}/
+    ${PANGAEA_BACKEND_DIR}/cores/
+    ${PANGAEA_BACKEND_DIR}/device/
+    ${PANGAEA_BACKEND_DIR}/interfaces/
+    ${PANGAEA_BACKEND_DIR}/utils/
+)
+
+target_link_libraries(TestCore PRIVATE
+    Qt6::Test
+    Qt6::Core
+    PangaeaBackend
+)
+
+add_test(NAME TestCore COMMAND TestCore)
+
+# Offline Mock worker isolation and lifecycle tests
+add_executable(TestOfflineInterface
+    tst_offlineinterface.cpp
+)
+
+target_include_directories(TestOfflineInterface PUBLIC
+    ${PANGAEA_BACKEND_DIR}/
+    ${PANGAEA_BACKEND_DIR}/cores/
+    ${PANGAEA_BACKEND_DIR}/device/
+    ${PANGAEA_BACKEND_DIR}/interfaces/
+    ${PANGAEA_BACKEND_DIR}/mock/
+    ${PANGAEA_BACKEND_DIR}/utils/
+)
+
+target_link_libraries(TestOfflineInterface PRIVATE
+    Qt6::Test
+    Qt6::Core
+    PangaeaBackend
+)
+
+add_test(NAME TestOfflineInterface COMMAND TestOfflineInterface)

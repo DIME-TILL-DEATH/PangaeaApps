@@ -77,6 +77,8 @@ private:
     int m_chunkSize{512};
     int m_chunkDelayMs{50};
     bool m_hasActiveCommand{false};
+    qint64 m_pendingCommandBytes{0};
+    static constexpr qint64 MaxPendingCommandBytes = 16 * 1024 * 1024;
 
     qint64 symbolsToSend{0};
     qint64 symbolsSended{0};

@@ -1,75 +1,84 @@
-# Threading and QObject audit — baseline
+# Threading and QObject audit — refactoring/multithread
 
-**Scope:** source-level audit for the threading, asynchronous transport, QObject ownership, and Offline Mock Device refactor.  
-**Baseline:** `dev` at `766da7861e2190ba7ed0bdb65008701aaa63c13d`; working branch `refactoring/multithread`.  
-**Evidence type:** source inspection and repository search. No build, automated test, UI timing measurement, or physical hardware run is claimed here.
+**Scope:** source-level audit of the threading, asynchronous transport, QObject ownership, and Offline Mock Device refactor.  
+**Base:** initial `refactoring/multithread` HEAD before this task: `8c29046e020b99e78edc52a1ab67f5534e4f9a59`.  
+**Working branch:** `refactoring/multithread`.  
+**Evidence:** repository source inspection and new test sources. No build, test execution, GUI timing measurement, or physical hardware run is claimed.
 
 ## 1. Current execution map
 
-| Object / subsystem | Construction and parent | Current affinity / access | Ownership and observed concern |
+| Object / subsystem | Construction and parent | Current affinity / access | Ownership and notes |
 |---|---|---|---|
-| `QGuiApplication`, QML engine, UI facades | Constructed in `PangaeaFrontend/main.cpp`, main thread | Main thread; QML-facing | Main-thread lifetime. |
-| `InterfaceManager` | Constructed in `main.cpp`, no parent | Main thread | Owns USB, BLE, and Offline interfaces as children. |
-| `UsbInterface` / `QSerialPort` / scan timer | USB interface constructed as InterfaceManager child; port and timer parented to interface | Main thread | Async `readyRead` exists; writes ignore the return value and `bytesWritten`; no application-level write queue. |
-| `BleInterface` / discovery agent / controller / service / RSSI timer | BLE interface is InterfaceManager child; discovery agent is created without a parent; controller is created with BLE interface as parent; timer is parented | Main thread by construction | Discovery-agent deletion is connected to interface destruction; BLE write behavior differs by platform. iOS has a queue but also sleeps synchronously in `write()`; other platforms write immediately without the same queue. |
-| `OfflineInterface` | InterfaceManager child | Main thread | Creates and starts MockThread in its constructor, so the thread exists even when no Mock device is connected. |
-| Mock device QObject | Created by OfflineInterface::connect without a parent, then moved to MockThread | MockThread after move | Worker is sent a parameterless notification and reads a shared UART buffer protected by a shared mutex. Disconnect schedules worker deletion but does not stop or destroy MockThread. |
-| `Core` and its timer | Core constructed in main.cpp; timer parented to Core | Core moved to BackendThread; timer follows Core | BackendThread isolates Core's sleeps from GUI, but also makes its current device inaccessible safely from QML as currently wired. |
-| `currentDevice` / `AbstractDevice` and child models | Created with `Core` as QObject parent in `Core::parseInputData()` | Remains in BackendThread because a parented QObject cannot be moved independently | `slDeviceInstanciated()` attempts `moveToThread(main)`; this cannot move a child away from Core. The pointer is then emitted to UiCore/QML. This is an actual affinity/ownership defect, not merely a missing explicit connection type. |
-| `NetCore` / `QNetworkAccessManager` | Both created in main.cpp / NetCore constructor; manager parented to NetCore | Both move together to BackendThread | Network requests use QNetworkAccessManager's asynchronous API; no evidence that a dedicated thread is required for networking itself. |
-| `ThreadController` | Stack object in main.cpp; owns the QThread objects after this change | Controller and QThread wrappers in main thread; backend event loop separate | BackendThread retained provisionally. The unused Connections thread was removed after repository-wide code search found no consumers. |
+| QGuiApplication, QML engine, UI facades | `PangaeaFrontend/main.cpp`, main thread | Main | UI event loop. |
+| Core | Created with `&app` parent | Main | Owns current AbstractDevice and Core timers. No BackendThread. |
+| currentDevice / AbstractDevice / models | Created with Core as QObject parent | Main, same as Core and QML | The invalid attempt to move a parented device has been removed. Core emits `nullptr` to UiCore before deleting/replacing the old device; the same-thread signal is direct. |
+| NetCore / QNetworkAccessManager | NetCore created with `&app`; manager parented to NetCore | Main | Uses asynchronous QNetworkAccessManager operations. |
+| InterfaceManager | Created with `&app` parent | Main | Owns USB, BLE, and Offline interfaces. |
+| UsbInterface / QSerialPort / scan timer | InterfaceManager child; port and timer parented to interface | Main | Writes use a bounded queue and account for partial acceptance and `bytesWritten`. |
+| BleInterface / discovery agent / controller / service / RSSI timer | InterfaceManager child; controller and timer parented; discovery agent is cleaned up with the interface | Main | Writes use a bounded queue and one WriteWithResponse operation in flight, advanced by `characteristicWritten`. |
+| OfflineInterface | InterfaceManager child | Main | Creates the Mock worker/thread lazily on connect. Normal disconnect requests quit and returns without waiting; finished threads are retired asynchronously. Destructor joins remaining retiring threads. |
+| Mock device QObject | Constructed by MockWorkerHost after QThread::started, parented to the host | MockThread from construction | Constructors and filesystem/preset initialization now run in MockThread. All protocol slots are reached through explicit queued QByteArray value messages. Parser, firmware state, and incremental IR receive state are worker-owned. |
+| MockThread | QThread object parented to OfflineInterface | Event loop independent from Main | Exists only while a Mock connection is active or while a just-disconnected thread is retiring. Worker is deleted on thread finish; stale replies are filtered by a session generation. |
+| ThreadController / BackendThread / ConnectionsThread | Removed from production and legacy test integration | — | No application-level backend or unused connections thread remains. |
 
-## 2. Confirmed blocking and shared-state sites
+## 2. Thread boundaries and message flow
 
-- `Core::processCommands()` originally sent long commands in chunks with `QThread::msleep(50/150)`. The first async-transport patch replaces this loop with a single-shot QTimer-driven chunk state machine, preserving the existing USB/default (512 bytes / 50 ms) and BLE (120 bytes / 150 ms) pacing without blocking BackendThread. The delay remains a protocol-compatibility throttle pending transport-completion queues.
-- `Core::slDeviceInstanciated()` originally contained two Offline-path `msleep(100)` calls as UI-startup workarounds. The current patch removes both; the existing parameter-buffering flag is released once after device instantiation, without tying Mock progress to UI startup.
-- `BleInterface::write()` originally called `QThread::msleep(150)` on iOS and wrote immediately on other platforms. The current patch replaces this split behavior with a bounded 1 MiB queue, one WriteWithResponse operation in flight, and `characteristicWritten`-driven progression on all platforms. Service errors and disconnects clear the queue and surface an interface error.
-- `MockCP16Modern` and `MockCP100fx` contain IR-upload loops waiting for shared UART-buffer length and sleeping. These loops block MockThread and rely on the shared buffer/mutex protocol. Legacy/Modern Mock receive paths also read and clear that shared buffer.
-- `OfflineInterface::write()` appends to the shared buffer under a mutex and emits a parameterless queued notification. The worker does not receive an immutable byte message.
-- `UsbInterface::write()` originally discarded pending input with `readAll()` and ignored the result of `QSerialPort::write()`. The current patch adds a bounded 1 MiB queue, tracks partial write acceptance and outstanding `bytesWritten` bytes, serializes active payloads, and clears pending state on disconnect or serial error.
-- `Core::updateProgressBar()` originally divided by `symbolsToSend + symbolsToRecieve` without guarding a zero denominator. The first implementation patch now reports 0 progress when the total symbol count is zero.
-- `ControlValue::delayedSend` is a global static bool changed by Core during device initialization; its buffering/timer behavior is not scoped to a device instance.
+The only active cross-thread data boundary is OfflineInterface ↔ MockThread:
 
-## 3. Architectural decision at this stage
+- Main → MockThread: `OfflineInterface::sgWriteToMock(const QByteArray&)`, explicit `Qt::QueuedConnection`.
+- MockThread → Main: worker `answerReady(const QByteArray&)` to a session-checked lambda, explicit `Qt::QueuedConnection`, then `AbstractInterface::sgNewData`.
+- No raw pointer to Mock internals, shared mutable QByteArray, shared UART mutex, or direct worker method call is used.
+- Worker affinity is checked in each Mock `writeToDevice()` with `Q_ASSERT(QThread::currentThread() == thread())`.
+- On disconnect, OfflineInterface increments the session generation, disconnects the command path, calls `quit()`, and returns. A `finished` callback removes and schedules deletion of the QThread object. The destructor waits for any still-retiring threads so none outlives its owner.
 
-**Do not remove BackendThread yet.** The current command sender still performs blocking inter-fragment delays, so moving Core to Main thread before replacing that sender would transfer the freeze to the UI. NetCore's QNetworkAccessManager is asynchronous and is not, by itself, a reason to retain BackendThread. The intended decision gate is:
+## 3. Asynchronous command and transport behavior
 
-1. Core's blocking chunk loop has been replaced with a timer/event-driven chunk state machine. Add queue bounds and tie pacing to transport completion where supported.
-2. USB now uses a bounded 1 MiB queue and accounts for partial write acceptance and `bytesWritten` completion. Verify behavior on each supported QSerialPort implementation, especially Android.
-3. BLE writes now serialize on `characteristicWritten` on all platforms, use a 1 MiB pending-data bound, and clear/report failures on service error or disconnect. Validate payload/MTU and platform signal behavior on physical hardware.
-4. Isolate Mock parsing and protocol state behind queued QByteArray messages; eliminate shared UART storage, mutex, sleeps, and polling.
-5. Resolve device/QML affinity by moving Core and its QML-facing device tree together to Main thread only after Core operations are non-blocking, or by introducing a complete value-based facade if a backend thread remains necessary.
-6. Reassess BackendThread after the above and test evidence. Do not retain or remove it for cosmetic reasons.
+- Core command sending uses a single-shot QTimer state machine. Existing pacing is preserved: USB/default 512-byte chunks at 50 ms; BLE 120-byte chunks at 150 ms. This removes the old Core sleep loop.
+- Core pending command memory is capped at 16 MiB. Overflow emits the existing exchange-error signal rather than accumulating indefinitely.
+- USB has a 1 MiB queue. It tracks bytes accepted by QSerialPort, partial writes, and outstanding `bytesWritten` completion. The previous `readAll()` in `write()` that discarded input is removed.
+- BLE has a 1 MiB queue and one WriteWithResponse operation in flight. It advances on `characteristicWritten`, clears and reports errors on service failure/disconnect, and no longer sleeps on iOS.
+- NetCore uses QNetworkAccessManager in Main.
+- Progress calculation returns 0 when the total symbol count is zero.
+- A successful `write()` or `bytesWritten` is treated as transport acceptance/completion only, not as protocol-level device acknowledgement.
 
-## 4. Offline Mock target boundary
+## 4. Offline Mock parser and lifecycle
 
-The required boundary is:
+- MockThread is created lazily on Offline connect and remains independent of Core, QML, and the UI event loop.
+- The worker's parser already retains incremental command state. CP16Modern and CP100FX IR upload handlers now retain the expected part size and accumulated payload in worker-owned fields; incomplete payloads return to the event loop and resume on the next queued byte message.
+- Sleep, polling, busy-wait, shared UART QByteArray, and shared UART mutex have been removed from the Mock implementations.
+- Disconnect does not synchronously wait on the GUI thread. Application teardown waits for retiring threads after requesting quit.
+- **Remaining responsiveness risk:** concrete Mock objects are currently constructed in OfflineInterface::connect before being moved to MockThread. Their constructors perform filesystem/preset initialization on Main. This should be measured and, if material, moved into worker-thread initialization.
+- Physical protocol behavior for IR/firmware payload framing still requires test coverage against fixtures and real devices.
 
-```mermaid
-flowchart LR
-    subgraph Main["Main thread"]
-        Core["Core"]
-        IF["OfflineInterface"]
-    end
-    subgraph Mock["Independent MockThread event loop"]
-        Worker["Mock worker + parser + device state"]
-    end
-    Core -->|"write(QByteArray) via interface"| IF
-    IF -->|"queued command bytes (copy)"| Worker
-    Worker -->|"queued answer bytes (copy)"| IF
-    IF -->|"interface data signal"| Core
-```
+## 5. Initialization and parameter buffering
 
-Only OfflineInterface should create, address, stop, and destroy the Mock worker/thread. Worker state and its incremental parser remain confined to MockThread. Each write is a value message; no shared mutable UART buffer or mutex crosses the boundary. The worker thread exists only while a Mock connection is active and is shut down before OfflineInterface destruction.
+- The duplicate Offline `msleep(100)` delays in `Core::slDeviceInstanciated()` are removed. Parameter buffering is released once after device instantiation.
+- `ControlValue::delayedSend` remains a global static bool. It is still not scoped to a device instance; its semantics need dedicated tests before redesign.
 
-## 5. Next implementation sequence
+## 6. Automated tests added
 
-1. Add focused Qt tests for worker affinity, fragmented and coalesced input, response bytes, reconnect, and shutdown.
-2. Convert the mock receive contract from shared-buffer notification to queued byte payloads, then migrate IR/firmware transfer state machines to incremental processing without sleeps.
-3. Add bounded transport queues and explicit completion/error handling for USB and BLE.
-4. Replace Core chunk sleeps and zero-denominator progress calculation; then remove Offline initialization sleeps only after a deterministic initialization/parameter-buffering contract exists.
-5. Decide Core/NetCore placement, correct currentDevice ownership, add GUI heartbeat measurement, and update the active architecture documentation with the implemented design and measured results.
+The root CMake option `BUILD_BACKEND_TESTS=ON` enables the optional backend Qt Test suite.
 
-## 6. Verification limitations
+- `TestCore`: verifies BLE command chunk sizes/order and that a GUI-thread heartbeat continues while timer-paced chunks are sent.
+- `TestOfflineInterface`: covers fragmented and coalesced commands, all supported Mock types, reconnect/session invalidation, and destruction with an active Offline connection.
+- Existing legacy device test setup now runs Core and Mock on the same thread with queued signal boundaries and explicit cleanup.
 
-The current work environment provides repository-level GitHub source access, not a configured Qt build tree or physical devices. Therefore this audit does not claim compiler validation, test execution, GUI responsiveness numbers, or USB/BLE hardware acceptance. Those must be recorded when the relevant build/test and hardware environments are available.
+These tests have been added but **have not been built or executed in this environment**.
+
+## 7. Hardware test plan
+
+User-facing USB/Bluetooth/Offline test instructions are in `deliverables/step2/reports/REAL_HARDWARE_TEST_PLAN.md`. Firmware update is explicitly marked as potentially destructive and must only be run with a safe recovery path.
+
+## 8. Verification still required
+
+1. Configure and build the application and optional backend tests with the supported Qt versions.
+2. Run `TestCore`, `TestOfflineInterface`, and the existing device integration tests.
+3. Add protocol fixture tests for fragmented/coalesced IR and firmware payloads, including invalid sizes, missing terminators, and disconnect mid-transfer.
+4. Validate QSerialPort `bytesWritten` behavior on desktop and Android implementations.
+5. Validate BLE MTU/payload sizing and `characteristicWritten` behavior on Android, desktop, and especially iOS.
+6. Measure GUI heartbeat average/max delay and missed intervals under USB, BLE, and long Offline sessions; compare with the baseline if it can be built.
+7. Profile Mock constructor filesystem initialization and other synchronous device/file operations on Main.
+8. Test connect/disconnect/reconnect and application shutdown repeatedly, including an active Offline session.
+9. Record actual results in the report; a successful compile alone is not evidence of UI responsiveness.
+
+**No performance or hardware acceptance claim is made until those measurements and tests are recorded.**

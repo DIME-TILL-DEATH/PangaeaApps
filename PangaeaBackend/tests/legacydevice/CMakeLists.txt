@@ -22,8 +22,6 @@ add_executable(TestLegacyDevice
 
     ${SOURCES}
 
-    ../../threadcontroller.cpp ../../threadcontroller.h
-
     ../../cores/core.cpp ../../cores/core.h
     # ../cores/netcore.cpp ../cores/netcore.h
     # ../cores/interfacecore.cpp ../cores/interfacecore.h

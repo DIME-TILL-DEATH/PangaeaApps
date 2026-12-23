@@ -1,10 +1,8 @@
-#include <QThread>
 #include <QDir>
 #include <QStandardPaths>
 
 #include <QFile>
 
-#include <QtGui/QGuiApplication>
 
 #include "core.h"
 
@@ -33,9 +31,11 @@ void Core::disconnectFromDevice()
 
     commandsPending.clear();
     commandsSended.clear();
+    m_pendingCommandBytes = 0;
 
     if(currentDevice)
     {
+        emit sgCurrentDeviceChanged(nullptr);
         currentDevice->deleteLater();
         currentDevice = nullptr;
     }
@@ -74,7 +74,8 @@ void Core::parseInputData(QByteArray ba)
     {
         if(currentDevice)
         {
-            delete(currentDevice);
+            emit sgCurrentDeviceChanged(nullptr);
+            delete currentDevice;
             currentDevice = nullptr;
         }
 
@@ -114,8 +115,6 @@ void Core::slCommandsRecieved(QList<QByteArray> recievedAnswer)
 
 void Core::slDeviceInstanciated()
 {
-    currentDevice->moveToThread(QGuiApplication::instance()->thread());
-
     connect(currentDevice, &AbstractDevice::sgWriteToInterface, this, &Core::sgWriteToInterface, Qt::QueuedConnection);
     connect(currentDevice, &AbstractDevice::sgCommandsRecieved, this, &Core::slCommandsRecieved, Qt::QueuedConnection);
     connect(this, &Core::sgReadFromInterface, currentDevice, &AbstractDevice::parseAnswers, Qt::QueuedConnection);
@@ -139,7 +138,14 @@ void Core::pushCommandToQueue(QByteArray command, bool finalize)
 {
     if(finalize) command.append("\r\n"); // \r
 
+    if(command.size() > MaxPendingCommandBytes - m_pendingCommandBytes)
+    {
+        qWarning() << "Core command queue limit exceeded";
+        emit sgExchangeError();
+        return;
+    }
     commandsPending.append(command);
+    m_pendingCommandBytes += command.size();
     calculateSendVolume();
 }
 
@@ -150,7 +156,14 @@ void Core::sendWithoutConfirmation(QByteArray data, qint64 dataSizeToSend, qint6
     if(dataSizeToRecieve > -1) symbolsToRecieve = dataSizeToRecieve;
 
     commandsSended.clear();
+    if(data.size() > MaxPendingCommandBytes - m_pendingCommandBytes)
+    {
+        qWarning() << "Core command queue limit exceeded";
+        emit sgExchangeError();
+        return;
+    }
     commandsPending.append(data);
+    m_pendingCommandBytes += data.size();
 }
 
 void Core::calculateSendVolume()
@@ -208,6 +221,7 @@ void Core::sendNextChunk()
     const qint64 remaining = m_activeCommand.size() - m_activeCommandOffset;
     if(remaining <= 0)
     {
+        m_pendingCommandBytes -= m_activeCommand.size();
         commandsSended.append(m_activeCommand);
         m_activeCommand.clear();
         m_activeCommandOffset = 0;
@@ -228,6 +242,7 @@ void Core::sendNextChunk()
         return;
     }
 
+    m_pendingCommandBytes -= m_activeCommand.size();
     commandsSended.append(m_activeCommand);
     m_activeCommand.clear();
     m_activeCommandOffset = 0;
@@ -275,7 +290,6 @@ void Core::recieveTimeout()
 
             commandsPending.clear();
             commandsSended.clear();
-            emit sgCurrentDeviceChanged(nullptr);
             emit sgExchangeError();
 
             disconnectFromDevice();

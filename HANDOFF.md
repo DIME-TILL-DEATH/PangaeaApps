@@ -3,14 +3,12 @@
 > Durable engineering rules are in [AGENTS.md](AGENTS.md). This file records only the current project phase and owner-confirmed status.
 
 **Updated:** 2026-12-23  
-**Working branch:** `refactor/audio-converter-migration`  
+**Working branch:** `refactoring/multithread`  
 **Current baseline:** see branch HEAD
 
 ## Current phase
 
-The previous migration task is closed. Detailed implementation history and intermediate debugging notes are intentionally not maintained here; Git history is the record of completed work.
-
-The next major activity is application refactoring. Deep testing is planned after the refactoring, with automated coverage maximized before relying on manual checks.
+The previous audio converter migration is closed. The active task is the threading, asynchronous transport, and Offline Mock isolation refactor. The implementation is in progress; source changes and verification evidence are recorded in the working branch and its reports.
 
 ## Testing direction
 
