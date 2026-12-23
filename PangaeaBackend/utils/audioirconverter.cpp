@@ -37,7 +37,7 @@ QByteArray makeWavHeader(quint32 pcmBytes)
     QDataStream stream(&header, QIODevice::WriteOnly);
     stream.setByteOrder(QDataStream::LittleEndian);
     stream.writeRawData("RIFF", 4);
-    stream << static_cast<quint32>(36U + pcmBytes);
+    stream << static_cast<quint32>(36U + pcmBytes + (pcmBytes & 1U));
     stream.writeRawData("WAVE", 4);
     stream.writeRawData("fmt ", 4);
     stream << quint32(16);
@@ -230,6 +230,15 @@ bool AudioIrConverter::convertWav(const QString &sourcePath,
     if (!decodingFinished || pcmBytes == 0) {
         output.cancelWriting();
         return fail(QStringLiteral("WAV decoder produced no audio data"));
+    }
+
+    if ((pcmBytes & 1U) != 0U) {
+        const char padding = '\\0';
+        if (output.write(&padding, 1) != 1) {
+            const QString message = QStringLiteral("Cannot pad output WAV: %1").arg(output.errorString());
+            output.cancelWriting();
+            return fail(message);
+        }
     }
 
     const QByteArray header = makeWavHeader(static_cast<quint32>(pcmBytes));

@@ -14,6 +14,13 @@ Task 2 — validate and stabilize the in-app Qt Multimedia converter migration. 
 
 No merge into dev is authorized. Prefer one coherent change set and a squash merge after review and owner validation.
 
+## WAV RIFF odd-length data padding — 2026-12-23
+
+- Fixed the converter to append the mandatory RIFF pad byte when the 24-bit PCM data chunk has an odd byte count, and include that byte in the RIFF container size without changing the data chunk size.
+- Updated converter tests to distinguish the declared PCM payload size from the optional RIFF pad byte.
+- This addresses the Android report where conversion produced 7,149 PCM bytes (an odd-sized data chunk), while the RIFF parser correctly rejected the missing pad byte and returned an empty format header.
+- Source and tests updated; CI/build verification pending.
+
 ## IR upload conversion diagnostics — 2026-12-23
 
 - Added application logs at IR selection/preparation, conversion start and completion, output-WAV validation, and handoff to the device upload method. Failures are logged with their error reason.

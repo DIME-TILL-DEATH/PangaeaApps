@@ -138,14 +138,15 @@ void TestAudioIrConverter::convertsStereoPcmToMono48kSigned24()
     QCOMPARE(readLe16(wav, 22), quint16(1));
     QCOMPARE(readLe32(wav, 24), quint32(48000));
     QCOMPARE(readLe16(wav, 34), quint16(24));
-    QCOMPARE(readLe32(wav, 40), static_cast<quint32>(wav.size() - 44));
-    QVERIFY((wav.size() - 44) % 3 == 0);
+    const quint32 dataBytes = readLe32(wav, 40);
+    QCOMPARE(wav.size(), 44 + static_cast<qsizetype>(dataBytes) + (dataBytes & 1U));
+    QVERIFY(dataBytes % 3 == 0);
 
-    const qsizetype outputFrames = (wav.size() - 44) / 3;
+    const qsizetype outputFrames = dataBytes / 3;
     QVERIFY(qAbs(outputFrames - 4800) <= 64);
 
     bool hasNonZeroSampleByte = false;
-    for (qsizetype i = 44; i < wav.size(); ++i) {
+    for (qsizetype i = 44; i < 44 + dataBytes; ++i) {
         if (wav.at(i) != 0) {
             hasNonZeroSampleByte = true;
             break;
@@ -343,7 +344,8 @@ void TestAudioIrConverter::convertsOnWorkerThread()
     const QByteArray wav = output.readAll();
     QCOMPARE(wav.left(4), QByteArray("RIFF"));
     QCOMPARE(readLe32(wav, 24), quint32(48000));
-    QCOMPARE(readLe32(wav, 40), static_cast<quint32>(wav.size() - 44));
+    const quint32 dataBytes = readLe32(wav, 40);
+    QCOMPARE(wav.size(), 44 + static_cast<qsizetype>(dataBytes) + (dataBytes & 1U));
 }
 
 QTEST_GUILESS_MAIN(TestAudioIrConverter)
