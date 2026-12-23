@@ -40,7 +40,7 @@ target_link_libraries(TestAbstractModule
     Qt6::Core
 
     PangaeaBackend
-    converter-lib
+
 )
 
 add_test(NAME TestAbstractModule COMMAND TestAbstractModule)

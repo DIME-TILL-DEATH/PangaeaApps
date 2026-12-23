@@ -1,200 +1,265 @@
-#include <QDebug>
-#include <QFileInfo>
-#include <QDir>
-#include <QStandardPaths>
-
-#include <cstring>
-#include <limits>
-
-#include <QSettings>
-
-#include "resampler.h"
 #include "irworker.h"
 
-IRWorker::IRWorker()
-{
+#include "audioirconverter.h"
 
+#include <QCoreApplication>
+#include <QDataStream>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QSaveFile>
+#include <QStandardPaths>
+#include <QUuid>
+
+#include <limits>
+#include <cstring>
+
+namespace
+{
+quint16 readLe16(const char *data)
+{
+    return static_cast<quint16>(static_cast<quint8>(data[0]))
+        | (static_cast<quint16>(static_cast<quint8>(data[1])) << 8);
 }
 
-QByteArray IRWorker::decode(QByteArray *data, quint8 lenSample, quint8 chanalCount)
+quint32 readLe32(const char *data)
 {
-    QByteArray ret;
-    if (data == nullptr || lenSample == 0 || chanalCount == 0) {
-        qWarning() << Q_FUNC_INFO << "Invalid sample buffer or format";
-        return ret;
-    }
-
-    const qsizetype lenWav = data->size();
-
-    for(qsizetype i = 0; i < lenWav; i += (lenSample * chanalCount))
-    {
-        ret.append(decodeSample(data->mid(i,lenSample), lenSample));
-    }
-    return ret;
+    return static_cast<quint32>(static_cast<quint8>(data[0]))
+        | (static_cast<quint32>(static_cast<quint8>(data[1])) << 8)
+        | (static_cast<quint32>(static_cast<quint8>(data[2])) << 16)
+        | (static_cast<quint32>(static_cast<quint8>(data[3])) << 24);
 }
 
-QByteArray IRWorker::decodeSample(QByteArray data, quint8 lenSample)
+bool findWavChunks(QFile &file, stWavHeader *header, quint64 *dataOffset, quint32 *dataSize)
 {
-    QByteArray ret;
-    if(data.length()<lenSample)
-    {
-        for(qsizetype i = 0; i < data.size(); ++i)
-        {
-            ret.append(data.at(i));
+    if (!file.seek(0))
+        return false;
+
+    const QByteArray riff = file.read(12);
+    if (riff.size() != 12 || riff.left(4) != "RIFF" || riff.mid(8, 4) != "WAVE")
+        return false;
+
+    const quint64 fileSize = static_cast<quint64>(file.size());
+    const quint64 riffEnd = static_cast<quint64>(readLe32(riff.constData() + 4)) + 8ULL;
+    if (riffEnd < 12 || riffEnd > fileSize)
+        return false;
+    if (header)
+        header->chunkSize = static_cast<quint32>(riffEnd - 8ULL);
+    quint64 position = 12;
+    bool haveFormat = false;
+    bool haveData = false;
+
+    while (position + 8 <= riffEnd) {
+        if (!file.seek(static_cast<qint64>(position)))
+            return false;
+        const QByteArray chunkHeader = file.read(8);
+        if (chunkHeader.size() != 8)
+            return false;
+
+        const QByteArray chunkId = chunkHeader.left(4);
+        const quint32 chunkSize = readLe32(chunkHeader.constData() + 4);
+        const quint64 payloadOffset = position + 8;
+        const quint64 payloadEnd = payloadOffset + chunkSize;
+        if (payloadEnd < payloadOffset || payloadEnd > riffEnd)
+            return false;
+
+        if (chunkId == "fmt ") {
+            if (chunkSize < 16)
+                return false;
+            const QByteArray fmt = file.read(16);
+            if (fmt.size() != 16)
+                return false;
+            if (header) {
+                std::memcpy(header->subchunk1Id, "fmt ", 4);
+                header->subchunk1Size = chunkSize;
+                header->audioFormat = readLe16(fmt.constData());
+                header->numChannels = readLe16(fmt.constData() + 2);
+                header->sampleRate = readLe32(fmt.constData() + 4);
+                header->byteRate = readLe32(fmt.constData() + 8);
+                header->blockAlign = readLe16(fmt.constData() + 12);
+                header->bitsPerSample = readLe16(fmt.constData() + 14);
+            }
+            haveFormat = true;
+        } else if (chunkId == "data") {
+            if (dataOffset)
+                *dataOffset = payloadOffset;
+            if (dataSize)
+                *dataSize = chunkSize;
+            if (header) {
+                std::memcpy(header->subchunk2Id, "data", 4);
+                header->subchunk2Size = chunkSize;
+            }
+            haveData = true;
         }
-        return ret;
+
+        const quint64 nextPosition = payloadEnd + (chunkSize & 1U);
+        if (nextPosition > riffEnd)
+            return false;
+        position = nextPosition;
     }
 
-    switch (lenSample)
-    {
-    case 1:
-        ret.append((char)0);
-        ret.append((char)0);
-        ret.append(data.at(0));
-        break;
-    case 2:
-        ret.append((char)0);
-        ret.append(data.at(0));
-        ret.append(data.at(1));
-        break;
-    case 3:
-        ret.append(data.at(0));
-        ret.append(data.at(1));
-        ret.append(data.at(2));
-        break;
-    case 4:
-        ret.append(data.at(1));
-        ret.append(data.at(2));
-        ret.append(data.at(3));
-        break;
-    }
-    return ret;
+    return haveFormat && haveData && position == riffEnd;
 }
 
-stWavHeader IRWorker::getFormatWav(QString filePath)
+QByteArray makeCanonicalHeader(quint32 pcmBytes)
 {
+    QByteArray result;
+    QDataStream stream(&result, QIODevice::WriteOnly);
+    stream.setByteOrder(QDataStream::LittleEndian);
+    stream.writeRawData("RIFF", 4);
+    stream << static_cast<quint32>(36U + pcmBytes);
+    stream.writeRawData("WAVEfmt ", 8);
+    stream << quint32(16) << quint16(1) << quint16(1) << quint32(48000);
+    stream << quint32(144000) << quint16(3) << quint16(24);
+    stream.writeRawData("data", 4);
+    stream << pcmBytes;
+    return stream.status() == QDataStream::Ok && result.size() == 44 ? result : QByteArray{};
+}
+} // namespace
+
+stWavHeader IRWorker::getFormatWav(const QString &filePath)
+{
+    stWavHeader header{};
+    std::memcpy(header.chunkId, "RIFF", 4);
+    std::memcpy(header.format, "WAVE", 4);
+
     QFile file(filePath);
-    if (!file.open(QIODevice::ReadOnly)) {
-        qWarning() << Q_FUNC_INFO << "Can't open file:" << filePath;
+    quint64 dataOffset = 0;
+    quint32 dataSize = 0;
+    if (!file.open(QIODevice::ReadOnly)
+        || !findWavChunks(file, &header, &dataOffset, &dataSize)) {
         return {};
     }
 
-    const QByteArray headerData = file.read(sizeof(stWavHeader));
-    if (headerData.size() != static_cast<qsizetype>(sizeof(stWavHeader))) {
-        qWarning() << Q_FUNC_INFO << "WAV header is truncated:" << filePath;
+    Q_UNUSED(dataOffset);
+    return header;
+}
+
+QString IRWorker::convertedIrDirectory()
+{
+    const QString appData = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
+    if (appData.isEmpty())
+        return {};
+    return QDir(appData).filePath(
+        QStringLiteral("convertedIR/%1").arg(QCoreApplication::applicationPid()));
+}
+
+QString IRWorker::copySourceToLocalFile(const QString &sourcePath,
+                                         const QString &originalFileName,
+                                         QString *errorMessage)
+{
+    const QString root = convertedIrDirectory();
+    if (root.isEmpty()) {
+        if (errorMessage)
+            *errorMessage = QStringLiteral("Application data directory is unavailable");
         return {};
     }
 
-    stWavHeader wavHeader{};
-    std::memcpy(&wavHeader, headerData.constData(), sizeof(wavHeader));
-    return wavHeader;
-}
-
-QString IRWorker::convertWav(const QString &srcPath)
-{
-    QFileInfo irFileInfo(srcPath);
-#ifdef Q_OS_ANDROID
-    QString outFolder = QStandardPaths::standardLocations(QStandardPaths::GenericDataLocation).at(0) +
-                        "/AMT/pangaea_mobile/convertedIR/";
-#elif defined(Q_OS_MACOS)
-    QString outFolder = QDir::homePath() + "/Documents" + "/AMT/Pangaea-desktop/convertedIR/";
-#else
-    QString outFolder = QStandardPaths::standardLocations(QStandardPaths::DocumentsLocation).at(0) +
-                        "/AMT/Pangaea-desktop/convertedIR/";
-#endif
-    QString tmpFilePath = outFolder+"tmp.wav";
-
-    if(!QDir(outFolder).exists())
-    {
-        QDir().mkpath(outFolder);
-    }
-    QString outpuFilePath = outFolder + irFileInfo.fileName();;
-
-    QFile tmpFile;
-    tmpFile.setFileName(srcPath);
-    tmpFile.copy(tmpFilePath);
-
-    Resampler().convertFile(tmpFilePath, outpuFilePath);
-
-    tmpFile.remove(tmpFilePath);
-
-    return outpuFilePath;
-}
-
-QByteArray IRWorker::intToBa(quint32 val)
-{
-    QByteArray baRet;
-    baRet.append((val&0xff));
-    baRet.append((val&0xff00)>>8);
-    baRet.append((val&0xff0000)>>16);
-    baRet.append((val&0xff000000)>>24);
-    return baRet;
-}
-
-const QByteArray &IRWorker::formFileData()
-{
-    QByteArray fileData;
-    fileData = m_decodedWavIr.left(32000);
-
-    m_fileData.clear();
-    m_fileData.append(QString("RIFF").toUtf8());                        //chunkId
-    m_fileData.append(QByteArray::fromRawData("\x00\x00\x00\x00", 4));  //chunkSize
-    m_fileData.append(QString("WAVE").toUtf8());                        //format
-    m_fileData.append(QString("fmt ").toUtf8());                        //subchunk1Id
-    m_fileData.append(QByteArray::fromRawData("\x10\x00\x00\x00", 4));  //subchunk1Size
-    m_fileData.append(QByteArray::fromRawData("\x01\x00", 2));          //audioFormat
-    m_fileData.append(QByteArray::fromRawData("\x01\x00", 2));          //numChannels
-    m_fileData.append(QByteArray::fromRawData("\x80\xBB\x00\x00", 4));  //sampleRate
-    m_fileData.append(QByteArray::fromRawData("\x80\x32\x02\x00", 4));  //byteRate
-    m_fileData.append(QByteArray::fromRawData("\x03\x00", 2));          //blockAlign
-    m_fileData.append(QByteArray::fromRawData("\x18\x00", 2));          //bitsPerSample
-    m_fileData.append(QString("data").toUtf8());                        //subchunk2Id
-    m_fileData.append(IRWorker::intToBa(static_cast<quint32>(fileData.size())));                      //subchunk2Size
-
-    m_fileData.append(fileData);
-    m_fileData.replace(4, 4, intToBa(static_cast<quint32>(m_fileData.size() - 8)));
-
-    return m_fileData;
-}
-
-void IRWorker::decodeWav(QString filePath)
-{
-    QFile file(filePath);
-    if (!file.open(QIODevice::ReadOnly)) {
-        qWarning() << Q_FUNC_INFO << "Can't open file:" << filePath;
-        return;
+    const QString jobDirectory = QDir(root).filePath(
+        QStringLiteral("picked/%1").arg(QUuid::createUuid().toString(QUuid::WithoutBraces)));
+    if (!QDir().mkpath(jobDirectory)) {
+        if (errorMessage)
+            *errorMessage = QStringLiteral("Cannot create a temporary source directory");
+        return {};
     }
 
-    QByteArray baWav = file.read(44 + 32000);
-    if (baWav.size() < static_cast<qsizetype>(sizeof(stWavHeader))) {
-        qWarning() << Q_FUNC_INFO << "WAV header is truncated:" << filePath;
-        return;
+    QString fileName = QFileInfo(originalFileName).fileName();
+    if (fileName.isEmpty())
+        fileName = QStringLiteral("selected.wav");
+
+    const QString destination = QDir(jobDirectory).filePath(fileName);
+    QFile sourceFile(sourcePath);
+    if (!sourceFile.copy(destination)) {
+        if (errorMessage)
+            *errorMessage = QStringLiteral("Cannot copy selected WAV to app storage: %1")
+                                .arg(sourceFile.errorString());
+        QDir(jobDirectory).removeRecursively();
+        return {};
     }
 
-    stWavHeader wavHeader{};
-    std::memcpy(&wavHeader, baWav.constData(), sizeof(wavHeader));
-
-    const quint16 bitPerSample = wavHeader.bitsPerSample;
-    const quint16 channelCount = wavHeader.numChannels;
-    const quint16 sampleBytesValue = bitPerSample / 8;
-    const qsizetype dataMarkerPos = baWav.indexOf("data");
-    if (dataMarkerPos < 0 || dataMarkerPos + 8 > baWav.size()
-        || channelCount == 0 || channelCount > std::numeric_limits<quint8>::max()
-        || bitPerSample % 8 != 0 || sampleBytesValue == 0 || sampleBytesValue > 4) {
-        qWarning() << Q_FUNC_INFO << "Invalid or unsupported WAV data format:" << filePath;
-        return;
+    const QFileInfo copiedFile(destination);
+    if (!copiedFile.isFile() || copiedFile.size() <= 0) {
+        if (errorMessage)
+            *errorMessage = QStringLiteral("Copied source WAV is empty or unavailable");
+        QDir(jobDirectory).removeRecursively();
+        return {};
     }
 
-    const quint8 numChannels = static_cast<quint8>(channelCount);
-    const quint8 sampleBytes = static_cast<quint8>(sampleBytesValue);
+    if (errorMessage)
+        errorMessage->clear();
+    return destination;
+}
 
-    baWav.remove(0, dataMarkerPos + 8);
+QString IRWorker::convertWav(const QString &sourcePath, QString *errorMessage)
+{
+    const QString root = convertedIrDirectory();
+    if (root.isEmpty()) {
+        if (errorMessage)
+            *errorMessage = QStringLiteral("Application data directory is unavailable");
+        return {};
+    }
 
-    qDebug() << "numChannels" << numChannels;
-    qDebug() << "bitPerSample" << bitPerSample;
+    const QString jobDirectory = QDir(root).filePath(QUuid::createUuid().toString(QUuid::WithoutBraces));
+    if (!QDir().mkpath(jobDirectory)) {
+        if (errorMessage)
+            *errorMessage = QStringLiteral("Cannot create a temporary conversion directory");
+        return {};
+    }
 
+    const QString destination = QDir(jobDirectory).filePath(QFileInfo(sourcePath).fileName());
+    if (!AudioIrConverter::convertWav(sourcePath, destination, errorMessage)) {
+        QDir(jobDirectory).removeRecursively();
+        return {};
+    }
+    return destination;
+}
+
+bool IRWorker::decodeWav(const QString &filePath, QString *errorMessage)
+{
     m_decodedWavIr.clear();
-    m_decodedWavIr.append(IRWorker::decode(&baWav, sampleBytes, numChannels));
+    QFile file(filePath);
+    quint64 dataOffset = 0;
+    quint32 dataSize = 0;
+    stWavHeader header{};
+    if (!file.open(QIODevice::ReadOnly)
+        || !findWavChunks(file, &header, &dataOffset, &dataSize)) {
+        if (errorMessage)
+            *errorMessage = QStringLiteral("Invalid or truncated RIFF/WAVE file");
+        return false;
+    }
+
+    if (header.audioFormat != 1 || header.numChannels != 1
+        || header.sampleRate != 48000 || header.bitsPerSample != 24
+        || header.blockAlign != 3 || dataSize == 0 || dataSize % 3 != 0) {
+        if (errorMessage)
+            *errorMessage = QStringLiteral("IR WAV must be mono, 48 kHz, signed 24-bit PCM");
+        return false;
+    }
+
+    if (static_cast<quint64>(dataSize)
+        > static_cast<quint64>(std::numeric_limits<qsizetype>::max())) {
+        if (errorMessage)
+            *errorMessage = QStringLiteral("WAV sample data is too large for this platform");
+        return false;
+    }
+
+    if (!file.seek(static_cast<qint64>(dataOffset))) {
+        if (errorMessage)
+            *errorMessage = QStringLiteral("Cannot seek to WAV sample data");
+        return false;
+    }
+
+    m_decodedWavIr = file.read(dataSize);
+    if (m_decodedWavIr.size() != static_cast<qsizetype>(dataSize)) {
+        m_decodedWavIr.clear();
+        if (errorMessage)
+            *errorMessage = QStringLiteral("WAV sample data is truncated");
+        return false;
+    }
+
+    if (errorMessage)
+        errorMessage->clear();
+    return true;
 }
 
 const QByteArray &IRWorker::decodedWavIr() const
@@ -202,33 +267,72 @@ const QByteArray &IRWorker::decodedWavIr() const
     return m_decodedWavIr;
 }
 
+const QByteArray &IRWorker::formFileData()
+{
+    m_fileData.clear();
+    if (m_decodedWavIr.isEmpty()
+        || static_cast<quint64>(m_decodedWavIr.size())
+            > (std::numeric_limits<quint32>::max() - 36ULL)) {
+        return m_fileData;
+    }
+
+    const QByteArray header = makeCanonicalHeader(static_cast<quint32>(m_decodedWavIr.size()));
+    if (header.size() != 44)
+        return m_fileData;
+    m_fileData = header;
+    m_fileData.append(m_decodedWavIr);
+    return m_fileData;
+}
+
+QByteArray IRWorker::trimWav(const QByteArray &wavData, quint64 maxFileSize)
+{
+    if (wavData.size() < 44 || wavData.left(4) != "RIFF" || wavData.mid(8, 4) != "WAVE"
+        || wavData.mid(36, 4) != "data" || maxFileSize <= 44) {
+        return {};
+    }
+
+    quint64 payloadBytes = qMin<quint64>(static_cast<quint64>(wavData.size() - 44),
+                                         maxFileSize - 44);
+    payloadBytes -= payloadBytes % 3;
+    if (payloadBytes == 0)
+        return {};
+
+    QByteArray result = wavData.left(static_cast<qsizetype>(44 + payloadBytes));
+    const quint32 dataSize = static_cast<quint32>(payloadBytes);
+    const quint32 riffSize = dataSize + 36U;
+    for (int i = 0; i < 4; ++i) {
+        result[4 + i] = static_cast<char>((riffSize >> (8 * i)) & 0xffU);
+        result[40 + i] = static_cast<char>((dataSize >> (8 * i)) & 0xffU);
+    }
+    return result;
+}
+
+QByteArray IRWorker::intToBa(quint32 value)
+{
+    QByteArray result;
+    result.append(static_cast<char>(value & 0xffU));
+    result.append(static_cast<char>((value >> 8) & 0xffU));
+    result.append(static_cast<char>((value >> 16) & 0xffU));
+    result.append(static_cast<char>((value >> 24) & 0xffU));
+    return result;
+}
+
 QByteArray IRWorker::flatIr()
 {
-    QByteArray baflatIr;
-    baflatIr.append(0xFF); //QString("ffff7f").toUtf8());
-    baflatIr.append(0xFF);
-    baflatIr.append(0x7F);
-    baflatIr.append(256, 0x00);//983*3*2, 0x00);
+    QByteArray pcm;
+    pcm.append(static_cast<char>(0xff));
+    pcm.append(static_cast<char>(0xff));
+    pcm.append(static_cast<char>(0x7f));
+    pcm.append(QByteArray(256, '\0'));
+    QByteArray wav = makeCanonicalHeader(static_cast<quint32>(pcm.size()));
+    wav.append(pcm);
+    return wav;
+}
 
-    QByteArray fileData;
-
-    fileData.clear();
-    fileData.append(QString("RIFF").toUtf8());                        //chunkId
-    fileData.append(QByteArray::fromRawData("\x00\x00\x00\x00", 4));  //chunkSize
-    fileData.append(QString("WAVE").toUtf8());                        //format
-    fileData.append(QString("fmt ").toUtf8());                        //subchunk1Id
-    fileData.append(QByteArray::fromRawData("\x10\x00\x00\x00", 4));  //subchunk1Size
-    fileData.append(QByteArray::fromRawData("\x01\x00", 2));          //audioFormat
-    fileData.append(QByteArray::fromRawData("\x01\x00", 2));          //numChannels
-    fileData.append(QByteArray::fromRawData("\x80\xBB\x00\x00", 4));  //sampleRate
-    fileData.append(QByteArray::fromRawData("\x80\x32\x02\x00", 4));  //byteRate
-    fileData.append(QByteArray::fromRawData("\x03\x00", 2));          //blockAlign
-    fileData.append(QByteArray::fromRawData("\x18\x00", 2));          //bitsPerSample
-    fileData.append(QString("data").toUtf8());                        //subchunk2Id
-    fileData.append(IRWorker::intToBa(static_cast<quint32>(fileData.size())));                      //subchunk2Size
-
-    fileData.append(baflatIr);
-    fileData.replace(4, 4, intToBa(static_cast<quint32>(fileData.size() - 8)));
-
-    return fileData;
+void IRWorker::saveToFile(const QByteArray &fileData)
+{
+    QSaveFile file(QDir(QStandardPaths::writableLocation(
+        QStandardPaths::DocumentsLocation)).filePath(QStringLiteral("Pangaea-IR.wav")));
+    if (file.open(QIODevice::WriteOnly) && file.write(fileData) == fileData.size())
+        file.commit();
 }

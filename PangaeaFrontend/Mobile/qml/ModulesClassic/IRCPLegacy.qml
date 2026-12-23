@@ -113,6 +113,13 @@ BaseModule{
     }
 
 
+    CustomMessageDialog{
+        id: _msgIrConversionError
+        closeOnDisconnect: true
+        headerText: qsTr("IR conversion failed")
+        buttons: Dialog.Ok
+    }
+
     Connections
     {
         target: UiCore.currentDevice
@@ -143,6 +150,12 @@ BaseModule{
     Connections
     {
         target: UiCore
+
+        function onSgIrConversionFailed(message)
+        {
+            _msgIrConversionError.text = message;
+            _msgIrConversionError.open();
+        }
 
         function onSgUiMessage(type, message, messageParams)
         {

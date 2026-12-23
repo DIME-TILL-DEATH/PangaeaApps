@@ -40,7 +40,7 @@ target_link_libraries(TestDeviceParameter PRIVATE
      Qt6::Core
 
      PangaeaBackend
-     converter-lib
+
 )
 
 add_test(NAME TestDeviceParameter COMMAND TestDeviceParameter)

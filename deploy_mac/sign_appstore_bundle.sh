@@ -4,18 +4,16 @@ set -euo pipefail
 APP_PATH="${1:-}"
 IDENTITY="${2:-}"
 APP_ENTITLEMENTS="${3:-}"
-HELPER_ENTITLEMENTS="${4:-}"
 
-if [[ -z "$APP_PATH" || -z "$IDENTITY" || -z "$APP_ENTITLEMENTS" || -z "$HELPER_ENTITLEMENTS" ]]; then
-    echo "Usage: $0 <App.app> <Apple-Distribution-identity> <app-entitlements.plist> <helper-entitlements.plist>" >&2
+if [[ -z "$APP_PATH" || -z "$IDENTITY" || -z "$APP_ENTITLEMENTS" ]]; then
+    echo "Usage: $0 <App.app> <Apple-Distribution-identity> <app-entitlements.plist>" >&2
     exit 2
 fi
 
 CONTENTS="$APP_PATH/Contents"
 INFO_PLIST="$CONTENTS/Info.plist"
-HELPER="$CONTENTS/MacOS/IrConverter"
-if [[ ! -d "$APP_PATH" || ! -f "$INFO_PLIST" || ! -f "$HELPER" || ! -f "$APP_ENTITLEMENTS" || ! -f "$HELPER_ENTITLEMENTS" ]]; then
-    echo "FAIL: app bundle, helper, Info.plist, or entitlements file is missing" >&2
+if [[ ! -d "$APP_PATH" || ! -f "$INFO_PLIST" || ! -f "$APP_ENTITLEMENTS" ]]; then
+    echo "FAIL: app bundle, Info.plist, or app entitlements file is missing" >&2
     exit 1
 fi
 
@@ -58,18 +56,14 @@ is_inside_code_bundle() {
 # Sign loose Mach-O code (for example Qt plugins and helper tools) that is
 # not already covered by signing one of the nested code bundles.
 while IFS= read -r -d '' code_file; do
-    [[ "$code_file" == "$HELPER" || "$code_file" == "$MAIN_BINARY" ]] && continue
+    [[ "$code_file" == "$MAIN_BINARY" ]] && continue
     is_inside_code_bundle "$code_file" && continue
     if file -b "$code_file" | grep -q 'Mach-O'; then
         codesign --force --sign "$IDENTITY" "$code_file"
     fi
 done < <(find "$CONTENTS" -type f -print0)
 
-# The helper is a child process and deliberately has different entitlements
-# from the main app. Sign it explicitly, then sign the outer app last.
-codesign --force --sign "$IDENTITY" \
-    --identifier "com.amtelectronics.irconverter" \
-    --entitlements "$HELPER_ENTITLEMENTS" "$HELPER"
+# Sign the outer app last with its App Sandbox entitlements.
 codesign --force --sign "$IDENTITY" \
     --entitlements "$APP_ENTITLEMENTS" "$APP_PATH"
 

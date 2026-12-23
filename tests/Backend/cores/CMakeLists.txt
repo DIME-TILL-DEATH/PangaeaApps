@@ -43,7 +43,6 @@ target_link_libraries(TestInterfaceManager PRIVATE
     Qt6::SerialPort
 
     PangaeaBackend
-    converter-lib
 )
 
 add_test(NAME TestInterfaceManager COMMAND TestInterfaceManager)

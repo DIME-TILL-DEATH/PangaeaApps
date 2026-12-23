@@ -8,7 +8,7 @@ set(MOBILE_VERSION_MAJOR 1)
 set(MOBILE_VERSION_MINOR 2)
 set(MOBILE_VERSION_BUILD 15)
 
-find_package(Qt6 REQUIRED COMPONENTS Core)
+find_package(Qt6 REQUIRED COMPONENTS Core Multimedia)
 
 if(ANDROID)
     project(Pangaea-mobile VERSION ${MOBILE_VERSION_MAJOR}.${MOBILE_VERSION_MINOR}.${MOBILE_VERSION_BUILD} LANGUAGES CXX)
@@ -116,6 +116,16 @@ qt_add_executable(${PROJECT_NAME} WIN32 MACOSX_BUNDLE
     ${RCC_FILES}
 )
 
+if(IOS)
+    if(NOT COMMAND qt_add_ios_ffmpeg_libraries)
+        message(FATAL_ERROR
+            "The selected Qt iOS Multimedia package does not provide "
+            "qt_add_ios_ffmpeg_libraries(); install a Qt for iOS package with FFmpeg support.")
+    endif()
+    qt_add_ios_ffmpeg_libraries(${PROJECT_NAME})
+
+endif()
+
 target_include_directories(${PROJECT_NAME} PUBLIC
     ../PangaeaBackend/
     ../PangaeaBackend/cores
@@ -126,13 +136,14 @@ target_include_directories(${PROJECT_NAME} PUBLIC
     ../PangaeaBackend/models/
     ../PangaeaBackend/uihelpers/
 
-    ../WavConverterLib/
 )
 
 find_package(Qt6 REQUIRED COMPONENTS Qml Gui Network Positioning
     Quick LinguistTools Svg Concurrent)
 target_link_libraries(${PROJECT_NAME} PUBLIC
     Qt6::Core
+    Qt6::Concurrent
+    Qt6::Multimedia
     Qt6::Gui
     Qt6::Quick
     Qt6::Svg
@@ -140,7 +151,6 @@ target_link_libraries(${PROJECT_NAME} PUBLIC
 
     PangaeaBackend
     PangaeaBackendplugin
-    converter-lib
 
     qml_elementsplugin
     qml_styleplugin
@@ -168,6 +178,7 @@ qt_add_qml_module(${PROJECT_NAME}
 
     SOURCES
         uicore.cpp uicore.h
+        irbatchconverter.cpp irbatchconverter.h
         uisettings.cpp uisettings.h
         uiinterfacemanager.cpp uiinterfacemanager.h
 
@@ -330,12 +341,6 @@ else()
                 RUNTIME_OUTPUT_DIRECTORY_RELEASE "${PANGAEA_WINDOWS_RELEASE_DIR}"
                 PDB_OUTPUT_DIRECTORY_RELEASE "${PANGAEA_WINDOWS_RELEASE_DIR}"
             )
-            if(TARGET IrConverter)
-                add_dependencies(${PROJECT_NAME} IrConverter)
-            else()
-                message(FATAL_ERROR "The Windows Release package requires the IrConverter target.")
-            endif()
-
             set(PANGAEA_INNO_SETUP_ICON "${DEPLOY_PATH}/resources/pangaea_amt.ico")
             set(PANGAEA_INNO_WIZARD_IMAGE "${DEPLOY_PATH}/resources/logo.bmp")
             configure_file(
@@ -391,10 +396,6 @@ else()
             VERBATIM
         )
         if(PANGAEA_ENABLE_RELEASE_PACKAGING AND CMAKE_BUILD_TYPE STREQUAL "Release")
-            if(NOT TARGET irconverter)
-                message(FATAL_ERROR "The macOS Release package requires the IrConverter target.")
-            endif()
-            add_dependencies(${PROJECT_NAME} irconverter)
             set(MAC_DEPLOY_DIR "${PROJECT_SOURCE_DIR}/../deploy_mac")
             set(MAC_STAGING "${CMAKE_BINARY_DIR}/mac_staging")
             set(RELEASE_APP_PATH "$<TARGET_BUNDLE_DIR:${PROJECT_NAME}>")
@@ -406,24 +407,15 @@ else()
             set(STANDALONE_UNSIGNED_PKG "${STANDALONE_ROOT}/Pangaea-desktop-unsigned.pkg")
             set(STANDALONE_PKG "${STANDALONE_ROOT}/Pangaea-desktop.pkg")
 
-            set(BUNDLED_CONVERTER "${RELEASE_APP_PATH}/Contents/MacOS/IrConverter")
             add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
                 COMMAND "${CMAKE_COMMAND}" -E copy_directory "${PROJECT_SOURCE_DIR}/docs"
                     "${RELEASE_APP_PATH}/Contents/Resources/docs"
-                # Remove the legacy nested app left by builds made before IrConverter
-                # became a plain executable. copy() alone cannot replace a directory.
-                COMMAND "${CMAKE_COMMAND}" -E rm -rf
-                    "${RELEASE_APP_PATH}/Contents/MacOS/IrConverter.app"
-                COMMAND "${CMAKE_COMMAND}" -E copy "$<TARGET_FILE:irconverter>" "${BUNDLED_CONVERTER}"
                 COMMAND "${MACDEPLOYQT_EXECUTABLE}" "${RELEASE_APP_PATH}"
                     "-qmldir=${PROJECT_SOURCE_DIR}/Desktop/qml"
-                    "-qmldir=${PROJECT_SOURCE_DIR}/../WavConverterShell"
-                    "-executable=${BUNDLED_CONVERTER}"
-                    "-libpath=${CMAKE_BINARY_DIR}/WavConverterLib/"
                     "-appstore-compliant"
                 COMMAND "${CMAKE_COMMAND}" -E rm -rf "${MAC_STAGING}"
                 COMMAND "${CMAKE_COMMAND}" -E make_directory "${MAS_DIR}" "${STANDALONE_ROOT}/Payload"
-                VERBATIM COMMENT "Deploying shared Qt dependencies and assembling Pangaea with the IrConverter executable"
+                VERBATIM COMMENT "Deploying shared Qt dependencies and assembling Pangaea"
             )
             add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
                 COMMAND bash "${MAC_DEPLOY_DIR}/verify_bundle_version.sh"
@@ -446,7 +438,6 @@ else()
                 COMMAND bash "${MAC_DEPLOY_DIR}/sign_appstore_bundle.sh" "${MAS_APP}"
                     "${PANGAEA_APPSTORE_APPLICATION_IDENTITY}"
                     "${MAC_DEPLOY_DIR}/entitlements.xml"
-                    "${MAC_DEPLOY_DIR}/entitlements_converter.xml"
                 COMMAND codesign --verify --deep --strict "${MAS_APP}"
                 COMMAND bash "${MAC_DEPLOY_DIR}/check_signing.sh" "${MAS_APP}" appstore
                 COMMAND productbuild --sign "${PANGAEA_APPSTORE_INSTALLER_IDENTITY}" --component "${MAS_APP}" /Applications "${MAS_PKG}"
@@ -465,12 +456,6 @@ else()
                 COMMAND bash "${MAC_DEPLOY_DIR}/verify_bundle_version.sh"
                     "${STANDALONE_APP}" "${MY_PRODUCT_NUMBER}.${MY_BUILD_NUMBER}" "${PROJECT_VERSION}"
                 COMMAND codesign --force --deep --sign "${PANGAEA_DEVELOPER_ID_APPLICATION_IDENTITY}"
-                    --options runtime --timestamp "${STANDALONE_APP}"
-                COMMAND codesign --force --sign "${PANGAEA_DEVELOPER_ID_APPLICATION_IDENTITY}"
-                    --identifier "com.amtelectronics.irconverter"
-                    --options runtime --timestamp "${STANDALONE_APP}/Contents/MacOS/IrConverter"
-                # Preserve the helper's separately applied signature and entitlements.
-                COMMAND codesign --force --sign "${PANGAEA_DEVELOPER_ID_APPLICATION_IDENTITY}"
                     --options runtime --timestamp "${STANDALONE_APP}"
                 COMMAND codesign --verify --deep --strict "${STANDALONE_APP}"
                 COMMAND bash "${MAC_DEPLOY_DIR}/check_signing.sh" "${STANDALONE_APP}" standalone
@@ -513,11 +498,6 @@ else()
                     "Unsupported Linux package architecture '${CMAKE_SYSTEM_PROCESSOR}'. "
                     "The current deployment supports x86_64 and ARM64 only.")
             endif()
-            if(NOT TARGET IrConverter)
-                message(FATAL_ERROR "The Linux Release package requires the IrConverter target.")
-            endif()
-            add_dependencies(${PROJECT_NAME} IrConverter)
-
             set(PANGAEA_LINUX_STAGING_ROOT "${CMAKE_BINARY_DIR}/linux-deploy")
             set(PANGAEA_LINUX_APP_ROOT "${PANGAEA_LINUX_STAGING_ROOT}/app")
             set(PANGAEA_LINUX_DEB_ROOT "${PANGAEA_LINUX_STAGING_ROOT}/debian/Pangaea-desktop")
@@ -546,18 +526,9 @@ else()
                 COMMAND "${CMAKE_COMMAND}" -E copy
                     "$<TARGET_FILE:${PROJECT_NAME}>"
                     "${PANGAEA_LINUX_APP_ROOT}/bin/Pangaea-desktop"
-                COMMAND "${CMAKE_COMMAND}" -E copy
-                    "$<TARGET_FILE:IrConverter>"
-                    "${PANGAEA_LINUX_APP_ROOT}/bin/IrConverter"
-                COMMAND "${CMAKE_COMMAND}" -E copy
-                    "$<TARGET_FILE:converter-lib>"
-                    "${PANGAEA_LINUX_APP_ROOT}/lib/"
                 COMMAND "${CMAKE_COMMAND}" -E copy_directory
                     "${PROJECT_SOURCE_DIR}/docs"
                     "${PANGAEA_LINUX_APP_ROOT}/docs"
-                COMMAND "${CMAKE_COMMAND}" -E copy_directory
-                    "${PROJECT_SOURCE_DIR}/../sox_lib/lib.linux"
-                    "${PANGAEA_LINUX_APP_ROOT}/lib"
                 COMMAND "${CMAKE_COMMAND}" -E copy_if_different
                     "${PROJECT_SOURCE_DIR}/../deploy_linux/libxcb-cursor.so.0"
                     "${PANGAEA_LINUX_APP_ROOT}/lib/libxcb-cursor.so.0"
@@ -569,14 +540,6 @@ else()
                     -qmake "${QMAKE_EXECUTABLE}"
                     # CQtDeployer generates <target>.sh by default. -runScript is for
                     # supplying a custom script file, not renaming the generated launcher.
-                COMMAND "${CQTDEPLOYER_EXECUTABLE}"
-                    -bin "${PANGAEA_LINUX_APP_ROOT}/bin/IrConverter"
-                    -targetDir "${PANGAEA_LINUX_APP_ROOT}"
-                    -libDir "${PANGAEA_LINUX_APP_ROOT}/lib"
-                    -qmlDir "${PROJECT_SOURCE_DIR}/../WavConverterShell"
-                    -qmake "${QMAKE_EXECUTABLE}"
-                    -disableRunScript IrConverter
-                    -disableShortCut IrConverter
                 COMMAND "${TAR_EXECUTABLE}" -czf "${PANGAEA_LINUX_TARBALL}"
                     -C "${PANGAEA_LINUX_STAGING_ROOT}" app
                 COMMAND "${CMAKE_COMMAND}" -E copy_directory

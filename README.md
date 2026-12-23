@@ -1,44 +1,31 @@
 # PangaeaApps
 
-PangaeaApps is a Qt/C++ and QML application suite for AMT Pangaea device families. The repository contains the desktop and mobile frontends, the device/backend layer, and the WAV/IR converter components.
+PangaeaApps is a Qt 6 / C++17 and QML application suite for AMT Pangaea device families. It contains desktop and mobile frontends, device-domain logic, communication interfaces, and Offline/Mock Device implementations.
 
-The product targets macOS, Windows, Linux, Android, and iOS. The current desktop application version is **1.1.2612**; mobile versioning is independent. Android and iOS are distributed through their respective stores. This repository is entering an active refactoring cycle; the documentation records confirmed constraints and current source structure, not a promise that the current architecture is permanent.
+The product targets macOS, Windows, Linux, Android, and iOS. Android and iOS are distributed through their respective stores. The repository is entering an active refactoring phase; current source code and confirmed owner constraints are authoritative.
 
-## Project structure
+## Source layout
 
-- `PangaeaBackend/` — device/domain logic, transport interfaces, models, modules, mock devices, and backend threading.
+- `PangaeaBackend/` — device/domain logic, protocol handling, transport interfaces, models, modules, utilities, mock devices, and backend threading.
 - `PangaeaFrontend/` — Qt Quick/QML application, desktop and mobile presentation, UI-facing C++ facades, translations, manuals, and firmware resources.
-- `WavConverterLib/` — converter library.
-- `WavConverterShell/` — desktop converter shell (not added for Android/iOS by the root CMake configuration).
-- `tests/Backend/` — backend Qt Test sources; currently not enabled by the root build.
+- `tests/Backend/` — backend Qt Test sources.
 - `deploy_*/` — platform packaging inputs and deployment assets.
-- `deploy_windows/resources/` — tracked Windows installer resources, including the x64 VC++ redistributable and installer artwork.
-- `deploy_windows/bin/` — generated Windows installer output (ignored by Git).
-- The Windows application Release staging directory is `<build-dir>/bin/release` and can be safely removed between builds.
 
-## Supported product targets and Qt baseline
+## Product and toolchain constraints
 
-- **macOS:** macOS 11 is currently required. Qt 6.7.3 compatibility is preferred when achievable with small, localized code differences.
-- **Windows and Linux:** desktop product targets, aligned with EgoApp's desktop scope. Minimum OS/distribution baselines remain to be confirmed.
-- **Android:** Google Play distribution; ARM ABIs only, with x86 devices out of scope.
-- **iOS:** App Store distribution.
-- **Qt:** 6.12.1 is the current baseline except for the macOS compatibility target above. Mobile Qt versions may be raised to meet store requirements.
+- **macOS:** macOS 11 is the current minimum; prefer Qt 6.7.3 compatibility where feasible with small, localized changes.
+- **Windows and Linux:** desktop product targets; minimum supported end-user OS/distribution baselines remain to be confirmed.
+- **Android:** minimum SDK 28; Google Play Release packages target `armeabi-v7a` and `arm64-v8a`. Debug uses the selected Qt Android Kit ABI.
+- **iOS:** the deployment target is supplied by the selected Qt iOS toolchain.
+- **Qt:** 6.12.1 is the current baseline except for the macOS compatibility target above.
 
-The product aims to run on older devices where reasonable, without excessive complexity or compromises to maintainability. See [Platform support](docs/PLATFORM_SUPPORT.md) for details and validation status. Clean-checkout build and packaging instructions are available for [Windows](docs/WINDOWS_BUILD.md), [Linux](docs/LINUX_BUILD.md), [Android](docs/ANDROID_BUILD.md), and [iOS](docs/IOS_BUILD.md).
+These are product policies and source-level constraints, not claims that every target has passed a current build or runtime acceptance.
 
-## Build baseline visible in source
+## Engineering guidance
 
-- CMake minimum: 3.21.1 at the repository root.
-- C++ standard: C++17.
-- Qt: Qt 6 with CMake/QML module integration.
-- Android: target SDK 36, minimum SDK 28 are set in `PangaeaFrontend/CMakeLists.txt`.
-- macOS: deployment target 11.0 and universal `arm64;x86_64` are set before compiler initialization; Qt 6.7.3 is pinned for macOS. See [macOS build and release](docs/macOS_BUILD.md) for clean build commands and Release packaging.
+Start with [AGENTS.md](AGENTS.md), then [docs/AI_CONTEXT.md](docs/AI_CONTEXT.md). The [documentation index](docs/README.md) links to the concise architecture, platform, and open-question notes.
 
-These are source-level build settings, not evidence that every platform configuration has been built or validated.
-
-## Agent documentation
-
-Start with [AGENTS.md](AGENTS.md), then [docs/AI_CONTEXT.md](docs/AI_CONTEXT.md). See the [documentation index](docs/README.md) for architecture, platform notes, and remaining open questions.
+Automated tests are the primary verification method. During refactoring, add focused tests with code changes; after refactoring, maximize automated coverage, including integration through faithful Mock devices. Manual checks should focus on visual correspondence and real hardware behavior that mocks cannot cover.
 
 ## License
 

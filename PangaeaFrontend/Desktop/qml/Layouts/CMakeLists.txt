@@ -15,6 +15,7 @@ qt_add_qml_module(qml_layouts
         DialogTextInput.qml
         EqWindow.qml
         MainMenu.qml
+        IrConverterWindow.qml
         MBusy.qml
         MapList.qml
         MapTable.qml
