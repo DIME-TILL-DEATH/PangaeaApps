@@ -233,7 +233,7 @@ bool AudioIrConverter::convertWav(const QString &sourcePath,
     }
 
     if ((pcmBytes & 1U) != 0U) {
-        const char padding = '\\0';
+        const char padding = '\0';
         if (output.write(&padding, 1) != 1) {
             const QString message = QStringLiteral("Cannot pad output WAV: %1").arg(output.errorString());
             output.cancelWriting();
