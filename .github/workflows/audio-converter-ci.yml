@@ -65,7 +65,8 @@ jobs:
         with:
           version: ${{ matrix.qt-version }}
           arch: ${{ matrix.qt-arch }}
-          modules: qtmultimedia qtconnectivity qtserialport qtpositioning qtsvg
+          # QtSvg is part of the base Qt desktop installation, not an aqt addon module.
+          modules: qtmultimedia qtconnectivity qtserialport qtpositioning
           aqtsource: ${{ matrix.aqt-source }}
           install-deps: ${{ matrix.install-deps }}
           cache: true

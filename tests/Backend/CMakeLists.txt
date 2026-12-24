@@ -6,9 +6,8 @@ set(PANGAEA_BACKEND_DIR "${CMAKE_SOURCE_DIR}/PangaeaBackend/")
 
 enable_testing()
 
-# Register every maintained backend test suite with CTest.
+# Register the active backend test suites.
 add_subdirectory(cores)
-add_subdirectory(device)
 add_subdirectory(modules)
 add_subdirectory(models)
 add_subdirectory(utils)

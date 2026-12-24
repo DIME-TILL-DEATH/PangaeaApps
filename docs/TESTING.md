@@ -15,21 +15,20 @@ The workflow matrix is Ubuntu 22.04 with Qt 6.12.1, macOS 15 Intel with Qt 6.7.3
 
 CI configures the root project with `BUILD_BACKEND_TESTS=ON` and `PANGAEA_BUILD_AUDIO_CONVERTER_TESTS=ON`, builds the application and test targets, then runs `ctest --output-on-failure --verbose`.
 
-The backend CTest registration includes these maintained suites:
+The active CTest suites are:
 
 | Area | CTest targets |
 |---|---|
 | Core and interfaces | `TestInterfaceManager`, `TestCore`, `TestOfflineInterface` |
-| Device | `TestDeviceParameter` |
 | Modules | `TestAbstractModule` |
 | Models | `TestPresetListModel`, `TestDevicesListModel`, `TestModulesListModel`, `TestFileBrowserModel` |
 | Utilities | `TestParser`, `TestLogger` |
 | Audio conversion | `TestAudioIrConverter` |
+
+The obsolete `tests/Backend/device` suite has been removed. Its active DeviceParameter test contained vacuous assertions (for example, checking that a boolean is either true or false), while the other legacy device test sources were disabled or relied on placeholder assertions. They did not provide meaningful regression coverage and are not represented as executed tests.
 
 The workflow uploads configure, build, and test logs for each platform. A successful configure or build is not a test pass; the CTest result is the test evidence.
 
 ## Platform scope and limitations
 
 This workflow currently validates desktop CI environments (Linux, macOS, Windows). Android and iOS backend test execution remain subject to the platform-matrix investigation tracked by Q-06 in `OPEN_QUESTIONS.md`. Mock-device tests do not validate physical transport, firmware, or hardware behavior.
-
-Some legacy test source files in `tests/Backend/device` remain commented out in that directory's CMake configuration; they are not registered with CTest and are therefore not represented as executed by this workflow.
