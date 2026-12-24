@@ -8,7 +8,7 @@ private slots:
     void startsEmpty()
     {
         PresetListModel model;
-        QCOMPARE(model.rowCount(), 0);
+        QCOMPARE(model.rowCount(QModelIndex()), 0);
     }
     void exposesPresetRoles()
     {
@@ -22,7 +22,7 @@ private slots:
         PresetListModel model;
         QList<PresetAbstract *> presets;
         model.refreshModel(&presets);
-        QCOMPARE(model.rowCount(), 0);
+        QCOMPARE(model.rowCount(QModelIndex()), 0);
     }
     void rejectsInvalidIndexes()
     {

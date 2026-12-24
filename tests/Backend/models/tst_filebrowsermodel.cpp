@@ -8,7 +8,7 @@ private slots:
     void exposesInitialEntries()
     {
         FileBrowserModel model;
-        QCOMPARE(model.rowCount(), 3);
+        QCOMPARE(model.rowCount(QModelIndex()), 3);
         const auto roles = model.roleNames();
         const int nameRole = roles.key("name");
         QVERIFY(nameRole != 0);
@@ -22,7 +22,7 @@ private slots:
             {"preset.wav", FileBrowserModel::File}
         };
         model.updateFsObjectsList(entries);
-        QCOMPARE(model.rowCount(), 2);
+        QCOMPARE(model.rowCount(QModelIndex()), 2);
         const int typeRole = model.roleNames().key("type");
         QCOMPARE(model.data(model.index(0, 0), typeRole).toInt(), int(FileBrowserModel::Dir));
         QCOMPARE(model.data(model.index(1, 0), typeRole).toInt(), int(FileBrowserModel::File));

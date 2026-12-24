@@ -8,7 +8,7 @@ private slots:
     void startsEmpty()
     {
         DevicesListModel model;
-        QCOMPARE(model.rowCount(), 0);
+        QCOMPARE(model.rowCount(QModelIndex()), 0);
     }
     void addsAndRemovesDevicesForAnInterface()
     {
@@ -17,10 +17,10 @@ private slots:
             DeviceDescription("CP16", "usb:1", DeviceConnectionType::USB)
         };
         model.updateInterfaceList(DeviceConnectionType::USB, devices);
-        QCOMPARE(model.rowCount(), 1);
+        QCOMPARE(model.rowCount(QModelIndex()), 1);
         devices.clear();
         model.updateInterfaceList(DeviceConnectionType::USB, devices);
-        QCOMPARE(model.rowCount(), 0);
+        QCOMPARE(model.rowCount(QModelIndex()), 0);
     }
     void exposesDeviceDescriptionRole()
     {

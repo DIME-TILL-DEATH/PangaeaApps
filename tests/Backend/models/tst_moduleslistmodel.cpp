@@ -8,7 +8,7 @@ private slots:
     void startsEmpty()
     {
         ModulesListModel model;
-        QCOMPARE(model.rowCount(), 0);
+        QCOMPARE(model.rowCount(QModelIndex()), 0);
     }
     void exposesModuleRoles()
     {
