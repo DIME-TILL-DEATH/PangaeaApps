@@ -13,6 +13,10 @@
 
 #include "logger.h"
 
+namespace {
+QtMessageHandler previousMessageHandler = nullptr;
+}
+
 Logger* Logger::currentHandler = nullptr;
 
 Logger::Logger(QObject* parent)
@@ -77,6 +81,15 @@ Logger::Logger(QObject* parent)
 Logger::~Logger()
 {
     qDebug() << "Logger destructor";
+
+    // Do not leave Qt's global message handler pointing at a destroyed Logger.
+    if(currentHandler == this)
+    {
+        qInstallMessageHandler(previousMessageHandler);
+        previousMessageHandler = nullptr;
+        currentHandler = nullptr;
+    }
+
     logFile.close();
 }
 
@@ -88,8 +101,16 @@ void Logger::messageOutputHandler(QtMsgType type, const QMessageLogContext &cont
 
 void Logger::setAsMessageHandlerForApp()
 {
+    if(currentHandler == nullptr)
+    {
+        previousMessageHandler = qInstallMessageHandler(messageOutputHandler);
+    }
+    else
+    {
+        qInstallMessageHandler(messageOutputHandler);
+    }
+
     currentHandler = this;
-    qInstallMessageHandler(messageOutputHandler);
 }
 
 void Logger::messageOutputHandlerImplementation(QtMsgType type, const QMessageLogContext &context, const QString &msg)
