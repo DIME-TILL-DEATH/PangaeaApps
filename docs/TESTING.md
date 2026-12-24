@@ -15,6 +15,8 @@ The workflow matrix is Ubuntu 22.04 with Qt 6.12.1, macOS 15 Intel with Qt 6.7.3
 
 CI configures the root project with `BUILD_BACKEND_TESTS=ON` and `PANGAEA_BUILD_AUDIO_CONVERTER_TESTS=ON`, builds the application and test targets, then runs `ctest --output-on-failure --verbose`.
 
+The model and utility test targets link the production `PangaeaBackend` library, inheriting its public include paths and Qt dependencies instead of compiling duplicate source copies. Model tests exercise the current model APIs and verify row counts, role exposure, data retrieval, list updates, and invalid-index handling; obsolete calls to removed model methods have been eliminated.
+
 The active CTest suites are:
 
 | Area | CTest targets |

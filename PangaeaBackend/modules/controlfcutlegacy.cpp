@@ -69,26 +69,7 @@ void ControlFCutLegacy::setDisplayValue(double newDisplayValue)
 
     QString fullCommand = m_commandString + " " + strValue + "\r\n"; //\r
 
-    if(delayedSend)
-    {
-        if(buffer.isEmpty())
-        {
-            buffer.append(fullCommand.toUtf8());
-        }
-        else
-        {
-            // drop same values
-            if(buffer.last().indexOf(fullCommand.toUtf8()) == -1)
-            {
-                buffer.append(fullCommand.toUtf8());
-            }
-        }
-        frameTimer.start(timerPeriod);
-    }
-    else
-    {
-        if(m_owner) m_owner->sendDataToDevice(fullCommand.toUtf8());
-    }
+    sendData(fullCommand);
 
     emit userModifiedValue();
 }

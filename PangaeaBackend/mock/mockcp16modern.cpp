@@ -4,6 +4,7 @@
 
 #include <QStandardPaths>
 #include <QDir>
+#include <QThread>
 
 MockCP16Modern::MockCP16Modern(QObject *parent)
     : AbstractMockDevice{parent}

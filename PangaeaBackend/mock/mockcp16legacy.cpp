@@ -2,6 +2,7 @@
 
 #include <QStandardPaths>
 #include <QDir>
+#include <QThread>
 
 MockCP16Legacy::MockCP16Legacy(QObject *parent)
     : AbstractMockDevice{parent}

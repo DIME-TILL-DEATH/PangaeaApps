@@ -8,7 +8,7 @@ DeviceDescription::DeviceDescription(QString name, QString address, DeviceConnec
 
 }
 
-QString DeviceDescription::name()
+QString DeviceDescription::name() const
 {
     return m_name;
 }
@@ -18,7 +18,7 @@ DeviceConnectionType DeviceDescription::connectionType() const
     return m_connectionType;
 }
 
-QString DeviceDescription::address()
+QString DeviceDescription::address() const
 {
     return m_address;
 }
