@@ -1,10 +1,11 @@
-name: Audio converter CI
+name: Project CI
 
 on:
+  # Refactoring branches get immediate feedback on every push.
   push:
     branches:
-      - dev
-      - 'refactor/**'
+      - 'refactoring/**'
+  # All other feature/fix branches are checked when opened or updated as PRs to dev.
   pull_request:
     branches: [dev]
   workflow_dispatch:
@@ -13,14 +14,16 @@ permissions:
   contents: read
 
 concurrency:
-  group: audio-converter-${{ github.workflow }}-${{ github.ref }}
+  group: project-ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  audio-converter-tests:
+  full-test-suite:
+    # Refactoring PRs are already tested on every push; avoid running them twice.
+    if: github.event_name != 'pull_request' || !startsWith(github.head_ref, 'refactoring/')
     name: ${{ matrix.platform }} / Qt ${{ matrix.qt-version }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 60
 
     strategy:
       fail-fast: false
@@ -31,19 +34,19 @@ jobs:
             qt-version: '6.12.1'
             qt-arch: linux_gcc_64
             install-deps: true
-            artifact-name: audio-converter-ubuntu-22-04-qt-6-12-1
+            artifact-name: tests-ubuntu-22-04-qt-6-12-1
           - platform: macOS 15 Intel
             os: macos-15-intel
             qt-version: '6.7.3'
             qt-arch: clang_64
             install-deps: false
-            artifact-name: audio-converter-macos-15-intel-qt-6-7-3
+            artifact-name: tests-macos-15-intel-qt-6-7-3
           - platform: Windows Server 2022
             os: windows-2022
             qt-version: '6.12.1'
             qt-arch: win64_msvc2022_64
             install-deps: false
-            artifact-name: audio-converter-windows-server-2022-qt-6-12-1
+            artifact-name: tests-windows-server-2022-qt-6-12-1
             aqt-source: git+https://github.com/miurahr/aqtinstall.git@8c3695d4a4e1ceabf6a74dc6c79681656dc6b74b
 
     steps:
@@ -55,14 +58,14 @@ jobs:
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: ${{ runner.os }}-${{ matrix.qt-version }}-${{ matrix.qt-arch }}-${{ github.job }}
-          max-size: 300M
+          max-size: 500M
 
       - name: Install Qt
         uses: jurplel/install-qt-action@v4
         with:
           version: ${{ matrix.qt-version }}
           arch: ${{ matrix.qt-arch }}
-          modules: qtmultimedia
+          modules: qtmultimedia qtconnectivity qtserialport qtpositioning qtsvg
           aqtsource: ${{ matrix.aqt-source }}
           install-deps: ${{ matrix.install-deps }}
           cache: true
@@ -73,21 +76,20 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libva2 libva-drm2 libva-x11-2 libpipewire-0.3-0
 
-      - name: Pin CMake on Linux
-        if: runner.os == 'Linux'
+      - name: Set up Python for pinned CMake
         uses: actions/setup-python@v5
         with:
           python-version: '3.10'
 
       - name: Install project-compatible CMake
-        if: runner.os == 'Linux'
         shell: bash
         run: |
           set -euo pipefail
           python -m pip install cmake==3.25.2
           cmake --version
+          ctest --version
 
-      - name: Verify toolchain versions
+      - name: Verify Qt toolchain
         shell: bash
         env:
           EXPECTED_QT_VERSION: ${{ matrix.qt-version }}
@@ -96,32 +98,31 @@ jobs:
           actual_qt_version="$(qmake -query QT_VERSION)"
           echo "Qt version: $actual_qt_version"
           test "$actual_qt_version" = "$EXPECTED_QT_VERSION"
-          cmake --version
-          ctest --version
 
-      - name: Configure focused converter tests
+      - name: Configure application and every registered test suite
         shell: bash
         run: |
           set -euo pipefail
-          cmake -S tests/AudioConverter -B build-audio-converter \
+          cmake -S . -B build \
             -DCMAKE_BUILD_TYPE=Debug \
-            "-DCMAKE_PREFIX_PATH=$QT_ROOT_DIR" 2>&1 | tee configure.log
+            -DBUILD_BACKEND_TESTS=ON \
+            -DPANGAEA_BUILD_AUDIO_CONVERTER_TESTS=ON \
+            -DPANGAEA_ENABLE_WINDOWS_RELEASE_PACKAGING=OFF 2>&1 | tee configure.log
 
-      - name: Build converter tests
+      - name: Build application and tests
         shell: bash
         run: |
           set -euo pipefail
-          cmake --build build-audio-converter \
-            --config Debug \
-            --parallel 4 2>&1 | tee build.log
+          cmake --build build --config Debug --parallel 4 2>&1 | tee build.log
 
-      - name: Run converter tests
+      - name: Run complete CTest suite
         shell: bash
         env:
+          QT_QPA_PLATFORM: offscreen
           QT_MEDIA_BACKEND: ffmpeg
         run: |
           set -euo pipefail
-          ctest --test-dir build-audio-converter \
+          ctest --test-dir build \
             --build-config Debug \
             --output-on-failure \
             --verbose 2>&1 | tee test-output.log
@@ -137,4 +138,4 @@ jobs:
             configure.log
             build.log
             test-output.log
-            build-audio-converter/Testing/Temporary/
+            build/Testing/Temporary/
