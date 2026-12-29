@@ -1,10 +1,8 @@
-#include <QThread>
 #include <QDir>
 #include <QStandardPaths>
 
 #include <QFile>
 
-#include <QtGui/QGuiApplication>
 
 #include "core.h"
 
@@ -17,17 +15,27 @@ Core::Core(QObject *parent) : QObject(parent)
 {
     timeoutTimer = new QTimer(this);
     connect(timeoutTimer, &QTimer::timeout, this, &Core::recieveTimeout);
+
+    m_chunkTimer = new QTimer(this);
+    m_chunkTimer->setSingleShot(true);
+    connect(m_chunkTimer, &QTimer::timeout, this, &Core::sendNextChunk);
 }
 
 void Core::disconnectFromDevice()
 {
     timeoutTimer->stop();
+    m_chunkTimer->stop();
+    m_activeCommand.clear();
+    m_activeCommandOffset = 0;
+    m_hasActiveCommand = false;
 
     commandsPending.clear();
     commandsSended.clear();
+    m_pendingCommandBytes = 0;
 
     if(currentDevice)
     {
+        emit sgCurrentDeviceChanged(nullptr);
         currentDevice->deleteLater();
         currentDevice = nullptr;
     }
@@ -66,7 +74,8 @@ void Core::parseInputData(QByteArray ba)
     {
         if(currentDevice)
         {
-            delete(currentDevice);
+            emit sgCurrentDeviceChanged(nullptr);
+            delete currentDevice;
             currentDevice = nullptr;
         }
 
@@ -106,8 +115,6 @@ void Core::slCommandsRecieved(QList<QByteArray> recievedAnswer)
 
 void Core::slDeviceInstanciated()
 {
-    currentDevice->moveToThread(QGuiApplication::instance()->thread());
-
     connect(currentDevice, &AbstractDevice::sgWriteToInterface, this, &Core::sgWriteToInterface, Qt::QueuedConnection);
     connect(currentDevice, &AbstractDevice::sgCommandsRecieved, this, &Core::slCommandsRecieved, Qt::QueuedConnection);
     connect(this, &Core::sgReadFromInterface, currentDevice, &AbstractDevice::parseAnswers, Qt::QueuedConnection);
@@ -117,29 +124,10 @@ void Core::slDeviceInstanciated()
     connect(currentDevice, &AbstractDevice::sgDisconnect, this, &Core::disconnectFromDevice, Qt::QueuedConnection);
     connect(currentDevice, &AbstractDevice::sgRequestNewestFirmware, this, &Core::sgRequestNewestFirmware, Qt::QueuedConnection);
 
-    if(m_currentConnectionType == DeviceConnectionType::Offline)
-    {
-        // Подождать пока прогрузится интерфейс, тк MOCK устройства отвечают слишком быстро в том же потоке
-        // TODO возможно нужны сигналы подтверждения от loader
-        QThread::msleep(100);
-
-        ControlValue::delayedSend = false;
-    }
-    switch(m_currentConnectionType)
-    {
-    case DeviceConnectionTypeEnum::USB:
-    {
-        ControlValue::delayedSend = false;
-        break;
-    }
-    case DeviceConnectionTypeEnum::Offline:
-    {
-        QThread::msleep(100);
-        ControlValue::delayedSend = false;
-        break;
-    }
-    default: ControlValue::delayedSend = false;
-    }
+    // Parameter changes made during device construction are buffered until the
+    // device has completed instantiation. Mock responses are delivered through
+    // their own event loop, so UI startup does not require a blocking delay.
+    currentDevice->setParametersReady(true);
 
     currentDevice->readFullState();
 
@@ -150,7 +138,14 @@ void Core::pushCommandToQueue(QByteArray command, bool finalize)
 {
     if(finalize) command.append("\r\n"); // \r
 
+    if(command.size() > MaxPendingCommandBytes - m_pendingCommandBytes)
+    {
+        qWarning() << "Core command queue limit exceeded";
+        emit sgExchangeError();
+        return;
+    }
     commandsPending.append(command);
+    m_pendingCommandBytes += command.size();
     calculateSendVolume();
 }
 
@@ -161,7 +156,14 @@ void Core::sendWithoutConfirmation(QByteArray data, qint64 dataSizeToSend, qint6
     if(dataSizeToRecieve > -1) symbolsToRecieve = dataSizeToRecieve;
 
     commandsSended.clear();
+    if(data.size() > MaxPendingCommandBytes - m_pendingCommandBytes)
+    {
+        qWarning() << "Core command queue limit exceeded";
+        emit sgExchangeError();
+        return;
+    }
     commandsPending.append(data);
+    m_pendingCommandBytes += data.size();
 }
 
 void Core::calculateSendVolume()
@@ -177,68 +179,74 @@ void Core::calculateSendVolume()
 
 void Core::processCommands()
 {
-    if(commandsSended.count()>0) return;
+    if(m_hasActiveCommand || commandsSended.count() > 0)
+        return;
 
-    if(commandsPending.size()>0)
-    {
-        QByteArray commandToSend = commandsPending.takeFirst();
-
-        int chunckSize;
-        int sleepTime;
-
-
-        switch(m_currentConnectionType)
-        {
-        // case DeviceDescription::DeviceConnectionType::USBManual:
-        case DeviceConnectionType::USB:
-        {
-            chunckSize=512;
-            sleepTime=50;
-            break;
-        }
-        case DeviceConnectionType::BLE:
-        {
-            chunckSize= 120;
-            sleepTime=150;
-            break;
-        }
-
-        default:
-        {
-            chunckSize=512;
-            sleepTime=50;
-        }
-        }
-
-        if((commandToSend.length() > chunckSize))
-        {
-            if(currentDevice)
-            {
-                for(int sendPosition=0; sendPosition < commandToSend.length(); sendPosition += chunckSize)
-                {
-                    timeoutTimer->stop();
-                    sendCommand(commandToSend.mid(sendPosition, chunckSize));
-                    // QCoreApplication::processEvents();
-                    QThread::msleep(sleepTime);
-                    timeoutTimer->start();
-                }
-            }
-        }
-        else
-        {
-            sendCommand(commandToSend);
-        }
-
-        emit sgInterfaceTransmittingData();
-        commandsSended.append(commandToSend);
-    }
-    else
+    if(commandsPending.isEmpty())
     {
         if(symbolsSended >= symbolsToSend)
-        {
             emit sgInterfaceTransmittingDataFinished();
-        }
+        return;
     }
+
+    m_activeCommand = commandsPending.takeFirst();
+    m_activeCommandOffset = 0;
+
+    switch(m_currentConnectionType)
+    {
+    case DeviceConnectionType::USB:
+        m_chunkSize = 512;
+        m_chunkDelayMs = 50;
+        break;
+    case DeviceConnectionType::BLE:
+        m_chunkSize = 120;
+        m_chunkDelayMs = 150;
+        break;
+    default:
+        m_chunkSize = 512;
+        m_chunkDelayMs = 50;
+        break;
+    }
+
+    m_hasActiveCommand = true;
+    emit sgInterfaceTransmittingData();
+    sendNextChunk();
+}
+
+void Core::sendNextChunk()
+{
+    if(!m_hasActiveCommand)
+        return;
+
+    const qint64 remaining = m_activeCommand.size() - m_activeCommandOffset;
+    if(remaining <= 0)
+    {
+        m_pendingCommandBytes -= m_activeCommand.size();
+        commandsSended.append(m_activeCommand);
+        m_activeCommand.clear();
+        m_activeCommandOffset = 0;
+        m_hasActiveCommand = false;
+        return;
+    }
+
+    const qint64 chunkLength = qMin<qint64>(m_chunkSize, remaining);
+    sendCommand(m_activeCommand.mid(m_activeCommandOffset, chunkLength));
+    m_activeCommandOffset += chunkLength;
+
+    // Restart the protocol response timeout for each accepted application chunk.
+    timeoutTimer->start();
+
+    if(m_activeCommandOffset < m_activeCommand.size())
+    {
+        m_chunkTimer->start(m_chunkDelayMs);
+        return;
+    }
+
+    m_pendingCommandBytes -= m_activeCommand.size();
+    commandsSended.append(m_activeCommand);
+    m_activeCommand.clear();
+    m_activeCommandOffset = 0;
+    m_hasActiveCommand = false;
 }
 
 void Core::sendCommand(QByteArray val)
@@ -254,7 +262,11 @@ void Core::updateProgressBar()
     if(currentDevice) symbolsToRecieve = currentDevice->symbolsToRecieve();
 
 
-    float fVal = (double)(symbolsSended+symbolsRecieved) / (double)(symbolsToSend+symbolsToRecieve);
+    const qint64 totalSymbols = symbolsToSend + symbolsToRecieve;
+    const qint64 completedSymbols = symbolsSended + symbolsRecieved;
+    const float fVal = totalSymbols > 0
+        ? static_cast<float>(completedSymbols) / static_cast<float>(totalSymbols)
+        : 0.0f;
 
     // qDebug() << Q_FUNC_INFO << "send:" << symbolsSended << symbolsToSend << "recieved:" << symbolsRecieved << symbolsToRecieve << "fval:" << fVal;
     emit sgSetProgress(fVal, "");
@@ -278,7 +290,6 @@ void Core::recieveTimeout()
 
             commandsPending.clear();
             commandsSended.clear();
-            emit sgCurrentDeviceChanged(nullptr);
             emit sgExchangeError();
 
             disconnectFromDevice();

@@ -106,6 +106,9 @@ public:
 
     bool deviceParamsModified() const;
 
+    bool parametersReady() const { return m_parametersReady; }
+    void setParametersReady(bool ready);
+
     QList<QObject*> avaliableModulesList() {return m_avaliableModulesList;};
     ModulesListModel* modulesListModel() {return &m_modulesListModel;};
     PresetListModel* presetListModel() {return &m_presetListModel;};
@@ -203,6 +206,7 @@ protected:
     ModulesListModel m_modulesListModel{this};
 
     bool m_deviceParamsModified{false};
+    bool m_parametersReady{false};
     qint64 m_symbolsToRecieve{0};
 
     MaskedParser undefCommParser{"undefind command x\n", "11111111111111111X1"};

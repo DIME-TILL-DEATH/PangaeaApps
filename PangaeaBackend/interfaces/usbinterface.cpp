@@ -1,6 +1,5 @@
 #include <qdebug.h>
 #include <QMetaEnum>
-#include <QThread>
 
 #include "usbinterface.h"
 
@@ -15,6 +14,7 @@ UsbInterface::UsbInterface(QObject *parent)
 
     m_port = new QSerialPort(this);
     QIODevice::connect(m_port,  &QSerialPort::readyRead, this, &UsbInterface::slReadyRead);
+    QIODevice::connect(m_port, &QSerialPort::bytesWritten, this, &UsbInterface::slBytesWritten);
     QIODevice::connect(m_port,  &QSerialPort::errorOccurred, this, &UsbInterface::slError);
     QIODevice::connect(m_port,  &QSerialPort::destroyed, this, &UsbInterface::slDestroyed);
 
@@ -117,6 +117,12 @@ bool UsbInterface::connect(DeviceDescription device)
     m_port->setStopBits(QSerialPort::OneStop);
     m_port->setFlowControl(QSerialPort::HardwareControl);
 #endif
+    m_writeQueue.clear();
+    m_activeWrite.clear();
+    m_activeWriteOffset = 0;
+    m_bytesAwaitingWritten = 0;
+    m_queuedWriteBytes = 0;
+
     bool isPortOpened = m_port->open(QIODevice::ReadWrite);
 
     if(isPortOpened)
@@ -141,8 +147,82 @@ bool UsbInterface::connect(DeviceDescription device)
 
 void UsbInterface::write(const QByteArray &data)
 {
-    m_port->readAll();
-    m_port->write(data);
+    if(data.isEmpty())
+        return;
+
+    if(!m_port || !m_port->isOpen())
+    {
+        emit sgInterfaceError(tr("USB serial port is not open"));
+        return;
+    }
+
+    if(m_queuedWriteBytes + data.size() > MaxQueuedWriteBytes)
+    {
+        emit sgInterfaceError(tr("USB write queue limit exceeded"));
+        return;
+    }
+
+    m_writeQueue.enqueue(data);
+    m_queuedWriteBytes += data.size();
+    processWriteQueue();
+}
+
+void UsbInterface::processWriteQueue()
+{
+    if(!m_port || !m_port->isOpen())
+        return;
+
+    if(m_activeWrite.isEmpty() && !m_writeQueue.isEmpty())
+    {
+        m_activeWrite = m_writeQueue.dequeue();
+        m_activeWriteOffset = 0;
+    }
+
+    if(m_activeWrite.isEmpty())
+        return;
+
+    if(m_activeWriteOffset < m_activeWrite.size())
+    {
+        const qint64 remaining = m_activeWrite.size() - m_activeWriteOffset;
+        const qint64 accepted = m_port->write(
+            m_activeWrite.constData() + m_activeWriteOffset, remaining);
+        if(accepted < 0)
+        {
+            m_writeQueue.clear();
+            m_activeWrite.clear();
+            m_activeWriteOffset = 0;
+            m_bytesAwaitingWritten = 0;
+            m_queuedWriteBytes = 0;
+            emit sgInterfaceError(tr("USB serial write failed: %1").arg(m_port->errorString()));
+            return;
+        }
+
+        m_activeWriteOffset += accepted;
+        m_bytesAwaitingWritten += accepted;
+        if(accepted == 0 || m_activeWriteOffset < m_activeWrite.size())
+            return;
+    }
+
+    if(m_activeWriteOffset == m_activeWrite.size() && m_bytesAwaitingWritten == 0)
+    {
+        m_activeWrite.clear();
+        m_activeWriteOffset = 0;
+        processWriteQueue();
+    }
+}
+
+void UsbInterface::slBytesWritten(qint64 bytes)
+{
+    m_bytesAwaitingWritten = qMax<qint64>(0, m_bytesAwaitingWritten - bytes);
+    m_queuedWriteBytes = qMax<qint64>(0, m_queuedWriteBytes - bytes);
+
+    if(m_activeWriteOffset == m_activeWrite.size() && m_bytesAwaitingWritten == 0)
+    {
+        m_activeWrite.clear();
+        m_activeWriteOffset = 0;
+    }
+
+    processWriteQueue();
 }
 
 bool UsbInterface::hasCapable()
@@ -173,6 +253,12 @@ void UsbInterface::checkConnection()
 
 void UsbInterface::disconnectFromDevice()
 {
+    m_writeQueue.clear();
+    m_activeWrite.clear();
+    m_activeWriteOffset = 0;
+    m_bytesAwaitingWritten = 0;
+    m_queuedWriteBytes = 0;
+
     if(m_port->isOpen())
     {
         m_port->close();
@@ -190,6 +276,12 @@ void UsbInterface::slReadyRead()
 
 void UsbInterface::slError(QSerialPort::SerialPortError error)
 {
+    m_writeQueue.clear();
+    m_activeWrite.clear();
+    m_activeWriteOffset = 0;
+    m_bytesAwaitingWritten = 0;
+    m_queuedWriteBytes = 0;
+
     if(m_port->isOpen())
     {
         m_port->close();

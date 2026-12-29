@@ -3,8 +3,8 @@
 #include <QDebug>
 #include <QDir>
 
-MockLa3::MockLa3(QMutex *mutex, QByteArray *uartBuffer, QObject *parent)
-    : MockCP16Modern{mutex, uartBuffer, parent}
+MockLa3::MockLa3(QObject *parent)
+    : MockCP16Modern{parent}
 {
     m_mockDeviceType = MockDeviceType::Mock_LA3;
     m_mockName = "virtual_La3";

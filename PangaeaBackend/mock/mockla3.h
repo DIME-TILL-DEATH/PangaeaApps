@@ -7,7 +7,7 @@ class MockLa3 : public MockCP16Modern
 {
     Q_OBJECT
 public:
-    explicit MockLa3(QMutex* mutex, QByteArray* uartBuffer, QObject *parent = nullptr);
+    explicit MockLa3(QObject *parent = nullptr);
 
     static QString mockName() {return "offline LA3 preamp";};
 private:

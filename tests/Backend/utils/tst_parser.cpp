@@ -48,7 +48,7 @@ private:
 void TestParser::initTestCase()
 {
     parser = new Parser("TestParser");
-    maskedParser = new MaskedParser("test\n", "1111X");
+    maskedParser = new MaskedParser("test\r", "111X1");
     callbackCount = 0;
     setterValue = 0;
 }
@@ -168,13 +168,13 @@ void TestParser::testMaskedParserBasic()
 
 void TestParser::testMaskedParserMultipleMatches()
 {
-    MaskedParser mp("test\n", "1111X");
+    // X skips the following fixed byte; the mask must include that byte.
+    MaskedParser mp("test\r", "111X1");
     QList<QByteArray> resultList;
-    bool result = mp.getParse("test\n", &resultList);
-    // Result depends on mask pattern
-    QVERIFY(result == true || result == false);
-}
 
+    QVERIFY(mp.getParse("tes\r", &resultList));
+    QVERIFY(mp.getParse("tes\r", &resultList));
+}
 void TestParser::testMaskedParserNonMatching()
 {
     MaskedParser mp("test\n", "1111X");

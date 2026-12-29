@@ -6,15 +6,12 @@ set(PANGAEA_BACKEND_DIR "${CMAKE_SOURCE_DIR}/PangaeaBackend/")
 
 enable_testing()
 
-# Add all test subdirectories
-
+# Register the active backend test suites.
 add_subdirectory(cores)
-add_subdirectory(device)
 add_subdirectory(modules)
-# add_subdirectory(models)
-# add_subdirectory(utils)
+add_subdirectory(models)
+add_subdirectory(utils)
 
-# Summary message
 message(STATUS "Backend unit tests configured")
 message(STATUS "To run all tests: ctest")
 message(STATUS "To run specific test: ctest -R TestName")

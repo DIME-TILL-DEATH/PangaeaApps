@@ -3,8 +3,6 @@
 #include "parser.h"
 #include "abstractdevice.h"
 
-bool ControlValue::delayedSend = true;
-
 ControlValue::ControlValue(AbstractModule *owner, void *valuePtr, QString commandName,
                            QString name, QString units,
                            qint16 minControlValue, qint16 maxControlValue,
@@ -177,7 +175,9 @@ QString ControlValue::commandString() const
 
 void ControlValue::sendData(QString data)
 {
-    if(delayedSend)
+    const bool delayForInitialization =
+        m_owner && m_owner->owner() && !m_owner->owner()->parametersReady();
+    if(delayForInitialization)
     {
         if(buffer.isEmpty())
         {
@@ -197,6 +197,12 @@ void ControlValue::sendData(QString data)
     {
         if(m_owner) m_owner->sendDataToDevice(data.toUtf8());
     }
+}
+
+void ControlValue::flushPending()
+{
+    frameTimer.stop();
+    sendFrame();
 }
 
 void ControlValue::setIsModified(bool newIsModified)

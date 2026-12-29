@@ -124,10 +124,11 @@ endif()
 add_subdirectory (PangaeaBackend)
 add_subdirectory (PangaeaFrontend)
 
-# option(BUILD_BACKEND_TESTS "Build tests" OFF)
-# if(BUILD_BACKEND_TESTS)
-#     add_subdirectory(tests/Backend)
-# endif()
+option(BUILD_BACKEND_TESTS "Build backend Qt tests" OFF)
+if(BUILD_BACKEND_TESTS)
+    enable_testing()
+    add_subdirectory(tests/Backend)
+endif()
 
 
 option(PANGAEA_BUILD_AUDIO_CONVERTER_TESTS

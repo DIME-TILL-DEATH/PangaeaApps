@@ -2,6 +2,7 @@
 #define USBINTERFACE_H
 
 #include <QTimer>
+#include <QQueue>
 
 #if defined (Q_OS_ANDROID)
 #include "android_serial/qserialport.h"
@@ -37,7 +38,9 @@ public:
 
 private slots:
     void slReadyRead();
+    void slBytesWritten(qint64 bytes);
     void slError(QSerialPort::SerialPortError error);
+    void processWriteQueue();
     void slDestroyed(QObject* obj);
 
     void slPortTimer();
@@ -45,6 +48,13 @@ private slots:
 private:
     QSerialPort* m_port{nullptr};
     QTimer* m_timer{nullptr};
+
+    QQueue<QByteArray> m_writeQueue;
+    QByteArray m_activeWrite;
+    qint64 m_activeWriteOffset{0};
+    qint64 m_bytesAwaitingWritten{0};
+    qint64 m_queuedWriteBytes{0};
+    static constexpr qint64 MaxQueuedWriteBytes = 1024 * 1024;
 
     QList<DeviceDescription> m_discoveredDevices;
 

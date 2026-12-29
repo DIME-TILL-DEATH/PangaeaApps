@@ -53,8 +53,8 @@ public:
 
     QString commandString() const;
     void sendData(QString data);
+    void flushPending();
 
-    static bool delayedSend;
 
 signals:
     void displayValueChanged();

@@ -40,9 +40,9 @@ public:
     DeviceDescription() = default;
     DeviceDescription(QString name, QString address, DeviceConnectionType connectionType);
 
-    QString name();
+    QString name() const;
     DeviceConnectionType connectionType() const;
-    QString address();
+    QString address() const;
 
     friend bool operator==(const DeviceDescription& lh, const DeviceDescription& rh);
 private:

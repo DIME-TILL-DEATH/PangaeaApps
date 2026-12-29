@@ -17,7 +17,6 @@
 #include "uiinterfacemanager.h"
 #include "netcore.h"
 
-#include "threadcontroller.h"
 #include "logger.h"
 
 #include "interfacemanager.h"
@@ -62,15 +61,9 @@ int main(int argc, char *argv[])
 
 
 
-    Core* core = new Core;
-    NetCore* netCore = new NetCore;
-    InterfaceManager* interfaceManager = new InterfaceManager;
-
-    ThreadController threadController(QThread::currentThread());
-    core->moveToThread(threadController.backendThread());
-    netCore->moveToThread(threadController.backendThread());
-    QObject::connect(threadController.backendThread(), &QThread::finished, core, &QObject::deleteLater);
-    QObject::connect(threadController.backendThread(), &QThread::finished, netCore, &QObject::deleteLater);
+    Core* core = new Core(&app);
+    NetCore* netCore = new NetCore(&app);
+    InterfaceManager* interfaceManager = new InterfaceManager(&app);
 
     //-----------------------------------------------------------------
     // UI creation - allocate in heap for proper QML engine lifecycle
@@ -101,7 +94,7 @@ int main(int argc, char *argv[])
     QObject::connect(netCore, &NetCore::sgFirmwareDownloaded, core, &Core::uploadFirmware);
     UiSettings::connect(uiSettings, &UiSettings::sgTranslatorChanged, &engine, &QQmlApplicationEngine::retranslate);
 
-    QObject::connect(core, &Core::sgCurrentDeviceChanged, uiCore, &UiCore::slCurrentDeviceChanged, Qt::QueuedConnection);
+    QObject::connect(core, &Core::sgCurrentDeviceChanged, uiCore, &UiCore::slCurrentDeviceChanged);
     QObject::connect(core, &Core::sgSetProgress, uiCore, &UiCore::sgSetProgress, Qt::QueuedConnection);
 
     QObject::connect(core, &Core::sgRequestNewestFirmware, netCore, &NetCore::requestNewestFirmware);
